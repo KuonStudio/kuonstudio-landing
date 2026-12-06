@@ -3,13 +3,13 @@ import { EMAIL, waLink } from '@/lib/contact';
 
 const COPY = {
   id: {
-    about: 'Software studio di Jakarta. AI agent dan sistem untuk kerjaan harian bisnis, dengan manusia yang menyetujui.',
+    about: 'Kami membuat agen AI untuk tim penjualan, layanan pelanggan, dan operasional.',
     wa: 'Halo Kuon Studio, saya mau tanya.',
     base: '© 2026 Kuon Studio. Jakarta, Indonesia.',
     promise: 'Dokumentasi, tes, dan serah terima di setiap proyek.',
   },
   en: {
-    about: 'Software studio in Jakarta. AI agents and systems for daily business work, with people approving.',
+    about: 'We build AI agents for sales, customer service and operations teams.',
     wa: 'Hi Kuon Studio, I have a question.',
     base: '© 2026 Kuon Studio. Jakarta, Indonesia.',
     promise: 'Docs, tests, and handover included in every project.',
@@ -27,7 +27,7 @@ const Footer = () => {
             <p className="font-display font-bold text-xl">Kuon Studio</p>
             <p className="mt-2 text-[#faf9f5]/70 max-w-md">{c.about}</p>
           </div>
-          <nav className="flex flex-wrap gap-x-8 gap-y-4" aria-label="Footer">
+          <nav className="grid grid-cols-2 gap-x-8 gap-y-2" aria-label="Footer">
             <a href={waLink(c.wa)} target="_blank" rel="noopener noreferrer" className={link}>
               WhatsApp
             </a>

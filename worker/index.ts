@@ -200,7 +200,8 @@ async function handleChat(request: Request, env: Env): Promise<Response> {
 
   const mode = body.mode === "general" ? "general" : "business";
   const wantsStream = body.stream !== false;
-  const maxTokens = 512;
+  // Business prompts and the reply share the model's 512-token window.
+  const maxTokens = mode === "business" ? 180 : 512;
 
   const upstreamPayload: Record<string, unknown> = {
     model: "kuon-1",

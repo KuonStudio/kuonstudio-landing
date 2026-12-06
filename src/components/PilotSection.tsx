@@ -3,26 +3,26 @@ import { useCopy } from '@/lib/i18n';
 
 const COPY = {
   id: {
-    eyebrow: 'Pilot 2 minggu',
-    title: 'Mulai dari satu pekerjaan. Ukur hasilnya sebelum lanjut.',
-    body: 'Kita pilih satu pekerjaan berulang, bangun agent-nya, lalu ukur hasilnya di lapangan. Kamu yang memutuskan lanjut, ubah, atau berhenti.',
+    eyebrow: 'Uji coba dua minggu',
+    title: 'Uji satu pekerjaan bersama timmu',
+    body: 'Kita bandingkan waktu kerja dan jumlah kesalahan sebelum dan sesudah timmu memakai agen. Setelah melihat hasilnya, kamu bisa lanjut, minta perubahan, atau berhenti.',
     steps: [
-      { period: 'Minggu 1', title: 'Sepakati lingkup', text: 'Dua panggilan dan dokumen singkat: alur yang dipilih, data yang dibutuhkan, batas yang tidak boleh dilewati agent, dan cara mengukur hasil. Kamu dapat lingkup dan harga tetap.' },
-      { period: 'Minggu 2', title: 'Agent dipakai tim', text: 'Agent jalan di alat yang sudah kamu pakai, dengan tombol setuju dan ubah. Kami memantau bersama timmu dan memperbaiki setiap hari.' },
-      { period: 'Akhir pilot', title: 'Ukur, lalu putuskan', text: 'Laporan sebelum dan sesudah dari data pilot: waktu yang dihemat, kesalahan, dan biaya AI per bulan.' },
+      { period: 'Minggu pertama', title: 'Pilih tugas', text: 'Dalam dua pertemuan, kita sepakati tugas, data, batas tindakan agen, dan cara menilai hasilnya.' },
+      { period: 'Minggu kedua', title: 'Coba di tempat kerja', text: 'Timmu mencoba agen di aplikasi sehari-hari. Kami mendampingi staf dan memperbaiki alurnya setiap hari.' },
+      { period: 'Akhir uji coba', title: 'Periksa hasil', text: 'Kamu mendapat laporan waktu kerja, jumlah kesalahan, dan perkiraan biaya AI per bulan.' },
     ],
     price: 'Harga tetap setelah lingkup kerja disepakati.',
-    trustTitle: 'Aman dipakai untuk bisnis',
+    trustTitle: 'Siapa yang memegang kendali',
     trust: [
-      { title: 'Staf yang menyetujui', text: 'Agent tidak mengirim, membayar, atau menghapus apa pun tanpa persetujuan staf.' },
-      { title: 'Jejak lengkap', text: 'Setiap langkah agent tercatat: apa yang dibaca, apa yang diusulkan, siapa yang menyetujui.' },
+      { title: 'Persetujuan staf', text: 'Agen meminta izin staf sebelum mengirim pesan, membayar, atau menghapus data.' },
+      { title: 'Catatan tindakan', text: 'Timmu bisa melihat apa yang agen baca dan usulkan, serta siapa yang menyetujui tindakan itu.' },
       { title: 'Data tetap milikmu', text: 'Data disimpan di akunmu. Untuk data sensitif, Kuon bisa dipasang di servermu sendiri.' },
     ],
     quizLink: 'Belum yakin mulai dari mana? Cek kesiapan AI bisnismu',
   },
   en: {
     eyebrow: '2-week pilot',
-    title: 'Start with one job. Measure it before you go further.',
+    title: 'Test one task with your team',
     body: 'We pick one repetitive task, build the agent, and measure it in real use. You decide whether to continue, adjust, or stop.',
     steps: [
       { period: 'Week 1', title: 'Agree the scope', text: 'Two calls and a short doc: the workflow, the data it needs, the limits the agent must not cross, and how we measure results. You get a fixed scope and price.' },
@@ -30,7 +30,7 @@ const COPY = {
       { period: 'End of pilot', title: 'Measure, then decide', text: 'A before-and-after report from pilot data: time saved, errors, and monthly AI cost.' },
     ],
     price: 'Fixed price once the scope is agreed.',
-    trustTitle: 'Safe to use in a business',
+    trustTitle: 'Who stays in control',
     trust: [
       { title: 'Your staff approve', text: 'The agent does not send, pay, or delete anything without staff approval.' },
       { title: 'Full trail', text: 'Every agent step is logged: what it read, what it proposed, who approved it.' },
@@ -50,10 +50,10 @@ const PilotSection = () => {
         <p className="mt-4 text-lg text-[#141413]/70">{c.body}</p>
 
         <ol className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-5">
-          {c.steps.map((step, index) => (
-            <li key={step.title} className="card-studio">
+          {c.steps.map((step) => (
+            <li key={step.title} className="border-l-2 border-[#d97757] pl-5">
               <p className="font-display font-semibold text-sm text-[#b4532f]">
-                {index + 1}. {step.period}
+                {step.period}
               </p>
               <h3 className="mt-2 font-display font-semibold text-lg text-[#141413]">{step.title}</h3>
               <p className="mt-2 text-[#141413]/70">{step.text}</p>
@@ -74,7 +74,7 @@ const PilotSection = () => {
           </div>
           <Link
             to="/cek-kesiapan"
-            className="mt-6 inline-flex items-center gap-2 font-display font-semibold text-[15px] text-[#141413] hover:text-[#d97757] transition-colors"
+            className="mt-6 inline-flex items-center gap-2 font-display font-semibold text-[15px] text-[#141413] hover:text-[#98482f] transition-colors"
           >
             {c.quizLink} &rarr;
           </Link>

@@ -5,16 +5,16 @@ import { EMAIL, WHATSAPP_DISPLAY, waLink } from '@/lib/contact';
 const COPY = {
   id: {
     eyebrow: 'Kontak',
-    title: 'Pekerjaan apa yang masih sering timmu ulang?',
-    body: 'Ceritakan satu contoh dan alat yang dipakai timmu sekarang. Kalau cocok, kita sepakati biaya tetap untuk uji coba dua minggu. Di akhir uji coba, kita bandingkan waktu pengerjaan dan jumlah kesalahan sebelum kamu memutuskan lanjut.',
-    wa: 'Chat WhatsApp',
+    title: 'Ceritakan satu tugas yang berulang',
+    body: 'Apa yang timmu kerjakan setiap hari? Sebutkan aplikasinya dan langkah yang paling banyak menyita waktu.',
+    wa: 'Bahas lewat WhatsApp',
     waText: 'Halo Kuon Studio, saya mau diskusi soal AI untuk bisnis saya.',
     list: [`WhatsApp: ${WHATSAPP_DISPLAY}`, `Email: ${EMAIL}`, 'Berbasis di Jakarta, bekerja jarak jauh untuk seluruh Indonesia.', 'Harga tetap setelah lingkup kerja disepakati.'],
     name: 'Nama',
     namePh: 'Nama kamu',
     email: 'Email kerja',
     emailHint: 'Hanya dipakai untuk membalas.',
-    details: 'Pekerjaan yang mau diotomasi',
+    details: 'Tugas yang ingin kamu bahas',
     detailsPh: 'Contoh: setiap hari kami membalas 50 chat pesanan dan merekapnya ke spreadsheet.',
     send: 'Kirim lewat email',
     sendHint: `Membuka aplikasi email ke ${EMAIL}.`,
@@ -22,8 +22,8 @@ const COPY = {
   },
   en: {
     eyebrow: 'Contact',
-    title: 'What’s one task your team keeps doing by hand?',
-    body: 'Send us an example and tell us which tools you use. If it’s a good fit, we’ll agree on a fixed price for a two-week pilot. Together we’ll compare completion times and errors before you decide whether to continue.',
+    title: 'Tell us about one recurring task',
+    body: 'What does your team do every day? Tell us which apps you use and which step takes the most time.',
     wa: 'Chat on WhatsApp',
     waText: 'Hi Kuon Studio, I would like to discuss AI for my business.',
     list: [`WhatsApp: ${WHATSAPP_DISPLAY}`, `Email: ${EMAIL}`, 'Based in Jakarta, working remotely across Indonesia.', 'Fixed price once the scope is agreed.'],
@@ -31,7 +31,7 @@ const COPY = {
     namePh: 'Name',
     email: 'Work email',
     emailHint: 'Only used to reply to you.',
-    details: 'Work you want to automate',
+    details: 'Task you want to discuss',
     detailsPh: 'Example: every day we answer 50 order chats and copy them into a spreadsheet.',
     send: 'Send by email',
     sendHint: `Opens your email app addressed to ${EMAIL}.`,
@@ -52,7 +52,7 @@ const AccessSection = () => {
 
   return (
     <section id="contact" className="py-16 md:py-24 bg-white border-t border-[#e8e6dc]">
-      <div className="wrap grid grid-cols-1 lg:grid-cols-2 gap-10">
+      <div className="wrap grid grid-cols-1 lg:grid-cols-[4fr_5fr] gap-10 lg:gap-20">
         <div>
           <p className="eyebrow">{c.eyebrow}</p>
           <h2 className="mt-3 font-display font-bold text-[clamp(1.75rem,4vw,2.75rem)] text-[#141413]">{c.title}</h2>

@@ -21,14 +21,14 @@ const COPY: Record<'id' | 'en', {
   scenarios: Scenario[];
 }> = {
   id: {
-    eyebrow: 'Contoh agent',
-    title: 'Satu pesanan masuk, satu balasan siap dikirim.',
-    body: 'Agent membaca pesanan, mengecek stok, lalu menyiapkan balasan dan catatan pesanan. Staf toko bisa mengubah balasan sebelum mengirimnya. Pilih contoh lain untuk melihat alur yang berbeda.',
-    labels: ['1. Masuk', '2. Agent menyiapkan', '3. Staf menyetujui'],
+    eyebrow: 'Simulasi',
+    title: 'Dari pesan masuk ke balasan siap kirim',
+    body: 'Pilih contoh untuk melihat pesan masuk, pekerjaan agen, dan hasil yang staf periksa.',
+    labels: ['1. Pesan masuk', '2. Agen menyiapkan', '3. Staf memeriksa'],
     approve: 'Setujui',
     edit: 'Ubah',
     sent: 'Terkirim setelah disetujui',
-    note: 'Contoh ilustrasi. Alur, data, dan batasnya disesuaikan saat scope.',
+    note: 'Simulasi ini memakai data contoh dan tidak mengirim pesan.',
     scenarios: [
       {
         tab: 'Pesanan WhatsApp',
@@ -38,30 +38,30 @@ const COPY: Record<'id' | 'en', {
         approved: 'Pesanan tercatat, balasan terkirim.',
       },
       {
-        tab: 'Booking klinik',
+        tab: 'Jadwal klinik',
         inbox: { from: 'Pasien · formulir web', text: 'Mau jadwal kontrol gigi Sabtu pagi kalau bisa.' },
-        steps: ['Cari slot Sabtu pagi yang kosong', 'Cocokkan dokter yang praktik', 'Siapkan konfirmasi + pengingat H-1'],
-        draft: 'Sabtu 09.30 dengan drg. jaga tersedia. Kami kirim pengingat sehari sebelumnya, ya.',
+        steps: ['Cari jadwal kosong pada Sabtu pagi', 'Periksa jadwal dokter gigi', 'Siapkan konfirmasi dan pengingat'],
+        draft: 'Dokter gigi bisa menerima kamu Sabtu pukul 09.30. Kami akan mengingatkan kamu sehari sebelumnya.',
         approved: 'Jadwal masuk kalender, pengingat terpasang.',
       },
       {
-        tab: 'Follow-up leads',
-        inbox: { from: 'Leads · 14 kontak baru minggu ini', text: 'Daftar dari form, Instagram, dan pameran.' },
+        tab: 'Calon pelanggan',
+        inbox: { from: 'Tim penjualan · 14 kontak baru', text: 'Ini daftar kontak minggu ini dari formulir, Instagram, dan pameran.' },
         steps: ['Gabungkan jadi satu daftar, buang duplikat', 'Urutkan dari yang paling siap beli', 'Susun draf pesan per orang'],
-        draft: '14 draf follow-up siap, 5 prioritas tinggi di atas.',
-        approved: 'Staf sales mengirim 5 pesan pertama hari ini.',
+        draft: 'Ada 14 pesan untuk kamu periksa. Lima kontak teratas paling siap membeli.',
+        approved: 'Tim penjualan mengirim lima pesan pertama.',
       },
     ],
   },
   en: {
-    eyebrow: 'Agent example',
-    title: 'One order comes in, one reply is ready to send.',
-    body: 'The agent reads the order, checks stock, then drafts a reply and an order record. Someone at the shop can edit the reply before sending it. Pick another example to see a different flow.',
+    eyebrow: 'Simulation',
+    title: 'What does the agent prepare for staff?',
+    body: 'Pick an example to see the incoming message, the steps the agent takes and the result your team reviews.',
     labels: ['1. In', '2. Agent prepares', '3. Staff approves'],
     approve: 'Approve',
     edit: 'Edit',
     sent: 'Sent after approval',
-    note: 'Illustrative example. Flow, data, and limits are set during scoping.',
+    note: 'This simulation uses sample data and sends no messages.',
     scenarios: [
       {
         tab: 'WhatsApp orders',
@@ -152,7 +152,7 @@ const AgentDemo = () => {
         </div>
 
         <div
-          className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4"
+          className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-3 rounded-2xl bg-[#faf9f5] p-3"
           onMouseEnter={() => setPaused(true)}
           onMouseLeave={() => setPaused(false)}
           role="tabpanel"

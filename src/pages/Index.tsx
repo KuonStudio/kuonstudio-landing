@@ -17,7 +17,7 @@ const Page = () => {
   return (
     <div id="top" className="relative min-h-screen bg-[#faf9f5] text-[#141413]">
       <a
-        href="#kuon"
+        href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-[60] focus:bg-[#141413] focus:text-[#faf9f5] focus:px-4 focus:py-2 focus:rounded-full"
       >
         {skip}
@@ -25,11 +25,11 @@ const Page = () => {
 
       <Navbar />
 
-      <main>
+      <main id="main" tabIndex={-1} className="[&>section[id]]:scroll-mt-20">
         <HeroSection />
-        <KuonShowcaseSection />
         <AgentDemo />
         <ServicesSection />
+        <KuonShowcaseSection />
         <WorkSection />
         <PilotSection />
         <AccessSection />

@@ -42,6 +42,7 @@
     --stone: #e8e6dc;
     --fog: #b0aea5;
     --clay: #d97757;
+    --clay-ink: #98482f; /* clay for text on light paper; 6.03:1 */
     --sky: #6a9bcc;
     --moss: #788c5d;
   }
@@ -106,7 +107,7 @@
     font-size: 0.85rem;
     font-weight: 600;
     letter-spacing: 0.02em;
-    color: #d97757;
+    color: #98482f;
   }
 
   .btn-primary {
@@ -118,7 +119,7 @@
   }
 
   .btn-primary:hover {
-    background: #d97757;
+    background: #98482f;
     color: #faf9f5;
   }
 
@@ -178,7 +179,7 @@
   }
 
   .nav-link:hover {
-    color: #d97757;
+    color: #98482f;
   }
 }
 

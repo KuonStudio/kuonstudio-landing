@@ -1,6 +1,6 @@
 # Naskah beranda Kuon Studio
 
-Draf editorial, 28 November 2026. Bagian Indonesia dan Inggris di bawah ini adalah naskah yang sudah dipakai di beranda. Catatan riset di akhir bukan bagian dari halaman.
+Arsip beranda 28 November 2026. Untuk teks yang tampil sekarang, lihat komponen di `src/pages/Index.tsx` dan `src/components/`.
 
 ## Bahasa Indonesia
 

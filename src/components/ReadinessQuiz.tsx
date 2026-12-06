@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useCopy } from '@/lib/i18n';
 import { waLink } from '@/lib/contact';
 
-type Tier = { title: string; text: string; next: string };
+type Tier = { title: string; text: string };
 
 const COPY: Record<'id' | 'en', {
   eyebrow: string;
@@ -19,8 +19,8 @@ const COPY: Record<'id' | 'en', {
 }> = {
   id: {
     eyebrow: 'Cek kesiapan AI',
-    title: 'Lima pertanyaan, satu menit. Lihat dari mana sebaiknya mulai.',
-    body: 'Tidak ada jawaban benar atau salah. Hasilnya saran jujur, termasuk kalau AI belum perlu.',
+    title: 'Dari mana timmu bisa mulai?',
+    body: 'Jawab lima pertanyaan untuk memilih langkah pertama.',
     questions: [
       { q: 'Berapa jam sehari timmu habiskan untuk membalas, merekap, atau mengetik ulang hal yang sama?', options: ['Kurang dari 1 jam', '1 sampai 3 jam', 'Lebih dari 3 jam'] },
       { q: 'Data pesanan, stok, atau pelanggan saat ini ada di mana?', options: ['Chat dan kertas', 'Spreadsheet', 'Sudah di aplikasi atau sistem'] },
@@ -30,20 +30,20 @@ const COPY: Record<'id' | 'en', {
     ],
     answered: (n, total) => `${n} dari ${total} terjawab`,
     tiers: [
-      { title: 'Rapikan data dulu', text: 'AI belum memberi hasil besar kalau datanya masih di chat dan kertas. Langkah pertama yang lebih masuk akal: satu sistem sederhana untuk pesanan dan pelanggan, dan SOP singkat.', next: 'Kami bisa bantu merapikan dulu, lalu agent menyusul.' },
-      { title: 'Siap untuk pilot', text: 'Ada pekerjaan berulang yang cukup sering dan data yang bisa dibaca. Pilot 2 minggu untuk satu alur kerja paling masuk akal di sini.', next: 'Kirim hasil ini, kami bantu pilih alur kerja pertamanya.' },
-      { title: 'Siap untuk beberapa agent', text: 'Pekerjaan berulangnya banyak, datanya sudah di sistem, dan ada yang menyetujui. Mulai dari alur yang paling mahal waktunya, lalu tambah satu per satu.', next: 'Kirim hasil ini, kami susun urutan agent yang paling menguntungkan.' },
+      { title: 'Siapkan dasar kerjanya', text: 'Kumpulkan data di satu tempat dan tentukan siapa yang akan memeriksa hasilnya.' },
+      { title: 'Coba satu pekerjaan', text: 'Pilih satu tugas yang sering berulang. Uji selama dua minggu dan bandingkan hasilnya.' },
+      { title: 'Urutkan tugas yang ingin kamu coba', text: 'Mulai dari tugas yang paling menyita waktu. Periksa hasilnya sebelum menambah tugas lain.' },
     ],
     send: 'Kirim hasil ke WhatsApp',
     reset: 'Ulangi',
     waIntro: 'Halo Kuon Studio, ini hasil cek kesiapan AI bisnis saya:',
     waResult: 'Hasil',
-    note: 'Jawabanmu tidak disimpan di situs ini. Hanya terkirim kalau kamu menekan tombol WhatsApp.',
+    note: 'Situs ini tidak menyimpan jawabanmu. Kamu bisa membagikan hasilnya lewat WhatsApp.',
   },
   en: {
     eyebrow: 'AI readiness check',
-    title: 'Five questions, one minute. See where to start.',
-    body: 'No right or wrong answers. You get an honest suggestion, including when AI is not needed yet.',
+    title: 'Where should your team start?',
+    body: 'Answer five questions to choose a first step.',
     questions: [
       { q: 'How many hours a day does your team spend replying, recapping, or retyping the same things?', options: ['Under 1 hour', '1 to 3 hours', 'Over 3 hours'] },
       { q: 'Where do your orders, stock, or customer records live today?', options: ['Chats and paper', 'Spreadsheets', 'Already in an app or system'] },
@@ -53,15 +53,15 @@ const COPY: Record<'id' | 'en', {
     ],
     answered: (n, total) => `${n} of ${total} answered`,
     tiers: [
-      { title: 'Tidy the data first', text: 'AI will not do much while data lives in chats and paper. A better first step: one simple system for orders and customers, plus a short SOP.', next: 'We can help tidy up first, then add agents.' },
-      { title: 'Ready for a pilot', text: 'You have repetitive work that happens often and data an agent can read. A 2-week pilot on one workflow makes the most sense.', next: 'Send this result and we will help pick the first workflow.' },
-      { title: 'Ready for several agents', text: 'Lots of repetitive work, data already in a system, and someone to approve. Start with the workflow that costs the most time, then add one at a time.', next: 'Send this result and we will map the most valuable order of agents.' },
+      { title: 'Prepare the basics', text: 'Keep the records in one place and choose someone to review the results.' },
+      { title: 'Try one task', text: 'Pick a recurring task. Run a two-week trial and compare the results.' },
+      { title: 'Decide which tasks to try first', text: 'Start with the task that takes the most time. Review the results before adding another.' },
     ],
     send: 'Send result on WhatsApp',
     reset: 'Start over',
     waIntro: 'Hi Kuon Studio, here is my AI readiness check:',
     waResult: 'Result',
-    note: 'Your answers are not stored on this site. They are only sent if you tap the WhatsApp button.',
+    note: 'This site does not store your answers. You can share the result on WhatsApp.',
   },
 };
 
@@ -130,7 +130,6 @@ const ReadinessQuiz = ({ standalone = false }: { standalone?: boolean }) => {
                 <p className="font-display text-sm font-semibold text-[#b4532f]">{c.waResult}</p>
                 <h3 className="mt-2 font-display font-bold text-2xl text-[#141413]">{result.title}</h3>
                 <p className="mt-3 text-[#141413]/70">{result.text}</p>
-                <p className="mt-3 text-[#141413]">{result.next}</p>
                 <a href={waLink(message)} target="_blank" rel="noopener noreferrer" className="btn-primary mt-6 w-full">
                   {c.send}
                 </a>

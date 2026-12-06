@@ -5,37 +5,37 @@ const ACCENTS = ['#d97757', '#6a9bcc', '#788c5d'];
 const COPY = {
   id: {
     eyebrow: 'Layanan',
-    title: 'Tiga cara kami mulai.',
+    title: 'Tiga tugas yang bisa agen bantu',
     services: [
       {
-        title: 'Agent operasional',
-        summary: 'Agent yang mencatat pesanan, menyiapkan balasan, dan merekap harian, dengan staf yang menyetujui setiap tindakan.',
+        title: 'Catat pesanan',
+        summary: 'Agen menyiapkan balasan dan rekap harian dari pesanan masuk. Stafmu memeriksa hasilnya.',
       },
       {
-        title: 'Asisten dari dokumenmu',
+        title: 'Cari jawaban di dokumen',
         summary: 'Tanya-jawab dari SOP, katalog, dan kontrak milikmu. Jawaban menunjuk dokumen sumbernya, dan bilang “tidak tahu” kalau jawabannya tidak ada.',
       },
       {
-        title: 'Integrasi ke sistem yang ada',
-        summary: 'Sistemmu tetap jalan. Kami audit bagian yang layak diotomasi, sambungkan lewat API, dan beri perkiraan biaya AI per bulan sebelum dibangun.',
+        title: 'Hubungkan aplikasi',
+        summary: 'Kami menghubungkan aplikasi yang timmu pakai. Sebelum mulai, kami menghitung perkiraan biaya AI per bulan.',
       },
     ],
     note: 'Setiap proyek selesai dengan kode, dokumentasi, dan sesi serah terima.',
   },
   en: {
     eyebrow: 'Services',
-    title: 'Three ways we start.',
+    title: 'Which tasks can we help with?',
     services: [
       {
-        title: 'Operations agent',
+        title: 'Record incoming orders',
         summary: 'An agent that logs orders, drafts replies, and writes the daily recap, with your staff approving every action.',
       },
       {
-        title: 'Assistant from your documents',
+        title: 'Find answers in documents',
         summary: 'Questions answered from your own SOPs, catalog, and contracts. Answers point to the source document and say “I don’t know” when the answer is not there.',
       },
       {
-        title: 'Integration with what you run',
+        title: 'Connect your apps',
         summary: 'Your system stays. We audit which parts are worth automating, connect through your APIs, and estimate the monthly AI cost before we build.',
       },
     ],
@@ -51,12 +51,11 @@ const ServicesSection = () => {
         <p className="eyebrow">{c.eyebrow}</p>
         <h2 className="mt-3 font-display font-bold text-[clamp(1.75rem,4vw,2.75rem)] text-[#141413]">{c.title}</h2>
 
-        <div className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div className="mt-8 divide-y divide-[#e8e6dc] border-y border-[#e8e6dc]">
           {c.services.map((service, i) => (
-            <article key={service.title} className="card-studio">
-              <div className="card-accent" style={{ background: ACCENTS[i] }} aria-hidden="true" />
-              <h3 className="font-display font-semibold text-lg text-[#141413]">{service.title}</h3>
-              <p className="mt-2 text-[#141413]/70">{service.summary}</p>
+            <article key={service.title} className="grid gap-2 py-5 md:grid-cols-[1fr_2fr] md:gap-8">
+              <h3 className="border-l-4 pl-3 font-display font-semibold text-lg" style={{ borderColor: ACCENTS[i] }}>{service.title}</h3>
+              <p className="text-[#141413]/70">{service.summary}</p>
             </article>
           ))}
         </div>

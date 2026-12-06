@@ -5,8 +5,9 @@ import { useLang, useCopy } from '@/lib/i18n';
 const COPY = {
   id: {
     links: [
+      { label: 'Demo agen', hash: '#agent' },
+      { label: 'Layanan', hash: '#services' },
       { label: 'Kuon AI', hash: '#kuon' },
-      { label: 'Contoh agent', hash: '#agent' },
       { label: 'Karya', hash: '#work' },
       { label: 'Kontak', hash: '#contact' },
     ],
@@ -19,8 +20,9 @@ const COPY = {
   },
   en: {
     links: [
+      { label: 'Agent demo', hash: '#agent' },
+      { label: 'Services', hash: '#services' },
       { label: 'Kuon AI', hash: '#kuon' },
-      { label: 'Agent example', hash: '#agent' },
       { label: 'Our work', hash: '#work' },
       { label: 'Contact', hash: '#contact' },
     ],

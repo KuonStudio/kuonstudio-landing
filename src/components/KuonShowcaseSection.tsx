@@ -51,44 +51,37 @@ interface PresetItem {
 
 const COPY = {
   id: {
-    eyebrow: "Kuon AI · Model bahasa buatan Kuon Studio",
-    title: "Kuon AI, model bahasa yang kami latih sendiri.",
-    body: "Kami melatih Kuon untuk bahasa Indonesia dan Inggris. Coba beri Kuon dua angka penjualan, lalu bandingkan jawabannya dengan hitunganmu sendiri. Kuon berjalan di server biasa tanpa GPU dan tanpa biaya per token.",
-    stats: [
-      { accent: "#788c5d", value: "Hitungan pasti", label: "Angka tabel dihitung dengan rumus, bukan tebakan teks" },
-      { accent: "#6a9bcc", value: "Bertanya dulu", label: "Kalau data kurang, Kuon meminta data tambahan" },
-      { accent: "#d97757", value: "Bisa di servermu", label: "Untuk data sensitif, Kuon dipasang di tempatmu sendiri" },
-    ],
+    eyebrow: "Demo interaktif",
+    title: "Tanya Kuon AI",
+    body: "Tempel tabel penjualan dan minta Kuon membandingkan omzet minggu ini dengan minggu lalu. Untuk topik lain, pilih Umum.",
     ctaPrimary: "Hubungi Kuon Studio",
-    ctaFullPage: "Buka layar penuh",
+    ctaFullPage: "Buka halaman Kuon AI",
     ctaBackHome: "Kembali ke Kuon Studio",
-    waLabel: "Atau tanya santai lewat WhatsApp",
-    waText: "Halo Kuon Studio, saya baru coba Kuon AI di website dan tertarik bahas implementasi AI untuk bisnis saya.",
+    waLabel: "Tanya lewat WhatsApp",
+    waText: "Halo Kuon Studio, saya ingin bertanya tentang Kuon AI untuk bisnis saya.",
     footnote:
-      "Kuon masih model kecil. Periksa angka dan keputusan penting sebelum dipakai.",
-    playgroundTitle: "Coba Kuon AI langsung",
+      "Cek jawaban Kuon sebelum kamu memakai angkanya untuk mengambil keputusan.",
+    playgroundTitle: "Percakapan",
+    modeLabel: "Topik percakapan",
+    messageLabel: "Pesan untuk Kuon",
     statusChecking: "Memeriksa status…",
-    statusOnline: "Aktif · Self-hosted CPU",
+    statusOnline: "Aktif",
     statusBusy: "Aktif · sedang memproses",
-    statusStandby: "Standby",
-    modeBusiness: "Business chat",
-    modeGeneral: "General QA",
-    modeBusinessDesc:
-      "Mode privat: diskusi strategi, baca file lampiran, dan hitung tabel KPI dengan rumus pasti.",
-    modeGeneralDesc:
-      "Mode terbuka: tanya apa saja secara bebas, otomatis cari sumber web terbaru untuk pertanyaan fakta.",
-    reset: "Reset",
+    statusStandby: "Belum terhubung",
+    modeBusiness: "Bisnis",
+    modeGeneral: "Umum",
+    reset: "Hapus percakapan",
     welcomeBusiness:
-      "Halo! Tanya soal strategi bisnis, tempel tabel penjualan, unggah dokumen (.md/.csv/.txt), atau pilih contoh di atas. Semua angka tabel dihitung dengan rumus pasti.",
+      "Apa yang ingin kamu hitung? Kirim tabel, lampirkan dokumen, atau pilih contoh di atas.",
     welcomeGeneral:
-      "Halo! Tanya apa saja — mulai dari ide, tulisan, sampai berita terbaru lengkap dengan tautan sumbernya.",
+      "Apa yang ingin kamu ketahui? Tulis pertanyaan atau pilih contoh di atas.",
     placeholderBusiness: "Tanya soal bisnis, tempel tabel, atau unggah dokumen…",
     placeholderGeneral: "Tanyakan apa saja atau cek info terbaru…",
     send: "Kirim",
     stop: "Hentikan",
-    attachFile: "Lampirkan file (.csv, .tsv, .txt, .md)",
+    attachFile: "Lampirkan file (.csv, .tsv, .txt, .md, .json)",
     removeFile: "Hapus lampiran",
-    fileTruncated: "dipotong agar pas konteks",
+    fileTruncated: "hanya 24.000 karakter pertama",
     fileError: "File tidak bisa dibaca. Gunakan file teks seperti .csv, .tsv, .txt, atau .md.",
     defaultFilePrompt: "Ringkas poin utama dan angka penting dari dokumen ini.",
     notesLabel: "Catatan hitungan",
@@ -101,9 +94,9 @@ const COPY = {
     rateLimitMsg:
       "Terlalu banyak permintaan dalam satu menit. Tunggu sebentar lalu coba lagi.",
     notConfiguredMsg:
-      "Layanan Kuon AI belum terhubung ke kunci API di environment ini.",
+      "Kuon AI belum terhubung. Hubungi Kuon Studio jika kamu perlu bantuan.",
     contextLimitMsg:
-      "Pesan terlalu panjang untuk satu percakapan. Coba ringkas teks atau tekan Reset.",
+      "Percakapan terlalu panjang. Coba ringkas pesan atau pilih Hapus percakapan.",
     genericErrorMsg: "Kuon AI belum bisa menjawab sekarang. Silakan coba lagi.",
     presetsBusiness: [
       {
@@ -117,9 +110,9 @@ const COPY = {
           "Produk\tOmzet\nKopi Susu\t15000000\nTeh Tarik\t41000000\nRoti Bakar\t10000000\nProduk mana dengan omzet tertinggi dan berapa persen porsinya?",
       },
       {
-        label: "Gross margin",
+        label: "Margin kotor",
         prompt:
-          "Pendapatan bulan ini Rp200.000.000 dan HPP Rp140.000.000. Berapa gross margin bulan ini?",
+          "Pendapatan bulan ini Rp200.000.000 dan harga pokok penjualan Rp140.000.000. Berapa persentase margin kotor bulan ini?",
       },
       {
         label: "Titik impas (BEP)",
@@ -127,7 +120,7 @@ const COPY = {
           "Biaya tetap per bulan Rp15.000.000, harga jual per unit Rp50.000, biaya variabel per unit Rp20.000. Berapa titik impas?",
       },
       {
-        label: "Uji anti-halusinasi",
+        label: "Laba cabang",
         prompt: "Berapa laba bersih cabang Surabaya bulan Maret kemarin?",
       },
     ] as PresetItem[],
@@ -147,44 +140,37 @@ const COPY = {
     ] as PresetItem[],
   },
   en: {
-    eyebrow: "Kuon AI · A language model built by Kuon Studio",
-    title: "Kuon AI, a language model we trained ourselves.",
-    body: "We trained Kuon in Indonesian and English. Give it two weeks of sales figures, then check its answer against your own. Kuon runs on an ordinary server with no GPU and no per-token bill.",
-    stats: [
-      { accent: "#788c5d", value: "Exact arithmetic", label: "Table figures use formulas, not text guesses" },
-      { accent: "#6a9bcc", value: "Asks first", label: "When data is missing, Kuon asks for it" },
-      { accent: "#d97757", value: "On your server", label: "For sensitive data, Kuon is deployed in your own environment" },
-    ],
+    eyebrow: "Interactive demo",
+    title: "Ask Kuon AI",
+    body: "Paste a sales table and ask Kuon to compare this week’s revenue with last week’s. For other topics, choose General.",
     ctaPrimary: "Contact Kuon Studio",
-    ctaFullPage: "Open full screen",
+    ctaFullPage: "Open the Kuon AI page",
     ctaBackHome: "Back to Kuon Studio",
-    waLabel: "Or chat casually on WhatsApp",
+    waLabel: "Ask on WhatsApp",
     waText: "Hi Kuon Studio, I just tried Kuon AI on your site and would like to discuss deploying AI for my business.",
     footnote:
-      "Kuon is still a small model. Check important numbers and decisions before you rely on it.",
-    playgroundTitle: "Try Kuon AI live",
+      "Check Kuon’s figures before using them to make a decision.",
+    playgroundTitle: "Conversation",
+    modeLabel: "Conversation topic",
+    messageLabel: "Message for Kuon",
     statusChecking: "Checking status…",
-    statusOnline: "Live · Self-hosted CPU",
+    statusOnline: "Online",
     statusBusy: "Live · processing",
-    statusStandby: "Standby",
-    modeBusiness: "Business chat",
-    modeGeneral: "General QA",
-    modeBusinessDesc:
-      "Private mode: discuss strategy, analyze attached files, and run exact KPI formulas.",
-    modeGeneralDesc:
-      "Open mode: ask anything freely, with automatic live web lookup for current facts.",
-    reset: "Reset",
+    statusStandby: "Not connected",
+    modeBusiness: "Business",
+    modeGeneral: "General",
+    reset: "Clear conversation",
     welcomeBusiness:
-      "Hi! Ask about business strategy, paste a sales table, attach a file (.md/.csv/.txt), or pick an example above. Table figures are computed with exact formulas.",
+      "What would you like to calculate? Paste a table, attach a document, or choose an example above.",
     welcomeGeneral:
-      "Hi! Ask anything — from ideas and drafts to current news with clickable sources.",
+      "What would you like to know? Ask a question or choose an example above.",
     placeholderBusiness: "Ask a business question, paste a table, or attach a file…",
     placeholderGeneral: "Ask anything or look up current facts…",
     send: "Send",
     stop: "Stop",
-    attachFile: "Attach file (.csv, .tsv, .txt, .md)",
+    attachFile: "Attach file (.csv, .tsv, .txt, .md, .json)",
     removeFile: "Remove attachment",
-    fileTruncated: "trimmed to fit",
+    fileTruncated: "first 24,000 characters only",
     fileError: "Could not read that file. Use a plain text file such as .csv, .tsv, .txt, or .md.",
     defaultFilePrompt: "Summarize the key points and numbers from this document.",
     notesLabel: "Calculation notes",
@@ -196,9 +182,9 @@ const COPY = {
       "Kuon AI is starting up. Wait a few seconds and click Retry.",
     rateLimitMsg: "Too many requests in one minute. Please pause briefly and try again.",
     notConfiguredMsg:
-      "The Kuon AI proxy is missing its server-side API key in this environment.",
+      "Kuon AI is not connected. Contact Kuon Studio for help.",
     contextLimitMsg:
-      "Message is too long for one turn. Shorten it or click Reset.",
+      "This conversation is too long. Shorten your message or choose Clear conversation.",
     genericErrorMsg: "Kuon AI could not answer right now. Please try again.",
     presetsBusiness: [
       {
@@ -222,7 +208,7 @@ const COPY = {
           "Fixed costs are Rp15,000,000, unit selling price is Rp50,000, unit variable cost is Rp20,000. What is the break-even units?",
       },
       {
-        label: "Refusal test",
+        label: "Branch profit",
         prompt: "What was the net profit for the Surabaya branch last March?",
       },
     ] as PresetItem[],
@@ -322,6 +308,7 @@ function NotesDisclosure({ label, notes }: { label: string; notes: string }) {
     <div className="mt-2.5 rounded-lg border border-[#e8e6dc] bg-[#faf9f5] text-xs">
       <button
         type="button"
+        aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         className="flex w-full items-center justify-between px-3 py-1.5 font-display font-medium text-[#141413]/75 hover:text-[#141413]"
       >
@@ -344,6 +331,8 @@ interface KuonShowcaseSectionProps {
 const KuonShowcaseSection = ({ standalone = false }: KuonShowcaseSectionProps) => {
   const { lang } = useLang();
   const c = useCopy(COPY);
+  const Heading = standalone ? "h1" : "h2";
+  const ChatHeading = standalone ? "h2" : "h3";
 
   const [mode, setMode] = useState<KuonMode>("business");
   const [status, setStatus] = useState<"checking" | "online" | "busy" | "standby">("checking");
@@ -584,41 +573,17 @@ const KuonShowcaseSection = ({ standalone = false }: KuonShowcaseSectionProps) =
       className={standalone ? "pt-28 md:pt-36 pb-16 md:pb-24" : "py-16 md:py-24 bg-white border-b border-[#e8e6dc]"}
     >
       <div className="wrap">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
-          {/* Left column: Kuon 1 story, benchmarks, and navigation */}
-          <div className="lg:col-span-5">
-            <p className="eyebrow !text-[#5f7148] animate-rise">{c.eyebrow}</p>
-            {standalone ? (
-              <h1 className="mt-3 font-display font-bold text-[clamp(2rem,4.3vw,3.1rem)] text-[#141413] animate-rise animation-delay-100">
-                {c.title}
-              </h1>
-            ) : (
-              <h2 className="mt-3 font-display font-bold text-[clamp(1.75rem,4vw,2.75rem)] text-[#141413] animate-rise animation-delay-100">
-                {c.title}
-              </h2>
-            )}
-            <p className="mt-5 text-[17px] text-[#141413]/75 animate-rise animation-delay-200">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-10 items-start">
+          <div>
+            <p className="eyebrow !text-[#5f7148]">{c.eyebrow}</p>
+            <Heading className="mt-3 font-display font-bold text-[clamp(2rem,4vw,3rem)] text-[#141413]">
+              {c.title}
+            </Heading>
+            <p className="mt-3 text-[17px] text-[#141413]/75">
               {c.body}
             </p>
 
-            <dl className="mt-7 grid grid-cols-3 gap-3 text-sm animate-rise animation-delay-200">
-              {c.stats.map((stat) => (
-                <div
-                  key={stat.value}
-                  className="border-t-2 pt-3"
-                  style={{ borderColor: stat.accent }}
-                >
-                  <dt className="font-display font-semibold text-[#141413] text-[15px]">
-                    {stat.value}
-                  </dt>
-                  <dd className="mt-0.5 text-[13px] leading-snug text-[#141413]/65">
-                    {stat.label}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-
-            <div className="mt-7 flex flex-wrap items-center gap-3 animate-rise animation-delay-200">
+            <div className="mt-5 flex flex-wrap items-center gap-3">
               {standalone ? (
                 <>
                   <Link to="/#contact" className="btn-primary !px-5 !py-3 !text-[15px]">
@@ -644,7 +609,7 @@ const KuonShowcaseSection = ({ standalone = false }: KuonShowcaseSectionProps) =
               href={waLink(c.waText)}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-4 inline-flex items-center gap-2 font-display font-semibold text-[14.5px] text-[#141413] hover:text-[#d97757] transition-colors"
+              className="mt-4 inline-flex items-center gap-2 font-display font-semibold text-[14.5px] text-[#141413] hover:text-[#98482f] transition-colors"
             >
               <span className="inline-block w-2 h-2 rounded-full bg-[#788c5d]" aria-hidden="true" />
               {c.waLabel} &rarr;
@@ -653,22 +618,14 @@ const KuonShowcaseSection = ({ standalone = false }: KuonShowcaseSectionProps) =
             <p className="mt-3 text-sm text-[#141413]/60">{c.footnote}</p>
           </div>
 
-          {/* Right column: Live Kuon 1 chat playground */}
-          <div className="lg:col-span-7">
-            <div className="card-studio !p-5 sm:!p-6">
-              <div
-                className="card-accent !mb-4"
-                style={{ background: "#788c5d" }}
-                aria-hidden="true"
-              />
-
+          <div className="card-studio min-w-0 !p-4 sm:!p-5">
               {/* Playground header */}
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="font-display font-semibold text-base text-[#141413]">
+                  <ChatHeading className="font-display font-semibold text-base text-[#141413]">
                     {c.playgroundTitle}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#e8e6dc] bg-[#faf9f5] px-2.5 py-0.5 font-display text-xs text-[#141413]/75">
+                  </ChatHeading>
+                  <span role="status" className="inline-flex items-center gap-1.5 rounded-full border border-[#e8e6dc] bg-[#faf9f5] px-2.5 py-0.5 font-display text-xs text-[#141413]/75">
                     <span className={`h-2 w-2 rounded-full ${statusMeta.dot}`} aria-hidden="true" />
                     {statusMeta.text}
                   </span>
@@ -677,13 +634,12 @@ const KuonShowcaseSection = ({ standalone = false }: KuonShowcaseSectionProps) =
                 <div className="flex items-center gap-2">
                   <div
                     className="inline-flex rounded-full border border-[#e8e6dc] bg-[#faf9f5] p-0.5 font-display text-xs font-medium"
-                    role="tablist"
-                    aria-label="Kuon 1 mode"
+                    role="group"
+                    aria-label={c.modeLabel}
                   >
                     <button
                       type="button"
-                      role="tab"
-                      aria-selected={mode === "business"}
+                      aria-pressed={mode === "business"}
                       onClick={() => handleModeChange("business")}
                       className={`rounded-full px-3 py-1 transition-colors ${
                         mode === "business"
@@ -695,8 +651,7 @@ const KuonShowcaseSection = ({ standalone = false }: KuonShowcaseSectionProps) =
                     </button>
                     <button
                       type="button"
-                      role="tab"
-                      aria-selected={mode === "general"}
+                      aria-pressed={mode === "general"}
                       onClick={() => handleModeChange("general")}
                       className={`rounded-full px-3 py-1 transition-colors ${
                         mode === "general"
@@ -720,11 +675,6 @@ const KuonShowcaseSection = ({ standalone = false }: KuonShowcaseSectionProps) =
                 </div>
               </div>
 
-              {/* Active mode description */}
-              <p className="mt-3 rounded-xl bg-[#faf9f5] border border-[#e8e6dc] px-3.5 py-2 text-[13.5px] leading-snug text-[#141413]/75 max-w-none">
-                {mode === "business" ? c.modeBusinessDesc : c.modeGeneralDesc}
-              </p>
-
               {/* Preset chips */}
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {presets.map((preset) => (
@@ -743,7 +693,10 @@ const KuonShowcaseSection = ({ standalone = false }: KuonShowcaseSectionProps) =
               {/* Chat transcript */}
               <div
                 ref={listRef}
-                className="mt-4 h-[310px] sm:h-[340px] overflow-y-auto rounded-xl border border-[#e8e6dc] bg-[#faf9f5] p-3.5 space-y-3"
+                role="log"
+                aria-label={c.playgroundTitle}
+                tabIndex={0}
+                className="mt-4 max-h-[340px] min-h-[130px] overflow-y-auto rounded-xl border border-[#e8e6dc] bg-[#faf9f5] p-3.5 space-y-3"
                 aria-live="polite"
               >
                 {/* Welcome message */}
@@ -818,7 +771,7 @@ const KuonShowcaseSection = ({ standalone = false }: KuonShowcaseSectionProps) =
                                     href={src.url}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1 font-display text-[#5f7148] hover:text-[#d97757] underline decoration-[#788c5d]/40 underline-offset-2"
+                                    className="inline-flex items-center gap-1 font-display text-[#5f7148] hover:text-[#98482f] underline decoration-[#788c5d]/40 underline-offset-2"
                                   >
                                     <span>
                                       [{idx + 1}] {src.title}
@@ -855,7 +808,7 @@ const KuonShowcaseSection = ({ standalone = false }: KuonShowcaseSectionProps) =
                     <FileText className="h-4 w-4 shrink-0 text-[#5f7148]" />
                     <span className="truncate font-semibold">{attachedFile.name}</span>
                     {attachedFile.truncated && (
-                      <span className="text-[#141413]/60 shrink-0">({c.fileTruncated})</span>
+                      <span className="text-[#141413]/70">({c.fileTruncated})</span>
                     )}
                   </div>
                   <button
@@ -869,16 +822,19 @@ const KuonShowcaseSection = ({ standalone = false }: KuonShowcaseSectionProps) =
                 </div>
               )}
               {fileError && (
-                <p className="mt-2 text-xs font-display text-[#b4532f]">{fileError}</p>
+                <p role="alert" className="mt-2 text-xs font-display text-[#b4532f]">{fileError}</p>
               )}
 
               {/* Composer */}
+              <label htmlFor="kuon-message" className="mt-3 block text-sm font-medium">
+                {c.messageLabel}
+              </label>
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
                   sendMessage(input);
                 }}
-                className="mt-3 flex items-end gap-2"
+                className="mt-1 flex items-end gap-2"
               >
                 <input
                   ref={fileInputRef}
@@ -898,6 +854,7 @@ const KuonShowcaseSection = ({ standalone = false }: KuonShowcaseSectionProps) =
                   <Paperclip className="h-4 w-4" />
                 </button>
                 <textarea
+                  id="kuon-message"
                   rows={2}
                   maxLength={2000}
                   value={input}
@@ -909,8 +866,7 @@ const KuonShowcaseSection = ({ standalone = false }: KuonShowcaseSectionProps) =
                     }
                   }}
                   placeholder={placeholder}
-                  aria-label={placeholder}
-                  className="field !min-h-[54px] !py-2.5 !text-[15px] resize-none flex-1"
+                  className="field min-w-0 !min-h-[54px] !py-2.5 !text-[15px] resize-none flex-1"
                 />
                 {isStreaming ? (
                   <button
@@ -934,7 +890,6 @@ const KuonShowcaseSection = ({ standalone = false }: KuonShowcaseSectionProps) =
                   </button>
                 )}
               </form>
-            </div>
           </div>
         </div>
       </div>
