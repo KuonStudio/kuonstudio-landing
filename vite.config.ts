@@ -8,7 +8,7 @@ import { componentTagger } from "lovable-tagger";
 function loadLocalKuonEnv(): { apiUrl: string; apiKey: string } {
   let apiUrl =
     process.env.KUON_API_URL ||
-    "https://8000-agrbr7h3tj3mllx3kbndcqyuwm.instabox.tech";
+    "https://api.kuonstudio.com";
   let apiKey = process.env.KUON_API_KEY || "";
 
   if (!apiKey) {

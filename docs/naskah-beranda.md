@@ -38,7 +38,7 @@ Agent membaca pesanan, mengecek stok, lalu menyiapkan balasan dan catatan pesana
 
 ### Agent dan model yang kami bangun dan jalankan sendiri.
 
-Kuon 1, Selisik, dan Cadence. Masing-masing cukup satu paragraf, tiga poin, dan tautan ke produknya.
+Kuon 1 dan Selisik. Masing-masing cukup satu paragraf, tiga poin, dan tautan ke produknya.
 
 ### Mulai dari satu pekerjaan. Ukur hasilnya sebelum lanjut.
 
@@ -86,7 +86,7 @@ The agent reads the order, checks stock, then drafts a reply and an order record
 
 ### Agents and models we build and run ourselves.
 
-Kuon 1, Selisik, Cadence. One paragraph, three points, and a link to each product.
+Kuon 1 and Selisik. One paragraph, three points, and a link to each product.
 
 ### Start with one job. Measure it before you go further.
 

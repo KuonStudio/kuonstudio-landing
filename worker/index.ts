@@ -19,8 +19,7 @@ interface ChatRequestBody {
   stream?: unknown;
 }
 
-const DEFAULT_KUON_API_URL =
-  "https://8000-agrbr7h3tj3mllx3kbndcqyuwm.instabox.tech";
+const DEFAULT_KUON_API_URL = "https://api.kuonstudio.com";
 
 const MAX_MESSAGES = 12;
 const MAX_LATEST_CHARS = 2000;

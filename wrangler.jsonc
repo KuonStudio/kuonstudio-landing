@@ -3,7 +3,7 @@
   "main": "worker/index.ts",
   "compatibility_date": "2026-01-02",
   "vars": {
-    "KUON_API_URL": "https://8000-agrbr7h3tj3mllx3kbndcqyuwm.instabox.tech"
+    "KUON_API_URL": "https://api.kuonstudio.com"
   },
   "assets": {
     "directory": "./dist",
