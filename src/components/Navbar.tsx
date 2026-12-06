@@ -5,7 +5,7 @@ import { useLang, useCopy } from '@/lib/i18n';
 const COPY = {
   id: {
     links: [
-      { label: 'Demo agen', hash: '#agent' },
+      { label: 'Contoh kerja', hash: '#agent' },
       { label: 'Layanan', hash: '#services' },
       { label: 'Kuon AI', hash: '#kuon' },
       { label: 'Karya', hash: '#work' },
@@ -13,14 +13,14 @@ const COPY = {
     ],
     cta: 'Bahas proyek',
     reply: 'Kami balas dalam 2 hari kerja.',
-    quiz: 'Cek kesiapan AI bisnismu',
+    quiz: 'Cek kesiapan bisnismu',
     open: 'Buka menu',
     close: 'Tutup menu',
     langLabel: 'Bahasa',
   },
   en: {
     links: [
-      { label: 'Agent demo', hash: '#agent' },
+      { label: 'Examples', hash: '#agent' },
       { label: 'Services', hash: '#services' },
       { label: 'Kuon AI', hash: '#kuon' },
       { label: 'Our work', hash: '#work' },
@@ -28,7 +28,7 @@ const COPY = {
     ],
     cta: 'Start a project',
     reply: 'We reply within 2 business days.',
-    quiz: 'Check your AI readiness',
+    quiz: 'Check your business readiness',
     open: 'Open menu',
     close: 'Close menu',
     langLabel: 'Language',

@@ -5,41 +5,29 @@ const ACCENTS = ['#d97757', '#6a9bcc', '#788c5d'];
 const COPY = {
   id: {
     eyebrow: 'Layanan',
-    title: 'Tiga tugas yang bisa agen bantu',
+    title: 'Pekerjaan yang bisa kami ambil alih',
     services: [
-      {
-        title: 'Catat pesanan',
-        summary: 'Agen menyiapkan balasan dan rekap harian dari pesanan masuk. Stafmu memeriksa hasilnya.',
-      },
-      {
-        title: 'Cari jawaban di dokumen',
-        summary: 'Tanya-jawab dari SOP, katalog, dan kontrak milikmu. Jawaban menunjuk dokumen sumbernya, dan bilang “tidak tahu” kalau jawabannya tidak ada.',
-      },
-      {
-        title: 'Hubungkan aplikasi',
-        summary: 'Kami menghubungkan aplikasi yang timmu pakai. Sebelum mulai, kami menghitung perkiraan biaya AI per bulan.',
-      },
+      { title: 'Chat dan pesanan', summary: 'Membalas pertanyaan, mencatat pesanan, dan mengirim konfirmasi dari WhatsApp, Instagram, atau formulir.' },
+      { title: 'Administrasi dan keuangan', summary: 'Input data, rekap harian, tagihan, dan laporan bulanan tersusun tanpa diketik ulang.' },
+      { title: 'Stok dan operasional', summary: 'Memantau stok, jadwal, dan pengingat. Timmu langsung tahu apa yang perlu ditindak hari ini.' },
+      { title: 'Penjualan', summary: 'Merapikan daftar calon pelanggan, mengurutkan yang paling siap membeli, lalu menyiapkan pesan tindak lanjut.' },
+      { title: 'Dokumen dan pengetahuan', summary: 'Menjawab dari SOP, katalog, dan kontrak milikmu, lengkap dengan dokumen sumbernya.' },
+      { title: 'Hubungan antar aplikasi', summary: 'AI masuk ke aplikasi yang sudah kamu pakai. Kamu tidak perlu mengganti sistem.' },
     ],
-    note: 'Setiap proyek selesai dengan kode, dokumentasi, dan sesi serah terima.',
+    note: 'Pekerjaanmu tidak ada di daftar? Ceritakan, lalu kita cek bersama apakah bisa dibantu. Setiap proyek selesai dengan kode, dokumentasi, dan sesi serah terima.',
   },
   en: {
     eyebrow: 'Services',
-    title: 'Which tasks can we help with?',
+    title: 'Work we can take off your plate',
     services: [
-      {
-        title: 'Record incoming orders',
-        summary: 'An agent that logs orders, drafts replies, and writes the daily recap, with your staff approving every action.',
-      },
-      {
-        title: 'Find answers in documents',
-        summary: 'Questions answered from your own SOPs, catalog, and contracts. Answers point to the source document and say “I don’t know” when the answer is not there.',
-      },
-      {
-        title: 'Connect your apps',
-        summary: 'Your system stays. We audit which parts are worth automating, connect through your APIs, and estimate the monthly AI cost before we build.',
-      },
+      { title: 'Chats and orders', summary: 'Answer questions, log orders, and send confirmations from WhatsApp, Instagram, or web forms.' },
+      { title: 'Admin and finance', summary: 'Data entry, daily recaps, invoices, and monthly reports put together without retyping.' },
+      { title: 'Stock and operations', summary: 'Track stock, schedules, and reminders. Your team sees what needs action today.' },
+      { title: 'Sales', summary: 'Tidy the lead list, rank who is closest to buying, and draft the follow-up messages.' },
+      { title: 'Documents and knowledge', summary: 'Answer from your own SOPs, catalog, and contracts, with the source document attached.' },
+      { title: 'Connecting your apps', summary: 'AI works inside the tools you already use. You do not need to replace your systems.' },
     ],
-    note: 'Every project ends with code, docs, and a handover session.',
+    note: 'Not on the list? Tell us about it and we will check together whether it can be helped. Every project ends with code, docs, and a handover session.',
   },
 };
 
@@ -51,11 +39,11 @@ const ServicesSection = () => {
         <p className="eyebrow">{c.eyebrow}</p>
         <h2 className="mt-3 font-display font-bold text-[clamp(1.75rem,4vw,2.75rem)] text-[#141413]">{c.title}</h2>
 
-        <div className="mt-8 divide-y divide-[#e8e6dc] border-y border-[#e8e6dc]">
+        <div className="mt-8 grid gap-x-12 border-t border-[#e8e6dc] md:grid-cols-2">
           {c.services.map((service, i) => (
-            <article key={service.title} className="grid gap-2 py-5 md:grid-cols-[1fr_2fr] md:gap-8">
-              <h3 className="border-l-4 pl-3 font-display font-semibold text-lg" style={{ borderColor: ACCENTS[i] }}>{service.title}</h3>
-              <p className="text-[#141413]/70">{service.summary}</p>
+            <article key={service.title} className="border-b border-[#e8e6dc] py-5">
+              <h3 className="border-l-4 pl-3 font-display font-semibold text-lg" style={{ borderColor: ACCENTS[i % ACCENTS.length] }}>{service.title}</h3>
+              <p className="mt-2 pl-4 text-[#141413]/70">{service.summary}</p>
             </article>
           ))}
         </div>

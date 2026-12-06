@@ -24,13 +24,13 @@ const COPY: Record<'id' | 'en', {
 }> = {
   id: {
     eyebrow: 'Karya',
-    title: 'Coba alat buatan Kuon Studio',
+    title: 'Alat buatan kami, bisa dicoba sekarang',
     visit: 'Buka aplikasi',
     products: [
       {
         name: 'Kuon 1',
         accent: '#788c5d',
-        tagline: 'Asisten untuk angka dan dokumen',
+        tagline: 'Model bahasa buatan kami untuk angka dan dokumen',
         body: 'Tempel tabel penjualan untuk membandingkan omzet dua minggu. Kamu juga bisa bertanya dalam bahasa Indonesia atau Inggris.',
         url: '/kuon',
         internal: true,
@@ -54,13 +54,13 @@ const COPY: Record<'id' | 'en', {
   },
   en: {
     eyebrow: 'Work',
-    title: 'Try the tools we build',
+    title: 'Tools we built, open to try',
     visit: 'Visit live app',
     products: [
       {
         name: 'Kuon 1',
         accent: '#788c5d',
-        tagline: 'An assistant for numbers and documents',
+        tagline: 'Our own language model for numbers and documents',
         body: 'Paste a sales table to compare two weeks of revenue. Ask questions in Indonesian or English.',
         url: '/kuon',
         internal: true,

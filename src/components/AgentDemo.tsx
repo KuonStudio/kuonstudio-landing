@@ -21,14 +21,14 @@ const COPY: Record<'id' | 'en', {
   scenarios: Scenario[];
 }> = {
   id: {
-    eyebrow: 'Simulasi',
-    title: 'Dari pesan masuk ke balasan siap kirim',
-    body: 'Pilih contoh untuk melihat pesan masuk, pekerjaan agen, dan hasil yang staf periksa.',
-    labels: ['1. Pesan masuk', '2. Agen menyiapkan', '3. Staf memeriksa'],
+    eyebrow: 'Contoh kerja',
+    title: 'Satu pesan masuk, pekerjaannya selesai',
+    body: 'Tiga pekerjaan harian yang bisa kami ambil alih. Stafmu cukup memeriksa hasilnya.',
+    labels: ['1. Masuk', '2. Dikerjakan AI', '3. Staf memeriksa'],
     approve: 'Setujui',
     edit: 'Ubah',
     sent: 'Terkirim setelah disetujui',
-    note: 'Simulasi ini memakai data contoh dan tidak mengirim pesan.',
+    note: 'Contoh ini memakai data rekaan dan tidak mengirim pesan sungguhan.',
     scenarios: [
       {
         tab: 'Pesanan WhatsApp',
@@ -54,14 +54,14 @@ const COPY: Record<'id' | 'en', {
     ],
   },
   en: {
-    eyebrow: 'Simulation',
-    title: 'What does the agent prepare for staff?',
-    body: 'Pick an example to see the incoming message, the steps the agent takes and the result your team reviews.',
-    labels: ['1. In', '2. Agent prepares', '3. Staff approves'],
+    eyebrow: 'Examples',
+    title: 'One message in, the work done',
+    body: 'Three everyday jobs we can take over. Your staff only review the result.',
+    labels: ['1. In', '2. AI does the work', '3. Staff review'],
     approve: 'Approve',
     edit: 'Edit',
     sent: 'Sent after approval',
-    note: 'This simulation uses sample data and sends no messages.',
+    note: 'This example uses made-up data and sends no real messages.',
     scenarios: [
       {
         tab: 'WhatsApp orders',

@@ -3,13 +3,13 @@ import { EMAIL, waLink } from '@/lib/contact';
 
 const COPY = {
   id: {
-    about: 'Kami membuat agen AI untuk tim penjualan, layanan pelanggan, dan operasional.',
+    about: 'Kami membantu bisnis menjalankan operasional dengan AI: lebih sedikit kerja manual, biaya lebih ringan.',
     wa: 'Halo Kuon Studio, saya mau tanya.',
     base: '© 2026 Kuon Studio. Jakarta, Indonesia.',
     promise: 'Dokumentasi, tes, dan serah terima di setiap proyek.',
   },
   en: {
-    about: 'We build AI agents for sales, customer service and operations teams.',
+    about: 'We help businesses run operations with AI: less manual work, lighter costs.',
     wa: 'Hi Kuon Studio, I have a question.',
     base: '© 2026 Kuon Studio. Jakarta, Indonesia.',
     promise: 'Docs, tests, and handover included in every project.',
