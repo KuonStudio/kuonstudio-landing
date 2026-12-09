@@ -6,14 +6,14 @@ const KEY = 'kuon_lang';
 
 const META: Record<Lang, { title: string; description: string }> = {
   id: {
-    title: 'Kuon Studio — AI untuk operasional bisnis',
+    title: 'Kuon Studio — Jasa bangun & latih AI khusus perusahaan',
     description:
-      'Kuon Studio memasang AI untuk perusahaan bertumbuh: dilatih dari SOP dan data perusahaanmu, diuji akurasinya sebelum dipakai tim, dan berjalan privat di servermu.',
+      'Studio AI engineering di Jakarta. Kami membangun, melatih, dan memasang agen AI khusus dari SOP dan data kantormu, tersambung ke WhatsApp, POS, dan ERP.',
   },
   en: {
-    title: 'Kuon Studio — AI for business operations',
+    title: 'Kuon Studio — Custom AI engineering for companies',
     description:
-      'Kuon Studio puts AI to work for growing companies: trained on your SOPs and data, accuracy-tested before your team uses it, running privately on your server.',
+      'AI engineering studio in Jakarta. We build, train, and deploy custom AI agents on your SOPs and data, connected to your WhatsApp, POS, and ERP.',
   },
 };
 

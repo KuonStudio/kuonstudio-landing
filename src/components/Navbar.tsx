@@ -4,21 +4,21 @@ import { useLang, useCopy } from '@/lib/i18n';
 
 const COPY = {
   id: {
-    demo: 'Demo Agen',
     services: 'Layanan',
-    pilot: 'Pilot',
-    research: 'Riset CTO',
-    cta: 'Mulai Pilot',
+    demo: 'Demo',
+    pilot: 'Cara mulai',
+    research: 'Riset (CTO)',
+    cta: 'Hubungi kami',
     open: 'Buka menu',
     close: 'Tutup menu',
     langLabel: 'Bahasa',
   },
   en: {
-    demo: 'Agent Demo',
     services: 'Services',
-    pilot: 'Pilot',
-    research: 'CTO Research',
-    cta: 'Start a Pilot',
+    demo: 'Demo',
+    pilot: 'How we work',
+    research: 'Research (CTO)',
+    cta: 'Contact us',
     open: 'Open menu',
     close: 'Close menu',
     langLabel: 'Language',
@@ -69,14 +69,13 @@ const Navbar = () => {
     };
   }, [menuOpen]);
 
-  // Close the mobile menu whenever the route changes.
   useEffect(() => {
     setMenuOpen(false);
   }, [location.pathname, location.hash]);
 
   const hashLinks = [
-    { label: c.demo, hash: '#demo' },
     { label: c.services, hash: '#services' },
+    { label: c.demo, hash: '#demo' },
     { label: c.pilot, hash: '#process' },
   ];
 

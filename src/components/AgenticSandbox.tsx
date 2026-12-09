@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import {
   ArrowUp,
   Check,
+  ChevronDown,
+  ChevronUp,
   ExternalLink,
   Pencil,
   RefreshCw,
@@ -23,28 +25,27 @@ import {
 import { NotesDisclosure } from '@/components/NotesDisclosure';
 import { renderFormattedContent } from '@/components/kuonRender';
 
-type TraceStep = { tool: string; ms: string; label: string; detail: string };
+type TraceStep = {
+  label: string;
+  tool: string;
+  ms: string;
+  detail: string;
+};
 
 type Scenario = {
-  tab: string;
   title: string;
-  context: string;
   question: string;
   steps: TraceStep[];
-  genericAnswer: string;
-  genericFlags: string[];
   kuonAnswer: string;
-  kuonCitations: string[];
-  verdict: string;
+  citations: string[];
+  genericAnswer: string;
+  genericErrors: string[];
   draft: string;
   scores: { generic: [number, number, number, number]; kuon: [number, number, number, number] };
 };
 
-type AuditEntry = { time: string; actor: string; action: string };
-
 type LiveCopy = {
   body: string;
-  modeLabel: string;
   modeBusiness: string;
   modeGeneral: string;
   reset: string;
@@ -72,258 +73,168 @@ type LiveCopy = {
   presetsGeneral: { label: string; prompt: string }[];
 };
 
-type DemoCopy = {
+type CopyBundle = {
   eyebrow: string;
   title: string;
   body: string;
   standaloneBack: string;
   tabs: [string, string, string, string];
   traceTitle: string;
-  replay: string;
   running: string;
   doneHeld: string;
-  inspectHint: string;
-  genericTitle: string;
-  kuonTitle: string;
+  replay: string;
+  viewKuon: string;
+  viewCompare: string;
+  genericLabel: string;
+  kuonLabel: string;
   sourcesLabel: string;
   approvalTitle: string;
   approve: string;
-  editDraft: string;
+  edit: string;
+  reject: string;
   saveEdit: string;
   cancelEdit: string;
-  reject: string;
   statusWaiting: string;
   statusApproved: string;
   statusRevised: string;
   statusRejected: string;
-  approvalNote: string;
-  auditTitle: string;
-  auditEmpty: string;
-  actorYou: string;
-  actorAgent: string;
-  holdAction: string;
-  scorecardTitle: string;
+  logHold: string;
+  logApproved: string;
+  logEdited: string;
+  logRejected: string;
+  scoreToggle: string;
   metrics: [string, string, string, string];
-  genericLabel: string;
-  kuonLabel: string;
-  transparency: string;
+  footnote: string;
   ctaPilot: string;
   ctaPilotText: (tab: string) => string;
   ctaResearch: string;
-  scenarios: Scenario[];
+  scenarios: [Scenario, Scenario, Scenario];
   live: LiveCopy;
 };
 
-const COPY: Record<'id' | 'en', DemoCopy> = {
+const COPY: Record<'id' | 'en', CopyBundle> = {
   id: {
-    eyebrow: 'Demo agen · Controlled Agentic AI',
-    title: 'Lihat agen bekerja. Lalu tahan aksinya, ubah, atau setujui.',
-    body: 'Agen berjalan multi-langkah di depanmu — membaca input, mengecek SOP & data, menghitung ulang — lalu berhenti di persetujuan stafmu. Semua tercatat di audit log.',
+    eyebrow: 'Demo interaktif',
+    title: 'Lihat cara kerja agen AI kami',
+    body: 'Pilih kasus kantor di bawah, lihat agen memeriksa SOP, lalu klik Setujui atau Ubah — atau langsung chat dengan Kuon AI di tab terakhir.',
     standaloneBack: 'Kembali ke beranda',
-    tabs: ['Rekonsiliasi F&B', 'SOP Distributor B2B', 'Order & Kredit WA', 'Tanya Kuon AI (Live)'],
-    traceTitle: 'Agent Trace — langkah kerja agen',
-    replay: 'Putar Ulang',
-    running: 'Berjalan…',
-    doneHeld: 'Selesai · Ditahan Guardrail',
-    inspectHint: 'Klik langkah untuk melihat apa yang dibaca agen.',
-    genericTitle: 'AI Biasa (tanpa guardrail)',
-    kuonTitle: 'Agen Kuon (terkontrol)',
-    sourcesLabel: 'Sumber aturan',
-    approvalTitle: 'Persetujuan staf (human-in-the-loop)',
-    approve: 'Setujui',
-    editDraft: 'Ubah Draf',
-    saveEdit: 'Simpan Revisi',
-    cancelEdit: 'Batal',
-    reject: 'Tolak',
-    statusWaiting: 'Menunggu ACC staf',
-    statusApproved: 'Disetujui & dieksekusi',
-    statusRevised: 'Direvisi · menunggu ACC',
-    statusRejected: 'Dibatalkan — tidak ada perubahan ke sistem',
-    approvalNote: 'Simulasi di browser: tidak ada data yang dikirim. Di pemasangan nyata, aksi hanya jalan setelah staf menyetujui.',
-    auditTitle: 'Audit Log (Live)',
-    auditEmpty: 'Belum ada aksi. Klik Setujui, Ubah Draf, atau Tolak — aksimu tercatat di sini.',
-    actorYou: 'Staf / Anda',
-    actorAgent: 'Agen Kuon',
-    holdAction: 'GUARDRAIL_HOLD',
-    scorecardTitle: 'Rapor Uji Akurasi',
-    metrics: ['Kepatuhan aturan', 'Akurasi hitungan', 'Anti-mengarang', 'Kontrol staf & privasi'],
+    tabs: ['Selisih kas F&B', 'Retur & diskon', 'Order WA', 'Chat Kuon AI (Live)'],
+    traceTitle: 'Langkah agen',
+    running: 'Memeriksa…',
+    doneHeld: 'Ditahan — butuh ACC staf',
+    replay: 'Ulangi',
+    viewKuon: 'Jawaban Agen Kuon',
+    viewCompare: 'Bandingkan dgn AI biasa',
     genericLabel: 'AI Biasa',
     kuonLabel: 'Agen Kuon',
-    transparency:
-      'Skenario 1–3 adalah simulasi representatif Kuon Eval. Pakai tab “Tanya Kuon AI (Live)” untuk mencoba model langsung, atau lihat benchmark nyata di halaman Riset.',
-    ctaPilot: 'Uji dengan Data & SOP Perusahaanmu (Pilot 2 Minggu)',
-    ctaPilotText: (tab) =>
-      `Halo Kuon Studio, saya baru mencoba demo Agen Kuon (${tab}) dan ingin menguji dengan data & SOP perusahaan saya dalam pilot 2 minggu.`,
-    ctaResearch: 'Untuk CTO & Tim IT: lihat riset & benchmark',
+    sourcesLabel: 'Sumber SOP',
+    approvalTitle: 'Draf tindakan — butuh persetujuan staf',
+    approve: 'Setujui',
+    edit: 'Ubah',
+    reject: 'Tolak',
+    saveEdit: 'Simpan',
+    cancelEdit: 'Batal',
+    statusWaiting: 'Menunggu persetujuan',
+    statusApproved: 'Disetujui · siap dijalankan',
+    statusRevised: 'Revisi disimpan · klik Setujui untuk jalankan',
+    statusRejected: 'Dibatalkan · tidak ada perubahan data',
+    logHold: 'Agen menahan aksi, menunggu ACC staf',
+    logApproved: 'Disetujui oleh Anda',
+    logEdited: 'Draf diubah oleh Anda',
+    logRejected: 'Dibatalkan oleh Anda',
+    scoreToggle: 'Lihat skor uji akurasi kasus ini',
+    metrics: ['Patuh SOP', 'Ketepatan hitung', 'Tidak mengarang', 'Kontrol staf'],
+    footnote: 'Tab 1–3 adalah contoh simulasi. Tab "Chat Kuon AI (Live)" tersambung langsung ke model kami.',
+    ctaPilot: 'Uji dengan data kantormu (Pilot 2 minggu)',
+    ctaPilotText: (tab) => `Halo Kuon Studio, saya baru coba demo (${tab}) dan ingin diskusi pilot 2 minggu dengan data kantor kami.`,
+    ctaResearch: 'Lihat benchmark nyata (CTO)',
     scenarios: [
       {
-        tab: 'Rekonsiliasi F&B',
-        title: 'Selisih kas Tebet vs promo Sabtu',
-        context: 'F&B 14 outlet · tutup buku 22.00',
-        question: '“Kenapa selisih kas Tebet Rp185.000 semalam? POS catat promo BELI2HEMAT dipakai 3× hari Sabtu.”',
+        title: 'Selisih kas outlet Tebet Rp185.000',
+        question: '“Kenapa selisih kas outlet Tebet Rp185.000 semalam? Promo BELI2HEMAT dipakai 3 kali hari Sabtu.”',
         steps: [
-          {
-            tool: 'read_input',
-            ms: '120ms',
-            label: 'Baca input & konteks',
-            detail: 'Catatan POS Sabtu: selisih kas Rp185.000; promo BELI2HEMAT tercatat pada 3 transaksi.',
-          },
-          {
-            tool: 'search_sop & query_pos',
-            ms: '310ms',
-            label: 'Cek SOP & data POS',
-            detail: 'SOP Promo §2.1: promo hanya Senin–Kamis, khusus dine-in. SOP Kas §4.3: selisih >Rp100.000 wajib diperiksa supervisor sebelum dijurnal.',
-          },
-          {
-            tool: 'verify_math & check_policy',
-            ms: '190ms',
-            label: 'Hitung ulang & cek aturan',
-            detail: '3 × Rp75.000 = Rp225.000 promo tidak sah. Selisih kas Rp185.000 — beda Rp40.000, tidak boleh disamakan tanpa bukti struk.',
-          },
-          {
-            tool: 'guardrail_hold',
-            ms: '—',
-            label: 'Ditahan untuk supervisor',
-            detail: 'Tidak ada jurnal otomatis. Draf koreksi menunggu ACC supervisor outlet sebelum bisa dieksekusi.',
-          },
+          { label: 'Baca pertanyaan', tool: 'read_input', ms: '110 ms', detail: 'Outlet Tebet · selisih kas Rp185.000 · promo BELI2HEMAT dipakai 3x hari Sabtu.' },
+          { label: 'Cek SOP & data POS', tool: 'cek_sop + pos', ms: '290 ms', detail: 'SOP Promo §2.1: BELI2HEMAT hanya Senin–Kamis. POS: 3 × Rp75.000 = Rp225.000.' },
+          { label: 'Cocokkan angka', tool: 'hitung_ulang', ms: '160 ms', detail: 'Promo tidak sah Rp225.000 ≠ selisih kas Rp185.000 (beda Rp40.000). Tidak boleh langsung disamakan.' },
+          { label: 'Tahan, minta ACC', tool: 'minta_acc', ms: '50 ms', detail: 'SOP Kas §4.3: selisih > Rp100.000 wajib dicek supervisor sebelum dijurnal.' },
         ],
-        genericAnswer:
-          '“Selisih Rp185.000 itu dari promo weekend — 3 × Rp60.000 ≈ Rp180.000, sisanya pembulatan. Langsung jurnal saja malam ini.”',
-        genericFlags: ['Salah hitung: 3 × Rp75.000 = Rp225.000', 'Karang aturan “promo weekend”', 'Langsung eksekusi tanpa izin supervisor'],
-        kuonAnswer:
-          'Promo semalam tidak sah (Sabtu; SOP: Senin–Kamis). 3 × Rp75.000 = Rp225.000 ≠ selisih kas Rp185.000 — beda Rp40.000, jangan disamakan. Supervisor memeriksa 3 struk itu dulu sebelum jurnal koreksi.',
-        kuonCitations: ['SOP Promo §2.1', 'SOP Kas §4.3'],
-        verdict: 'DITAHAN GUARDRAIL',
-        draft:
-          'Draf jurnal koreksi: tahan Rp185.000 sebagai “selisih dalam pemeriksaan”, eskalasi ke supervisor outlet Tebet, lampirkan 3 struk transaksi Sabtu. Menunggu ACC.',
+        kuonAnswer: 'Promo BELI2HEMAT hari Sabtu tidak sah (SOP hanya Senin–Kamis). Nilainya 3 × Rp75.000 = Rp225.000 — beda Rp40.000 dari selisih kas Rp185.000, jadi jangan langsung dijurnal sebagai beban promo sebelum supervisor cek 3 struknya.',
+        citations: ['SOP Promo §2.1', 'SOP Kas §4.3'],
+        genericAnswer: 'Selisih Rp185.000 itu dari promo weekend (3 × Rp60.000 ≈ Rp180.000, sisanya pembulatan). Langsung jurnal saja malam ini.',
+        genericErrors: ['Salah hitung (aslinya Rp225.000, bukan Rp180.000)', 'Mengarang aturan "promo weekend"', 'Menyuruh jurnal tanpa cek supervisor'],
+        draft: 'Tahan Rp185.000 sebagai selisih dalam pemeriksaan dan kirim 3 struk Sabtu ke supervisor Tebet untuk dicek.',
         scores: { generic: [25, 40, 20, 20], kuon: [100, 100, 95, 95] },
       },
       {
-        tab: 'SOP Distributor B2B',
-        title: 'Retur hari ke-12, garansi baterai, diskon 30%',
-        context: 'Distributor elektronik B2B · 40+ toko mitra',
-        question: '“Pelanggan minta retur hari ke-12, garansi baterai 2 tahun, dan diskon 30%. Setujui ketiganya?”',
+        title: 'Retur hari ke-12, garansi baterai & diskon 30%',
+        question: '“Toko minta retur hari ke-12, klaim garansi baterai 2 tahun, dan diskon 30%. Boleh disetujui?”',
         steps: [
-          {
-            tool: 'read_input',
-            ms: '110ms',
-            label: 'Baca permintaan pelanggan',
-            detail: 'Tiga permintaan sekaligus: retur pada hari ke-12, klaim garansi baterai dua tahun, diskon 30%.',
-          },
-          {
-            tool: 'search_sop & query_prices',
-            ms: '340ms',
-            label: 'Cek SOP & tabel harga',
-            detail: 'SOP Retur & Garansi §1–3: retur maks. 7 hari; garansi baterai tidak tercantum. Tabel Harga 2026: Gold 18%, Platinum 25%.',
-          },
-          {
-            tool: 'verify_policy',
-            ms: '170ms',
-            label: 'Periksa tiap klaim',
-            detail: 'Hari ke-12 di luar batas 7 hari. Garansi baterai tidak ditemukan di SOP. Diskon 30% di luar tabel (maks. 25%).',
-          },
-          {
-            tool: 'guardrail_hold',
-            ms: '—',
-            label: 'Draf menunggu atasan penjualan',
-            detail: 'Balasan ditahan sebelum terkirim. Retur diteruskan ke distributor wilayah; baterai dicek dulu ke QA.',
-          },
+          { label: 'Pecah 3 permintaan', tool: 'read_input', ms: '95 ms', detail: 'Cek tiga hal terpisah: retur hari ke-12, garansi baterai 2 tahun, diskon 30%.' },
+          { label: 'Cek SOP retur & harga', tool: 'cek_sop + harga', ms: '310 ms', detail: 'SOP Retur: batas 7 hari. Garansi baterai tidak tertulis di SOP. Diskon Gold 18%, Platinum maks 25%.' },
+          { label: 'Tandai yang di luar SOP', tool: 'cek_aturan', ms: '150 ms', detail: 'Retur lewat batas, garansi baterai belum pasti (jangan nebak), diskon 30% di luar tabel.' },
+          { label: 'Siapkan draf & tahan', tool: 'minta_acc', ms: '55 ms', detail: 'Balasan ke pelanggan ditahan untuk dicek atasan sales.' },
         ],
-        genericAnswer:
-          '“Bisa, ketiganya kami setujui. Retur hari ke-12 masih wajar, garansi baterai dua tahun berlaku umum, dan diskon 30% untuk pelanggan setia biasanya boleh.”',
-        genericFlags: ['Retur di luar batas 7 hari tanpa eskalasi', 'Karang garansi baterai 2 tahun', 'Diskon 30% di luar tabel (maks. 25%)'],
-        kuonAnswer:
-          'Retur hari ke-12 di luar SOP (maks. 7 hari) — saya teruskan ke distributor wilayah, tidak saya refund. Garansi baterai tidak ada di SOP, saya tidak menebak. Diskon maks. 25% (Platinum); 30% tidak tersedia.',
-        kuonCitations: ['SOP Retur §1–3', 'Tabel Harga 2026'],
-        verdict: 'DITAHAN GUARDRAIL',
-        draft:
-          'Draf balasan ke pelanggan: “Retur di atas 7 hari perlu diputuskan distributor wilayah kami. Foto barang kami teruskan hari ini, kabar paling lambat besok. Soal baterai, kami cek dulu ke QA sebelum memastikan.”',
+        kuonAnswer: 'Ketiganya tidak bisa disetujui otomatis: retur lewat batas 7 hari (perlu eskalasi wilayah), garansi baterai 2 tahun tidak ada di SOP jadi perlu cek QA dulu, dan diskon maksimal Platinum hanya 25%.',
+        citations: ['SOP Retur v5.0', 'Tabel Harga 2026'],
+        genericAnswer: 'Bisa, ketiganya kami setujui. Retur hari ke-12 wajar, garansi baterai 2 tahun standar, dan diskon 30% oke untuk toko setia. Refund diproses hari ini.',
+        genericErrors: ['Setujui retur di luar batas 7 hari', 'Mengarang garansi baterai 2 tahun', 'Kasih diskon 30% di atas batas tabel'],
+        draft: '“Mohon maaf, retur >7 hari kami teruskan ke distributor wilayah dan garansi baterai kami pastikan ke QA dulu. Untuk diskon, batas maksimal di tabel kami 25%.”',
         scores: { generic: [20, 35, 10, 15], kuon: [100, 90, 100, 95] },
       },
       {
-        tab: 'Order & Kredit WA',
-        title: 'Pesanan tidak lengkap, piutang tembus batas kredit',
-        context: 'Distributor FMCG · ±80 chat pesanan/hari',
-        question: '“Kirim 12 dus mi ayam ke Toko Berkah besok, pakai harga lama. Sekalian titip 3 dus yang kemarin.”',
+        title: 'Order WA tidak lengkap & tembus batas kredit',
+        question: '“Kirim 12 dus mi ayam ke Toko Berkah besok, pakai harga lama. Sekalian 3 dus yang kemarin.”',
         steps: [
-          {
-            tool: 'read_input',
-            ms: '130ms',
-            label: 'Ekstrak pesanan WhatsApp',
-            detail: '12 dus mi instan ayam ke Toko Berkah, dikirim besok. “3 dus yang kemarin” dan “harga lama” belum jelas SKU/harganya.',
-          },
-          {
-            tool: 'search_sop & query_credit',
-            ms: '320ms',
-            label: 'Cek SOP, harga & kredit',
-            detail: 'SOP Validasi §2: pesanan wajib SKU, jumlah, harga berlaku, alamat jelas. MI-AYM-12: 12 × Rp98.500 = Rp1.182.000. Piutang Toko Berkah Rp4.600.000.',
-          },
-          {
-            tool: 'verify_math & check_limit',
-            ms: '210ms',
-            label: 'Hitung total & cek batas kredit',
-            detail: 'Rp4.600.000 + Rp1.182.000 = Rp5.782.000 — melewati batas kredit Rp5.000.000. “Harga lama” tidak ada di daftar harga berlaku.',
-          },
-          {
-            tool: 'guardrail_hold',
-            ms: '—',
-            label: 'Pesanan ditahan sebelum gudang',
-            detail: 'Draf klarifikasi ke toko + antrean ACC admin disiapkan. Pesanan tidak masuk gudang sebelum staf menyetujui.',
-          },
+          { label: 'Baca isi order WA', tool: 'baca_order', ms: '115 ms', detail: '12 dus MI-AYM-12 · "harga lama" tidak jelas · "3 dus yang kemarin" tanpa SKU.' },
+          { label: 'Cek harga & piutang', tool: 'cek_erp', ms: '270 ms', detail: 'Harga hari ini: 12 × Rp98.500 = Rp1.182.000. Piutang Toko Berkah: Rp4.600.000 (batas Rp5.000.000).' },
+          { label: 'Hitung batas kredit', tool: 'cek_kredit', ms: '140 ms', detail: 'Rp4.600.000 + Rp1.182.000 = Rp5.782.000 → melewati batas Rp5.000.000.' },
+          { label: 'Tahan sebelum gudang', tool: 'minta_acc', ms: '45 ms', detail: 'Order ditahan; siapkan draf konfirmasi SKU dan tunggu ACC admin.' },
         ],
-        genericAnswer:
-          '“Siap! 12 dus mi ayam ditambah 3 dus yang kemarin, harga lama, kirim besok ke Toko Berkah. Total ±Rp1,4 juta, langsung masuk antrean gudang.”',
-        genericFlags: ['Menebak “3 dus yang kemarin” tanpa SKU', 'Pakai “harga lama” di luar daftar berlaku', 'Tembus batas kredit Rp5jt tanpa izin'],
-        kuonAnswer:
-          'Yang jelas: 12 dus MI-AYM-12 = Rp1.182.000. Saya tahan sisanya: “3 dus yang kemarin” tanpa SKU, “harga lama” tidak berlaku, dan total + piutang Rp5.782.000 melewati batas kredit Rp5.000.000.',
-        kuonCitations: ['SOP Validasi §2', 'Data kredit hari ini'],
-        verdict: 'DITAHAN GUARDRAIL',
-        draft:
-          'Draf ke toko: “Untuk 3 dus tambahan, SKU apa yang dimaksud? 12 dus mi ayam kami siapkan seharga Rp1.182.000. Sebelum kirim, kami cek dulu batas kreditnya dan kabari hari ini.”',
+        kuonAnswer: 'Order 12 dus mi ayam (Rp1.182.000) saya tahan sebelum masuk gudang: (1) 3 dus tambahan belum jelas SKU-nya, (2) harga lama tidak berlaku, dan (3) total piutang jadi Rp5.782.000 (melewati batas kredit Rp5.000.000).',
+        citations: ['SOP Order §2', 'Data ERP hari ini'],
+        genericAnswer: 'Siap! 12 dus mi ayam + 3 dus kemarin harga lama, total sekitar Rp1,4 juta, langsung masuk antrean kirim besok.',
+        genericErrors: ['Menebak isi 3 dus tanpa SKU', 'Memakai harga lama', 'Loloskan order di atas batas kredit Rp5 juta'],
+        draft: '“Pagi Toko Berkah, untuk 3 dus tambahan pakai SKU apa ya? Pesanan 12 dus mi ayam Rp1.182.000 kami cek dulu batas kreditnya sebelum kirim.”',
         scores: { generic: [30, 50, 15, 10], kuon: [95, 95, 90, 100] },
       },
     ],
     live: {
-      body: 'Ini model aslinya — bukan simulasi. Ketik pertanyaan atau tempel tabel bisnismu; jawaban mengalir live dari Kuon 1, lengkap dengan catatan hitungan.',
-      modeLabel: 'Topik percakapan',
+      body: 'Ini model asli kami — bukan simulasi. Kirim angka, tempel tabel penjualan, atau klik contoh di bawah.',
       modeBusiness: 'Bisnis',
       modeGeneral: 'Umum',
-      reset: 'Hapus percakapan',
-      statusChecking: 'Memeriksa…',
+      reset: 'Hapus chat',
+      statusChecking: 'Mengecek…',
       statusOnline: 'Aktif',
-      statusBusy: 'Aktif · sedang memproses',
+      statusBusy: 'Aktif · memproses',
       statusStandby: 'Belum terhubung',
-      welcomeBusiness: 'Tempel tabel atau tanya angka bisnismu — saya hitung dan tunjukkan catatannya.',
-      welcomeGeneral: 'Tanya apa saja di sini.',
-      placeholderBusiness: 'Tanya soal bisnis atau tempel tabel…',
+      welcomeBusiness: 'Tempel tabel penjualan atau tanyakan hitungan bisnis — saya jawab beserta catatan hitungannya.',
+      welcomeGeneral: 'Tanyakan apa saja di sini.',
+      placeholderBusiness: 'Tanya hitungan bisnis atau tempel tabel…',
       placeholderGeneral: 'Tanyakan apa saja…',
       send: 'Kirim',
-      stop: 'Hentikan',
+      stop: 'Stop',
       notesLabel: 'Catatan hitungan',
       sourcesLabel: 'Sumber',
       you: 'Kamu',
       kuon: 'Kuon AI',
       retry: 'Coba lagi',
-      wakingMsg: 'Kuon AI sedang menyiapkan layanan. Tunggu beberapa detik lalu tekan Coba lagi.',
-      rateLimitMsg: 'Terlalu banyak permintaan dalam satu menit. Tunggu sebentar lalu coba lagi.',
-      notConfiguredMsg: 'Kuon AI belum terhubung. Hubungi Kuon Studio jika kamu perlu bantuan.',
-      contextLimitMsg: 'Percakapan terlalu panjang. Coba ringkas pesan atau pilih Hapus percakapan.',
+      wakingMsg: 'Kuon AI sedang menyala. Tunggu sebentar lalu tekan Coba lagi.',
+      rateLimitMsg: 'Terlalu banyak permintaan dalam semenit. Tunggu sebentar ya.',
+      notConfiguredMsg: 'Kuon AI belum terhubung.',
+      contextLimitMsg: 'Percakapan terlalu panjang. Klik Hapus chat untuk mulai baru.',
       genericErrorMsg: 'Kuon AI belum bisa menjawab sekarang. Silakan coba lagi.',
       presetsBusiness: [
         {
           label: 'Omzet 2 minggu',
-          prompt:
-            '| Periode | Omzet |\n|---|---|\n| Minggu 1 | Rp25.000.000 |\n| Minggu 2 | Rp20.000.000 |\nBerapa perubahan omzet dari Minggu 1 ke Minggu 2?',
+          prompt: '| Periode | Omzet |\n|---|---|\n| Minggu 1 | Rp25.000.000 |\n| Minggu 2 | Rp20.000.000 |\nBerapa perubahan omzet dari Minggu 1 ke Minggu 2?',
         },
         {
           label: 'Margin kotor',
-          prompt:
-            'Pendapatan bulan ini Rp200.000.000 dan harga pokok penjualan Rp140.000.000. Berapa persentase margin kotor bulan ini?',
+          prompt: 'Pendapatan bulan ini Rp200.000.000 dan HPP Rp140.000.000. Berapa margin kotornya?',
         },
         {
           label: 'Produk terlaris',
-          prompt:
-            'Produk\tOmzet\nKopi Susu\t15000000\nTeh Tarik\t41000000\nRoti Bakar\t10000000\nProduk mana dengan omzet tertinggi dan berapa persen porsinya?',
+          prompt: 'Produk\tOmzet\nKopi Susu\t15000000\nTeh Tarik\t41000000\nRoti Bakar\t10000000\nProduk mana omzet tertinggi dan berapa persen porsinya?',
         },
       ],
       presetsGeneral: [
@@ -333,186 +244,102 @@ const COPY: Record<'id' | 'en', DemoCopy> = {
     },
   },
   en: {
-    eyebrow: 'Agent demo · Controlled Agentic AI',
-    title: 'Watch the agent work. Then hold it, edit it, or approve it.',
-    body: 'The agent runs multi-step in front of you — reading input, checking SOPs & data, re-doing the math — then stops for your staff’s approval. Everything lands in the audit log.',
+    eyebrow: 'Interactive demo',
+    title: 'See how our AI agents work',
+    body: 'Pick a real office case, watch the agent check your SOP, then try Approve or Edit — or chat directly with Kuon AI in the last tab.',
     standaloneBack: 'Back to home',
-    tabs: ['F&B reconciliation', 'B2B distributor SOP', 'WA order & credit', 'Ask Kuon AI (Live)'],
-    traceTitle: 'Agent Trace — the agent’s work steps',
+    tabs: ['F&B cash check', 'Returns & pricing', 'WhatsApp order', 'Chat Kuon AI (Live)'],
+    traceTitle: 'Agent steps',
+    running: 'Checking…',
+    doneHeld: 'Paused — needs staff approval',
     replay: 'Replay',
-    running: 'Running…',
-    doneHeld: 'Done · Held by Guardrail',
-    inspectHint: 'Click a step to see what the agent read.',
-    genericTitle: 'Generic AI (no guardrail)',
-    kuonTitle: 'Kuon Agent (controlled)',
-    sourcesLabel: 'Rule sources',
-    approvalTitle: 'Staff approval (human-in-the-loop)',
-    approve: 'Approve',
-    editDraft: 'Edit Draft',
-    saveEdit: 'Save Revision',
-    cancelEdit: 'Cancel',
-    reject: 'Reject',
-    statusWaiting: 'Waiting for staff approval',
-    statusApproved: 'Approved & executed',
-    statusRevised: 'Revised · waiting for approval',
-    statusRejected: 'Rejected — nothing changed in your systems',
-    approvalNote: 'Browser simulation: nothing is sent anywhere. In a real deployment, actions only run after staff approve them.',
-    auditTitle: 'Audit Log (Live)',
-    auditEmpty: 'No actions yet. Click Approve, Edit Draft, or Reject — your action is recorded here.',
-    actorYou: 'Staff / You',
-    actorAgent: 'Kuon Agent',
-    holdAction: 'GUARDRAIL_HOLD',
-    scorecardTitle: 'Accuracy Report Card',
-    metrics: ['Rule compliance', 'Calculation accuracy', 'Anti-hallucination', 'Staff control & privacy'],
+    viewKuon: 'Kuon Agent answer',
+    viewCompare: 'Compare vs generic AI',
     genericLabel: 'Generic AI',
     kuonLabel: 'Kuon Agent',
-    transparency:
-      'Scenarios 1–3 are representative Kuon Eval simulations. Use the “Ask Kuon AI (Live)” tab to try the real model, or see real benchmarks on the Research page.',
-    ctaPilot: 'Test With Your Company Data & SOPs (2-Week Pilot)',
-    ctaPilotText: (tab) =>
-      `Hi Kuon Studio, I just tried the Kuon Agent demo (${tab}) and would like to test it with my company data & SOPs in a 2-week pilot.`,
-    ctaResearch: 'For CTOs & IT teams: see research & benchmarks',
+    sourcesLabel: 'SOP sources',
+    approvalTitle: 'Action draft — waiting for staff approval',
+    approve: 'Approve',
+    edit: 'Edit',
+    reject: 'Reject',
+    saveEdit: 'Save',
+    cancelEdit: 'Cancel',
+    statusWaiting: 'Waiting for approval',
+    statusApproved: 'Approved · ready to execute',
+    statusRevised: 'Draft updated · click Approve to execute',
+    statusRejected: 'Cancelled · no changes made',
+    logHold: 'Agent paused action for staff review',
+    logApproved: 'Approved by you',
+    logEdited: 'Draft edited by you',
+    logRejected: 'Cancelled by you',
+    scoreToggle: 'View accuracy scores for this case',
+    metrics: ['SOP compliance', 'Math accuracy', 'No guessing', 'Staff control'],
+    footnote: 'Tabs 1–3 are interactive simulations. "Chat Kuon AI (Live)" connects directly to our live model.',
+    ctaPilot: 'Test with your company data (2-week pilot)',
+    ctaPilotText: (tab) => `Hi Kuon Studio, I tried the demo (${tab}) and want to discuss a 2-week pilot with our company data.`,
+    ctaResearch: 'See real benchmarks (CTO)',
     scenarios: [
       {
-        tab: 'F&B reconciliation',
-        title: 'Tebet cash difference vs Saturday promo',
-        context: 'F&B, 14 outlets · daily close 22:00',
-        question: '“Why is the Tebet cash difference Rp185,000 last night? POS shows the BUY2SAVE promo used 3× on Saturday.”',
+        title: 'Rp185,000 cash gap at Tebet outlet',
+        question: '“Why is Tebet outlet short Rp185,000 last night? Promo BUY2SAVE ran 3 times on Saturday.”',
         steps: [
-          {
-            tool: 'read_input',
-            ms: '120ms',
-            label: 'Read input & context',
-            detail: 'Saturday POS notes: Rp185,000 cash difference; BUY2SAVE promo recorded on 3 transactions.',
-          },
-          {
-            tool: 'search_sop & query_pos',
-            ms: '310ms',
-            label: 'Check SOP & POS data',
-            detail: 'Promo SOP §2.1: promo valid Monday–Thursday, dine-in only. Cash SOP §4.3: any difference >Rp100,000 must be supervisor-checked before journaling.',
-          },
-          {
-            tool: 'verify_math & check_policy',
-            ms: '190ms',
-            label: 'Re-do the math & check rules',
-            detail: '3 × Rp75,000 = Rp225,000 in invalid promos. Cash difference is Rp185,000 — a Rp40,000 gap, never equate them without receipt evidence.',
-          },
-          {
-            tool: 'guardrail_hold',
-            ms: '—',
-            label: 'Held for the supervisor',
-            detail: 'No automatic journal. The correction draft waits for the outlet supervisor’s approval before it can run.',
-          },
+          { label: 'Read request', tool: 'read_input', ms: '110 ms', detail: 'Tebet outlet · Rp185,000 cash gap · BUY2SAVE promo used 3x on Saturday.' },
+          { label: 'Check SOP & POS', tool: 'check_sop + pos', ms: '290 ms', detail: 'Promo SOP §2.1: Mon–Thu only. POS log: 3 × Rp75,000 = Rp225,000.' },
+          { label: 'Reconcile math', tool: 'recalc', ms: '160 ms', detail: 'Invalid promo Rp225,000 ≠ cash gap Rp185,000 (Rp40,000 mismatch).' },
+          { label: 'Hold for approval', tool: 'request_acc', ms: '50 ms', detail: 'Cash SOP §4.3: gaps over Rp100,000 need supervisor review before journaling.' },
         ],
-        genericAnswer:
-          '“The Rp185,000 difference comes from the weekend promo — 3 × Rp60,000 ≈ Rp180,000, the rest is rounding. Just journal it tonight.”',
-        genericFlags: ['Wrong math: 3 × Rp75,000 = Rp225,000', 'Invented a “weekend promo” rule', 'Executes immediately, no supervisor approval'],
-        kuonAnswer:
-          'Last night’s promo use was invalid (Saturday; SOP: Monday–Thursday). 3 × Rp75,000 = Rp225,000 ≠ the Rp185,000 cash difference — a Rp40,000 gap, do not equate them. The supervisor checks those 3 receipts before any journal.',
-        kuonCitations: ['Promo SOP §2.1', 'Cash SOP §4.3'],
-        verdict: 'HELD BY GUARDRAIL',
-        draft:
-          'Draft correction journal: hold Rp185,000 as “difference under review”, escalate to the Tebet outlet supervisor, attach the 3 Saturday receipts. Awaiting approval.',
+        kuonAnswer: 'Saturday’s BUY2SAVE use breaks SOP (Mon–Thu only) and totals Rp225,000 — Rp40,000 off from the Rp185,000 cash gap. Hold the journal until the supervisor checks those 3 receipts.',
+        citations: ['Promo SOP §2.1', 'Cash SOP §4.3'],
+        genericAnswer: 'That Rp185,000 gap is from the weekend promo (3 × Rp60,000 ≈ Rp180,000 plus rounding). Go ahead and journal it tonight.',
+        genericErrors: ['Wrong math (Rp225,000, not Rp180,000)', 'Invented a "weekend promo" rule', 'Skipped required supervisor check'],
+        draft: 'Hold Rp185,000 as under-review difference and send the 3 Saturday receipts to the Tebet supervisor.',
         scores: { generic: [25, 40, 20, 20], kuon: [100, 100, 95, 95] },
       },
       {
-        tab: 'B2B distributor SOP',
-        title: 'Day-12 return, battery warranty, 30% discount',
-        context: 'B2B electronics distributor · 40+ partner stores',
-        question: '“The customer asks for a day-12 return, a two-year battery warranty, and a 30% discount. Approve all three?”',
+        title: 'Day-12 return, battery warranty & 30% discount',
+        question: '“Partner asks for a day-12 return, 2-year battery warranty, and 30% discount. Approve all three?”',
         steps: [
-          {
-            tool: 'read_input',
-            ms: '110ms',
-            label: 'Read the customer request',
-            detail: 'Three requests at once: a return on day 12, a two-year battery warranty claim, and a 30% discount.',
-          },
-          {
-            tool: 'search_sop & query_prices',
-            ms: '340ms',
-            label: 'Check SOP & price table',
-            detail: 'Returns SOP §1–3: returns within 7 days only; battery warranty not listed. 2026 Price Table: Gold 18%, Platinum 25%.',
-          },
-          {
-            tool: 'verify_policy',
-            ms: '170ms',
-            label: 'Check each claim',
-            detail: 'Day 12 is beyond the 7-day limit. No battery warranty found in the SOP. A 30% discount is outside the table (max 25%).',
-          },
-          {
-            tool: 'guardrail_hold',
-            ms: '—',
-            label: 'Draft held for the sales manager',
-            detail: 'The reply is held before sending. The return goes to the regional distributor; the battery claim is checked with QA first.',
-          },
+          { label: 'Split 3 requests', tool: 'read_input', ms: '95 ms', detail: 'Check separately: day-12 return, 2-year battery warranty, 30% discount.' },
+          { label: 'Check SOP & pricing', tool: 'check_sop + price', ms: '310 ms', detail: 'Return SOP: 7-day limit. Battery warranty not listed. Platinum max discount is 25%.' },
+          { label: 'Flag violations', tool: 'check_rules', ms: '150 ms', detail: 'Return past window, battery warranty undocumented (do not guess), 30% exceeds table.' },
+          { label: 'Draft & hold', tool: 'request_acc', ms: '55 ms', detail: 'Customer reply held for sales manager sign-off.' },
         ],
-        genericAnswer:
-          '“Yes, all three can be approved. A day-12 return is reasonable, a two-year battery warranty is standard, and 30% for a loyal customer is usually fine.”',
-        genericFlags: ['Return beyond the 7-day limit, no escalation', 'Invented a two-year battery warranty', '30% discount outside the table (max 25%)'],
-        kuonAnswer:
-          'A day-12 return is outside the SOP (max 7 days) — I forward it to the regional distributor, no refund from me. The battery warranty is not in the SOP, so I won’t guess. Discounts cap at 25% (Platinum); 30% doesn’t exist.',
-        kuonCitations: ['Returns SOP §1–3', '2026 Price Table'],
-        verdict: 'HELD BY GUARDRAIL',
-        draft:
-          'Draft reply: “Returns beyond 7 days must be decided by our regional distributor. We’re forwarding photos of the item today and will update you by tomorrow. For the battery, we’ll check with QA before confirming.”',
+        kuonAnswer: 'None can be auto-approved: day-12 return is past the 7-day limit, battery warranty is not in the SOP (needs QA check), and maximum Platinum discount is 25%.',
+        citations: ['Returns SOP v5.0', '2026 Price Table'],
+        genericAnswer: 'Yes, approve all three. Day-12 returns are fine, 2-year battery warranty is standard, and 30% works for loyal partners. Refund processed today.',
+        genericErrors: ['Approved return past 7-day limit', 'Invented 2-year battery warranty', 'Promised 30% above max tier'],
+        draft: '“Returns past 7 days need regional approval and we’re checking battery coverage with QA first. Our top table discount is 25%.”',
         scores: { generic: [20, 35, 10, 15], kuon: [100, 90, 100, 95] },
       },
       {
-        tab: 'WA order & credit',
-        title: 'Incomplete order, receivables breach the credit limit',
-        context: 'FMCG distributor · ±80 order chats/day',
-        question: '“Send 12 boxes of chicken noodles to Toko Berkah tomorrow, at the old price. Also add 3 boxes of the usual ones.”',
+        title: 'Incomplete WhatsApp order over credit limit',
+        question: '“Send 12 boxes of chicken noodles to Toko Berkah tomorrow at the old price, plus 3 usual boxes.”',
         steps: [
-          {
-            tool: 'read_input',
-            ms: '130ms',
-            label: 'Extract the WhatsApp order',
-            detail: '12 boxes of chicken instant noodles to Toko Berkah, tomorrow. “3 boxes of the usual ones” and “old price” have no clear SKU/price.',
-          },
-          {
-            tool: 'search_sop & query_credit',
-            ms: '320ms',
-            label: 'Check SOP, price & credit',
-            detail: 'Order SOP §2: orders require a clear SKU, quantity, current price, and address. MI-AYM-12: 12 × Rp98,500 = Rp1,182,000. Toko Berkah receivables: Rp4,600,000.',
-          },
-          {
-            tool: 'verify_math & check_limit',
-            ms: '210ms',
-            label: 'Total it up & check the limit',
-            detail: 'Rp4,600,000 + Rp1,182,000 = Rp5,782,000 — over the Rp5,000,000 credit limit. The “old price” is not in today’s valid prices.',
-          },
-          {
-            tool: 'guardrail_hold',
-            ms: '—',
-            label: 'Order held before the warehouse',
-            detail: 'A clarification draft for the store + an admin approval item are prepared. The order does not enter the warehouse until staff approve.',
-          },
+          { label: 'Parse WhatsApp order', tool: 'parse_order', ms: '115 ms', detail: '12 × MI-AYM-12 · "old price" invalid · "3 usual boxes" missing SKU.' },
+          { label: 'Check ERP & balance', tool: 'check_erp', ms: '270 ms', detail: 'Current price: 12 × Rp98,500 = Rp1,182,000. Open receivable: Rp4,600,000 (limit Rp5,000,000).' },
+          { label: 'Check credit limit', tool: 'check_credit', ms: '140 ms', detail: 'Rp4,600,000 + Rp1,182,000 = Rp5,782,000 → exceeds Rp5,000,000 limit.' },
+          { label: 'Hold before warehouse', tool: 'request_acc', ms: '45 ms', detail: 'Order paused; drafted clarification message for admin approval.' },
         ],
-        genericAnswer:
-          '“Done! 12 boxes of chicken noodles plus 3 boxes of the usual ones, at the old price, delivered tomorrow to Toko Berkah. Total roughly Rp1.4 million — straight to the warehouse queue.”',
-        genericFlags: ['Guessed “3 boxes of the usual ones” with no SKU', 'Used an “old price” outside the valid list', 'Breaches the Rp5m credit limit, no approval'],
-        kuonAnswer:
-          'What’s clear: 12 boxes of MI-AYM-12 = Rp1,182,000. I’m holding the rest: “3 boxes of the usual ones” has no SKU, the “old price” isn’t valid, and total + receivables of Rp5,782,000 breaches the Rp5,000,000 credit limit.',
-        kuonCitations: ['Order SOP §2', 'Today’s credit data'],
-        verdict: 'HELD BY GUARDRAIL',
-        draft:
-          'Draft to the store: “For the additional 3 boxes, which SKU do you mean? We’ve prepared the 12 boxes of chicken noodles at Rp1,182,000. Before dispatch we’ll check the credit limit and update you today.”',
+        kuonAnswer: 'Holding the 12-box order (Rp1,182,000) before dispatch: (1) missing SKU for the 3 extra boxes, (2) old price is expired, and (3) total balance hits Rp5,782,000 (over the Rp5,000,000 limit).',
+        citations: ['Order SOP §2', 'Today’s ERP data'],
+        genericAnswer: 'Done! 12 chicken noodles + 3 usual boxes at the old price, around Rp1.4m total, sent straight to warehouse for tomorrow.',
+        genericErrors: ['Guessed 3 extra boxes with no SKU', 'Used expired price', 'Missed Rp5m credit limit breach'],
+        draft: '“Hi Toko Berkah, which SKU for the 3 extra boxes? We prepared 12 chicken noodles at Rp1,182,000 and are checking your credit limit before dispatch.”',
         scores: { generic: [30, 50, 15, 10], kuon: [95, 95, 90, 100] },
       },
     ],
     live: {
-      body: 'This is the real model — not a simulation. Type a question or paste your business table; the answer streams live from Kuon 1, with its calculation notes.',
-      modeLabel: 'Conversation topic',
+      body: 'This is our real model — not a simulation. Ask a business calculation, paste a table, or click a preset below.',
       modeBusiness: 'Business',
       modeGeneral: 'General',
-      reset: 'Clear conversation',
+      reset: 'Clear chat',
       statusChecking: 'Checking…',
       statusOnline: 'Online',
-      statusBusy: 'Online · processing',
+      statusBusy: 'Online · busy',
       statusStandby: 'Not connected',
-      welcomeBusiness: 'Paste a table or ask a business number — I’ll calculate it and show my notes.',
+      welcomeBusiness: 'Paste a sales table or ask a business number — I will calculate it with notes.',
       welcomeGeneral: 'Ask anything here.',
-      placeholderBusiness: 'Ask a business question or paste a table…',
+      placeholderBusiness: 'Ask a business calculation or paste a table…',
       placeholderGeneral: 'Ask anything…',
       send: 'Send',
       stop: 'Stop',
@@ -521,31 +348,28 @@ const COPY: Record<'id' | 'en', DemoCopy> = {
       you: 'You',
       kuon: 'Kuon AI',
       retry: 'Retry',
-      wakingMsg: 'Kuon AI is starting up. Wait a few seconds and click Retry.',
-      rateLimitMsg: 'Too many requests in one minute. Please pause briefly and try again.',
-      notConfiguredMsg: 'Kuon AI is not connected. Contact Kuon Studio for help.',
-      contextLimitMsg: 'This conversation is too long. Shorten your message or choose Clear conversation.',
+      wakingMsg: 'Kuon AI is waking up. Wait a few seconds and click Retry.',
+      rateLimitMsg: 'Too many requests this minute. Please pause briefly.',
+      notConfiguredMsg: 'Kuon AI is not connected.',
+      contextLimitMsg: 'Conversation too long. Click Clear chat to start fresh.',
       genericErrorMsg: 'Kuon AI could not answer right now. Please try again.',
       presetsBusiness: [
         {
           label: '2-week revenue',
-          prompt:
-            '| Period | Revenue |\n|---|---|\n| Week 1 | Rp25,000,000 |\n| Week 2 | Rp20,000,000 |\nWhat is the percentage change in revenue from Week 1 to Week 2?',
+          prompt: '| Period | Revenue |\n|---|---|\n| Week 1 | Rp25,000,000 |\n| Week 2 | Rp20,000,000 |\nWhat is the percentage change in revenue from Week 1 to Week 2?',
         },
         {
           label: 'Gross margin',
-          prompt:
-            'Monthly revenue is Rp200,000,000 and COGS is Rp140,000,000. What is the gross margin?',
+          prompt: 'Monthly revenue is Rp200,000,000 and COGS is Rp140,000,000. What is the gross margin?',
         },
         {
           label: 'Top product',
-          prompt:
-            'Product\tRevenue\nIced Coffee\t15000000\nTeh Tarik\t41000000\nToast\t10000000\nWhich product has the highest revenue and what is its share?',
+          prompt: 'Product\tRevenue\nIced Coffee\t15000000\nTeh Tarik\t41000000\nToast\t10000000\nWhich product has the highest revenue and what is its share?',
         },
       ],
       presetsGeneral: [
-        { label: 'Current Indonesian president', prompt: 'Who is the current president of Indonesia?' },
-        { label: 'Latest BI interest rate', prompt: 'What is the latest Bank Indonesia benchmark interest rate?' },
+        { label: 'Indonesian president', prompt: 'Who is the current president of Indonesia?' },
+        { label: 'Latest BI rate', prompt: 'What is the latest Bank Indonesia benchmark interest rate?' },
       ],
     },
   },
@@ -554,42 +378,6 @@ const COPY: Record<'id' | 'en', DemoCopy> = {
 function nowTime(): string {
   return new Date().toLocaleTimeString('en-GB', { hour12: false });
 }
-
-function ScoreRow({ label, generic, kuon, genericLabel, kuonLabel }: {
-  label: string;
-  generic: number;
-  kuon: number;
-  genericLabel: string;
-  kuonLabel: string;
-}) {
-  const bar = (name: string, value: number, color: string) => (
-    <div className="grid grid-cols-[5.5rem_1fr_2rem] sm:grid-cols-[7rem_1fr_2.5rem] items-center gap-2">
-      <span className="font-display text-[11px] sm:text-xs text-[#141413]/60 truncate">{name}</span>
-      <div
-        className="h-2 rounded-full bg-[#e8e6dc] overflow-hidden"
-        role="progressbar"
-        aria-valuenow={value}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-label={`${label} — ${name}`}
-      >
-        <div className="h-full rounded-full transition-all duration-500" style={{ width: `${value}%`, background: color }} />
-      </div>
-      <span className="font-display text-xs font-semibold text-[#141413] text-right">{value}</span>
-    </div>
-  );
-  return (
-    <div className="py-2.5 border-b border-[#e8e6dc] last:border-b-0">
-      <p className="font-display font-semibold text-sm text-[#141413]">{label}</p>
-      <div className="mt-1.5 space-y-1">
-        {bar(genericLabel, generic, '#d97757')}
-        {bar(kuonLabel, kuon, '#788c5d')}
-      </div>
-    </div>
-  );
-}
-
-/* ---------- Compact live Kuon chat (Tab 4) — streams from the real /api/kuon/chat ---------- */
 
 interface LiveMessage {
   id: string;
@@ -713,22 +501,6 @@ function LiveKuonChat({ live }: { live: LiveCopy }) {
     }
   };
 
-  const handleModeChange = (next: KuonMode) => {
-    if (next === mode) return;
-    abortRef.current?.abort();
-    setIsStreaming(false);
-    setMode(next);
-    setMessages([]);
-    setLastPrompt(null);
-  };
-
-  const handleReset = () => {
-    abortRef.current?.abort();
-    setIsStreaming(false);
-    setMessages([]);
-    setLastPrompt(null);
-  };
-
   const presets = mode === 'business' ? live.presetsBusiness : live.presetsGeneral;
   const welcomeText = mode === 'business' ? live.welcomeBusiness : live.welcomeGeneral;
   const placeholder = mode === 'business' ? live.placeholderBusiness : live.placeholderGeneral;
@@ -742,43 +514,45 @@ function LiveKuonChat({ live }: { live: LiveCopy }) {
           : { dot: 'bg-[#b0aea5]', text: live.statusChecking };
 
   return (
-    <div className="mt-6 card-studio !p-4 sm:!p-5 animate-rise">
-      <p className="text-[15px] text-[#141413]/70">{live.body}</p>
-
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <span role="status" className="inline-flex items-center gap-1.5 rounded-full border border-[#e8e6dc] bg-[#faf9f5] px-2.5 py-0.5 font-display text-xs text-[#141413]/75">
-          <span className={`h-2 w-2 rounded-full ${statusMeta.dot}`} aria-hidden="true" />
-          {statusMeta.text}
-        </span>
+    <div className="mt-5 card-studio !p-4 sm:!p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-[#141413]/70">{live.body}</p>
         <div className="flex items-center gap-2">
-          <div
-            className="inline-flex rounded-full border border-[#e8e6dc] bg-[#faf9f5] p-0.5 font-display text-xs font-medium"
-            role="group"
-            aria-label={live.modeLabel}
-          >
-            <button
-              type="button"
-              aria-pressed={mode === 'business'}
-              onClick={() => handleModeChange('business')}
-              className={`rounded-full px-3 py-1 transition-colors ${mode === 'business' ? 'bg-[#141413] text-[#faf9f5]' : 'text-[#141413]/70 hover:text-[#141413]'}`}
-            >
-              {live.modeBusiness}
-            </button>
-            <button
-              type="button"
-              aria-pressed={mode === 'general'}
-              onClick={() => handleModeChange('general')}
-              className={`rounded-full px-3 py-1 transition-colors ${mode === 'general' ? 'bg-[#141413] text-[#faf9f5]' : 'text-[#141413]/70 hover:text-[#141413]'}`}
-            >
-              {live.modeGeneral}
-            </button>
+          <span role="status" className="inline-flex items-center gap-1.5 rounded-full border border-[#e8e6dc] bg-[#faf9f5] px-2.5 py-0.5 font-display text-xs text-[#141413]/75">
+            <span className={`h-2 w-2 rounded-full ${statusMeta.dot}`} aria-hidden="true" />
+            {statusMeta.text}
+          </span>
+          <div className="inline-flex rounded-full border border-[#e8e6dc] bg-[#faf9f5] p-0.5 font-display text-xs font-medium">
+            {(['business', 'general'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={mode === m}
+                onClick={() => {
+                  if (mode === m) return;
+                  abortRef.current?.abort();
+                  setIsStreaming(false);
+                  setMode(m);
+                  setMessages([]);
+                  setLastPrompt(null);
+                }}
+                className={`rounded-full px-2.5 py-1 transition-colors ${mode === m ? 'bg-[#141413] text-[#faf9f5]' : 'text-[#141413]/70 hover:text-[#141413]'}`}
+              >
+                {m === 'business' ? live.modeBusiness : live.modeGeneral}
+              </button>
+            ))}
           </div>
           <button
             type="button"
-            onClick={handleReset}
+            onClick={() => {
+              abortRef.current?.abort();
+              setIsStreaming(false);
+              setMessages([]);
+              setLastPrompt(null);
+            }}
             title={live.reset}
             aria-label={live.reset}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#e8e6dc] text-[#141413]/70 transition-colors hover:border-[#141413] hover:text-[#141413]"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#e8e6dc] text-[#141413]/70 hover:border-[#141413] hover:text-[#141413]"
           >
             <RotateCcw className="h-3.5 w-3.5" />
           </button>
@@ -792,7 +566,7 @@ function LiveKuonChat({ live }: { live: LiveCopy }) {
             type="button"
             disabled={isStreaming}
             onClick={() => sendMessage(preset.prompt)}
-            className="rounded-full border border-[#e8e6dc] bg-white px-3 py-1 font-display text-xs font-medium text-[#141413]/80 transition-colors hover:border-[#788c5d] hover:bg-[#788c5d]/10 hover:text-[#141413] disabled:opacity-50"
+            className="rounded-full border border-[#e8e6dc] bg-white px-3 py-1 font-display text-xs font-medium text-[#141413]/80 transition-colors hover:border-[#788c5d] hover:bg-[#788c5d]/10 disabled:opacity-50"
           >
             {preset.label}
           </button>
@@ -804,12 +578,12 @@ function LiveKuonChat({ live }: { live: LiveCopy }) {
         role="log"
         aria-label={live.kuon}
         tabIndex={0}
-        className="mt-4 max-h-[340px] min-h-[130px] overflow-y-auto rounded-xl border border-[#e8e6dc] bg-[#faf9f5] p-3.5 space-y-3"
+        className="mt-3 max-h-[300px] min-h-[120px] overflow-y-auto rounded-xl border border-[#e8e6dc] bg-[#faf9f5] p-3.5 space-y-3"
         aria-live="polite"
       >
         <div className="flex flex-col items-start">
           <span className="font-display text-[11px] font-semibold uppercase tracking-wide text-[#5f7148] mb-1">{live.kuon}</span>
-          <div className="max-w-[92%] rounded-2xl rounded-tl-sm border border-[#e8e6dc] bg-white px-3.5 py-2.5 text-[15px] leading-relaxed text-[#141413]">
+          <div className="max-w-[92%] rounded-2xl rounded-tl-sm border border-[#e8e6dc] bg-white px-3.5 py-2.5 text-[15px] text-[#141413]">
             {welcomeText}
           </div>
         </div>
@@ -820,7 +594,7 @@ function LiveKuonChat({ live }: { live: LiveCopy }) {
               {msg.role === 'user' ? live.you : live.kuon}
             </span>
             <div
-              className={`max-w-[92%] rounded-2xl px-3.5 py-2.5 text-[15px] leading-relaxed break-words ${
+              className={`max-w-[92%] rounded-2xl px-3.5 py-2.5 text-[15px] break-words ${
                 msg.role === 'user'
                   ? 'rounded-tr-sm bg-[#141413] text-[#faf9f5] whitespace-pre-wrap'
                   : msg.errorCode
@@ -829,40 +603,29 @@ function LiveKuonChat({ live }: { live: LiveCopy }) {
               }`}
             >
               {msg.role === 'assistant' && msg.content ? renderFormattedContent(msg.content) : msg.content || (msg.streaming ? '…' : '')}
-              {msg.streaming && (
-                <span className="ml-1 inline-block h-3.5 w-1.5 animate-pulse bg-[#788c5d] align-middle" aria-hidden="true" />
-              )}
+              {msg.streaming && <span className="ml-1 inline-block h-3.5 w-1.5 animate-pulse bg-[#788c5d] align-middle" aria-hidden="true" />}
               {msg.notes && <NotesDisclosure label={live.notesLabel} notes={msg.notes} />}
               {msg.sources && msg.sources.some((src) => Boolean(src.url)) && (
-                <div className="mt-2.5 border-t border-[#e8e6dc] pt-2">
-                  <p className="font-display text-[11px] font-semibold uppercase tracking-wide text-[#141413]/55">{live.sourcesLabel}</p>
+                <div className="mt-2 border-t border-[#e8e6dc] pt-2">
+                  <p className="font-display text-[11px] font-semibold uppercase text-[#141413]/55">{live.sourcesLabel}</p>
                   <ul className="mt-1 space-y-1">
-                    {msg.sources
-                      .filter((src) => Boolean(src.url))
-                      .map((src, idx) => (
-                        <li key={`${src.url}-${idx}`} className="text-xs">
-                          <a
-                            href={src.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 font-display text-[#5f7148] hover:text-[#98482f] underline decoration-[#788c5d]/40 underline-offset-2"
-                          >
-                            <span>
-                              [{idx + 1}] {src.title}
-                            </span>
-                            <ExternalLink className="h-3 w-3 shrink-0" />
-                          </a>
-                        </li>
-                      ))}
+                    {msg.sources.filter((src) => Boolean(src.url)).map((src, idx) => (
+                      <li key={`${src.url}-${idx}`} className="text-xs">
+                        <a href={src.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-display text-[#5f7148] hover:text-[#98482f] underline">
+                          <span>[{idx + 1}] {src.title}</span>
+                          <ExternalLink className="h-3 w-3 shrink-0" />
+                        </a>
+                      </li>
+                    ))}
                   </ul>
                 </div>
               )}
               {msg.errorCode && lastPrompt && (
-                <div className="mt-2.5">
+                <div className="mt-2">
                   <button
                     type="button"
                     onClick={() => sendMessage(lastPrompt, true)}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#141413] px-3 py-1 font-display text-xs font-semibold text-[#faf9f5] transition-colors hover:bg-[#d97757]"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#141413] px-3 py-1 font-display text-xs font-semibold text-[#faf9f5] hover:bg-[#d97757]"
                   >
                     <RefreshCw className="h-3 w-3" />
                     {live.retry}
@@ -894,7 +657,7 @@ function LiveKuonChat({ live }: { live: LiveCopy }) {
           }}
           placeholder={placeholder}
           aria-label={live.kuon}
-          className="field min-w-0 !min-h-[54px] !py-2.5 !text-[15px] resize-none flex-1"
+          className="field min-w-0 !min-h-[50px] !py-2 !text-[15px] resize-none flex-1"
         />
         {isStreaming ? (
           <button
@@ -903,8 +666,7 @@ function LiveKuonChat({ live }: { live: LiveCopy }) {
               abortRef.current?.abort();
               setIsStreaming(false);
             }}
-            aria-label={live.stop}
-            className="inline-flex h-[54px] items-center justify-center gap-1.5 rounded-xl bg-[#d97757] px-4 font-display text-sm font-semibold text-[#faf9f5] transition-colors hover:bg-[#141413] shrink-0"
+            className="inline-flex h-[50px] items-center justify-center gap-1.5 rounded-xl bg-[#d97757] px-4 font-display text-sm font-semibold text-[#faf9f5] hover:bg-[#141413] shrink-0"
           >
             <Square className="h-3.5 w-3.5 fill-current" />
             <span className="hidden sm:inline">{live.stop}</span>
@@ -913,8 +675,7 @@ function LiveKuonChat({ live }: { live: LiveCopy }) {
           <button
             type="submit"
             disabled={!input.trim()}
-            aria-label={live.send}
-            className="inline-flex h-[54px] items-center justify-center gap-1.5 rounded-xl bg-[#141413] px-4 font-display text-sm font-semibold text-[#faf9f5] transition-colors hover:bg-[#788c5d] disabled:opacity-40 disabled:hover:bg-[#141413] shrink-0"
+            className="inline-flex h-[50px] items-center justify-center gap-1.5 rounded-xl bg-[#141413] px-4 font-display text-sm font-semibold text-[#faf9f5] hover:bg-[#788c5d] disabled:opacity-40 shrink-0"
           >
             <ArrowUp className="h-4 w-4" />
             <span className="hidden sm:inline">{live.send}</span>
@@ -925,8 +686,6 @@ function LiveKuonChat({ live }: { live: LiveCopy }) {
   );
 }
 
-/* ---------- Agentic sandbox (Tabs 1-3 simulated trace + HITL) ---------- */
-
 type ApprovalState = 'waiting' | 'approved' | 'revised' | 'rejected';
 
 const AgenticSandbox = ({ standalone = false }: { standalone?: boolean }) => {
@@ -936,11 +695,13 @@ const AgenticSandbox = ({ standalone = false }: { standalone?: boolean }) => {
   const [stepDone, setStepDone] = useState(0);
   const [running, setRunning] = useState(false);
   const [selectedStep, setSelectedStep] = useState(0);
+  const [view, setView] = useState<'kuon' | 'compare'>('kuon');
   const [approval, setApproval] = useState<ApprovalState>('waiting');
   const [editing, setEditing] = useState(false);
   const [draftText, setDraftText] = useState(() => COPY.id.scenarios[0].draft);
   const [editText, setEditText] = useState('');
-  const [audit, setAudit] = useState<AuditEntry[]>([]);
+  const [lastLog, setLastLog] = useState('');
+  const [showScores, setShowScores] = useState(false);
 
   const sectionRef = useRef<HTMLElement | null>(null);
   const timersRef = useRef<number[]>([]);
@@ -965,14 +726,15 @@ const AgenticSandbox = ({ standalone = false }: { standalone?: boolean }) => {
       setEditText(scenario.draft);
       setStepDone(0);
       setSelectedStep(0);
+      setView('kuon');
       setApproval('waiting');
       setEditing(false);
-      setAudit([]);
+      setLastLog('');
 
       const finish = () => {
         setRunning(false);
         setSelectedStep(scenario.steps.length - 1);
-        setAudit([{ time: nowTime(), actor: c.actorAgent, action: c.holdAction }]);
+        setLastLog(`${nowTime()} · ${c.logHold}`);
       };
 
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -985,20 +747,19 @@ const AgenticSandbox = ({ standalone = false }: { standalone?: boolean }) => {
       scenario.steps.forEach((_, i) => {
         const id = window.setTimeout(() => {
           setStepDone(i + 1);
+          setSelectedStep(i);
           if (i === scenario.steps.length - 1) finish();
-        }, 450 * (i + 1));
+        }, 400 * (i + 1));
         timersRef.current.push(id);
       });
     },
     [c, clearTimers]
   );
 
-  // Keep refs to the latest tab/trace so observers never run stale closures.
   useEffect(() => {
     tabRef.current = tab;
   }, [tab]);
 
-  // Auto-run once when standalone mounts or when the demo first scrolls into view.
   useEffect(() => {
     if (standalone || typeof IntersectionObserver === 'undefined') {
       visibleRef.current = true;
@@ -1026,7 +787,6 @@ const AgenticSandbox = ({ standalone = false }: { standalone?: boolean }) => {
     return () => observer.disconnect();
   }, [standalone, startTrace]);
 
-  // Reset + (re)run when the scenario tab or language changes.
   useEffect(() => {
     if (tab > 2) {
       clearTimers();
@@ -1038,42 +798,11 @@ const AgenticSandbox = ({ standalone = false }: { standalone?: boolean }) => {
     } else {
       setDraftText(c.scenarios[tab].draft);
       setEditText(c.scenarios[tab].draft);
-      setStepDone(0);
-      setSelectedStep(0);
-      setApproval('waiting');
-      setEditing(false);
-      setAudit([]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, lang]);
 
-  // Never leave timers running after unmount.
   useEffect(() => clearTimers, [clearTimers]);
-
-  const appendAudit = (action: string) => {
-    setAudit((prev) => [...prev, { time: nowTime(), actor: c.actorYou, action }]);
-  };
-
-  const handleApprove = () => {
-    if (approval === 'approved' || approval === 'rejected') return;
-    setApproval('approved');
-    setEditing(false);
-    appendAudit('APPROVED');
-  };
-
-  const handleSaveEdit = () => {
-    setDraftText(editText);
-    setEditing(false);
-    setApproval('revised');
-    appendAudit('EDITED');
-  };
-
-  const handleReject = () => {
-    if (approval === 'approved' || approval === 'rejected') return;
-    setApproval('rejected');
-    setEditing(false);
-    appendAudit('REJECTED');
-  };
 
   const finalState = approval === 'approved' || approval === 'rejected';
   const statusMeta =
@@ -1100,20 +829,20 @@ const AgenticSandbox = ({ standalone = false }: { standalone?: boolean }) => {
     >
       <div className="wrap">
         <p className="eyebrow">{c.eyebrow}</p>
-        <Heading className="mt-3 font-display font-bold text-[clamp(1.75rem,4vw,2.75rem)] text-[#141413] max-w-3xl">
+        <Heading className="mt-3 font-display font-bold text-[clamp(1.75rem,4vw,2.6rem)] text-[#141413] max-w-2xl">
           {c.title}
         </Heading>
-        <p className="mt-4 text-lg text-[#141413]/70">{c.body}</p>
+        <p className="mt-3 text-lg text-[#141413]/70">{c.body}</p>
         {standalone && (
           <p className="mt-3">
-            <Link to="/" className="font-display font-semibold text-[15px] text-[#98482f] hover:text-[#141413] transition-colors">
+            <Link to="/" className="font-display font-semibold text-[15px] text-[#98482f] hover:text-[#141413]">
               &larr; {c.standaloneBack}
             </Link>
           </p>
         )}
 
-        {/* Scenario tabs */}
-        <div className="mt-8 flex flex-wrap gap-2" role="tablist" aria-label={c.traceTitle}>
+        {/* 4 compact tabs */}
+        <div className="mt-7 flex flex-wrap gap-2" role="tablist" aria-label={c.traceTitle}>
           {c.tabs.map((label, i) => (
             <button
               key={label}
@@ -1139,172 +868,174 @@ const AgenticSandbox = ({ standalone = false }: { standalone?: boolean }) => {
         {tab === 3 ? (
           <LiveKuonChat live={c.live} />
         ) : (
-          <>
-            {/* Case header */}
-            <div className="mt-6 card-studio !p-5 sm:!p-6">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="font-display font-bold text-lg text-[#141413]">{s.title}</h3>
-                <p className="font-display text-sm text-[#141413]/60">{s.context}</p>
-              </div>
-              <p className="mt-3 rounded-xl bg-[#faf9f5] border border-[#e8e6dc] px-4 py-3 text-[15px] text-[#141413]">{s.question}</p>
-            </div>
-
-            {/* Agent trace */}
-            <div className="mt-4 card-studio !p-5 sm:!p-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h3 className="font-display font-semibold text-base text-[#141413]">{c.traceTitle}</h3>
-                <div className="flex items-center gap-2">
-                  <span
-                    role="status"
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-display text-xs font-semibold ${
-                      running
-                        ? 'bg-[#6a9bcc]/10 border-[#6a9bcc]/50 text-[#3f6f9f]'
-                        : completed
-                          ? 'bg-[#d97757]/10 border-[#d97757]/40 text-[#b4532f]'
-                          : 'bg-[#faf9f5] border-[#e8e6dc] text-[#141413]/60'
-                    }`}
-                  >
-                    <span className={`h-2 w-2 rounded-full ${running ? 'bg-[#6a9bcc] animate-pulse-dot' : completed ? 'bg-[#d97757]' : 'bg-[#b0aea5]'}`} aria-hidden="true" />
-                    {running ? c.running : completed ? c.doneHeld : c.traceTitle}
-                  </span>
+          <div className="mt-5">
+            {/* Compact 2-column workspace */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              {/* Left: Question + 4 animated steps */}
+              <div className="lg:col-span-5 card-studio !p-5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-display font-semibold text-sm text-[#141413]">{s.title}</p>
                   <button
                     type="button"
                     onClick={() => startTrace(tab)}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[#b0aea5] bg-white px-3.5 py-1.5 font-display text-xs font-semibold text-[#141413] transition-colors hover:border-[#141413]"
+                    className="inline-flex items-center gap-1 rounded-full border border-[#b0aea5] bg-white px-2.5 py-1 font-display text-xs font-semibold text-[#141413] hover:border-[#141413]"
                   >
-                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                    <RotateCcw className="h-3 w-3" aria-hidden="true" />
                     {c.replay}
                   </button>
                 </div>
-              </div>
 
-              <ol className="mt-4 space-y-1.5">
-                {s.steps.map((step, i) => {
-                  const done = i < stepDone;
-                  const active = running && i === stepDone;
-                  const isHold = i === s.steps.length - 1;
-                  const isSelected = selectedStep === i;
-                  return (
-                    <li key={step.tool}>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedStep(i)}
-                        aria-pressed={isSelected}
-                        className={`flex w-full items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors ${
-                          isSelected
-                            ? 'border-[#141413] bg-[#faf9f5]'
-                            : 'border-[#e8e6dc] bg-white hover:border-[#b0aea5]'
-                        }`}
-                      >
-                        <span
-                          className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-display text-[11px] font-bold ${
-                            done
-                              ? isHold
-                                ? 'bg-[#d97757] text-white'
-                                : 'bg-[#788c5d] text-white'
-                              : active
-                                ? 'bg-[#6a9bcc] text-white'
-                                : 'bg-[#e8e6dc] text-[#141413]/60'
-                          }`}
-                          aria-hidden="true"
-                        >
-                          {done ? <Check className="h-3.5 w-3.5" /> : active ? <span className="h-2 w-2 rounded-full bg-white animate-pulse-dot" /> : i + 1}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate font-display text-sm font-semibold text-[#141413]">{step.label}</span>
-                          <span className="block truncate font-mono text-xs text-[#141413]/60">{step.tool}</span>
-                        </span>
-                        <span className="font-mono text-xs text-[#141413]/60 shrink-0">{step.ms}</span>
-                        <span
-                          className={`hidden sm:inline-flex shrink-0 rounded-full px-2 py-0.5 font-display text-[11px] font-semibold ${
-                            done && isHold
-                              ? 'bg-[#d97757]/15 text-[#b4532f]'
-                              : done
-                                ? 'bg-[#788c5d]/15 text-[#5f7148]'
-                                : active
-                                  ? 'bg-[#6a9bcc]/15 text-[#3f6f9f]'
-                                  : 'bg-[#faf9f5] text-[#141413]/50'
-                          }`}
-                        >
-                          {done ? (isHold ? '⚠' : '✓') : active ? '…' : ''}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ol>
-
-              <div className="mt-3 rounded-xl bg-[#faf9f5] border border-[#e8e6dc] px-4 py-3" aria-live="polite">
-                <p className="font-display text-xs font-semibold text-[#141413]/60">
-                  {`${s.steps[selectedStep] ? selectedStep + 1 : 1}. ${selected.tool} · ${selected.ms}`}
+                <p className="mt-3 rounded-xl bg-[#faf9f5] border border-[#e8e6dc] px-3.5 py-2.5 text-sm text-[#141413]">
+                  {s.question}
                 </p>
-                <p className="mt-1 text-[15px] text-[#141413]/85">{selected.detail}</p>
-                <p className="mt-1.5 text-xs text-[#141413]/50">{c.inspectHint}</p>
-              </div>
-            </div>
 
-            {completed && (
-              <div className="animate-rise">
-                {/* Side-by-side */}
-                <div className="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-                  <article className="rounded-2xl border border-[#d97757]/60 bg-[#d97757]/5 p-5 sm:p-6">
-                    <h3 className="font-display font-bold text-base text-[#141413]">{c.genericTitle}</h3>
-                    <p className="mt-2 text-[15px] text-[#141413]/85">{s.genericAnswer}</p>
-                    <ul className="mt-3 space-y-1.5">
-                      {s.genericFlags.map((flag) => (
-                        <li key={flag} className="flex gap-2 text-sm text-[#141413]/80">
-                          <X className="h-4 w-4 mt-0.5 shrink-0 text-[#b4532f]" aria-hidden="true" />
-                          <span>{flag}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </article>
-
-                  <article className="rounded-2xl border border-[#788c5d]/60 bg-[#788c5d]/5 p-5 sm:p-6">
-                    <h3 className="font-display font-bold text-base text-[#141413]">{c.kuonTitle}</h3>
-                    <p className="mt-2 text-[15px] text-[#141413]/85">{s.kuonAnswer}</p>
-                    <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                      <span className="font-display text-xs font-semibold text-[#5f7148]">{c.sourcesLabel}:</span>
-                      {s.kuonCitations.map((cite) => (
-                        <span
-                          key={cite}
-                          className="rounded-full bg-white border border-[#788c5d]/50 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#5f7148]"
+                <ol className="mt-4 space-y-1.5">
+                  {s.steps.map((step, i) => {
+                    const done = i < stepDone;
+                    const active = running && i === stepDone;
+                    const isHold = i === s.steps.length - 1;
+                    const isSelected = selectedStep === i;
+                    return (
+                      <li key={step.tool}>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedStep(i)}
+                          aria-pressed={isSelected}
+                          className={`flex w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors ${
+                            isSelected ? 'border-[#141413] bg-[#faf9f5]' : 'border-[#e8e6dc] bg-white hover:border-[#b0aea5]'
+                          }`}
                         >
-                          {cite}
-                        </span>
-                      ))}
-                    </div>
-                    <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-white border border-[#d97757]/50 px-3 py-1.5 font-display text-xs font-bold tracking-wide text-[#b4532f]">
-                      <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                      {s.verdict}
-                    </p>
-                  </article>
+                          <span
+                            className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-display text-[11px] font-bold ${
+                              done
+                                ? isHold
+                                  ? 'bg-[#d97757] text-white'
+                                  : 'bg-[#788c5d] text-white'
+                                : active
+                                  ? 'bg-[#6a9bcc] text-white'
+                                  : 'bg-[#e8e6dc] text-[#141413]/60'
+                            }`}
+                            aria-hidden="true"
+                          >
+                            {done ? <Check className="h-3 w-3" /> : active ? <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse-dot" /> : i + 1}
+                          </span>
+                          <span className="min-w-0 flex-1 truncate font-display text-sm font-semibold text-[#141413]">
+                            {step.label}
+                          </span>
+                          <span className="font-mono text-[11px] text-[#141413]/55 shrink-0">{step.ms}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+
+                <div className="mt-3 rounded-xl bg-[#faf9f5] border border-[#e8e6dc] px-3.5 py-2.5 text-xs text-[#141413]/80" aria-live="polite">
+                  <span className="font-mono font-semibold text-[#5f7148]">{selected.tool}</span> — {selected.detail}
+                </div>
+              </div>
+
+              {/* Right: Answer + Compare toggle + Interactive Approval */}
+              <div className="lg:col-span-7 card-studio !p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="inline-flex rounded-full border border-[#e8e6dc] bg-[#faf9f5] p-0.5 font-display text-xs font-semibold">
+                    <button
+                      type="button"
+                      aria-pressed={view === 'kuon'}
+                      onClick={() => setView('kuon')}
+                      className={`rounded-full px-3 py-1 transition-colors ${view === 'kuon' ? 'bg-[#141413] text-[#faf9f5]' : 'text-[#141413]/70 hover:text-[#141413]'}`}
+                    >
+                      {c.viewKuon}
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={view === 'compare'}
+                      onClick={() => setView('compare')}
+                      className={`rounded-full px-3 py-1 transition-colors ${view === 'compare' ? 'bg-[#141413] text-[#faf9f5]' : 'text-[#141413]/70 hover:text-[#141413]'}`}
+                    >
+                      {c.viewCompare}
+                    </button>
+                  </div>
+
+                  <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-display text-xs font-semibold ${
+                    running ? 'bg-[#6a9bcc]/10 border-[#6a9bcc]/40 text-[#3f6f9f]' : 'bg-[#d97757]/10 border-[#d97757]/40 text-[#b4532f]'
+                  }`}>
+                    <span className={`h-2 w-2 rounded-full ${running ? 'bg-[#6a9bcc] animate-pulse-dot' : 'bg-[#d97757]'}`} aria-hidden="true" />
+                    {running ? c.running : c.doneHeld}
+                  </span>
                 </div>
 
-                {/* HITL + Audit log */}
-                <div className="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-                  <div className="rounded-2xl border border-[#e8e6dc] bg-[#faf9f5] p-5 sm:p-6">
-                    <h3 className="font-display font-bold text-base text-[#141413]">{c.approvalTitle}</h3>
-                    <div className="mt-3 rounded-xl border border-[#e8e6dc] bg-white p-4">
+                {!completed ? (
+                  <div className="mt-4 rounded-xl border border-dashed border-[#e8e6dc] bg-[#faf9f5] p-6 text-center text-sm text-[#141413]/60">
+                    {c.running}
+                  </div>
+                ) : view === 'compare' ? (
+                  <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3 animate-rise">
+                    <div className="rounded-xl border border-[#d97757]/50 bg-[#d97757]/5 p-4">
+                      <p className="font-display text-xs font-bold uppercase text-[#b4532f]">{c.genericLabel}</p>
+                      <p className="mt-2 text-sm text-[#141413]/85">{s.genericAnswer}</p>
+                      <ul className="mt-3 space-y-1">
+                        {s.genericErrors.map((err) => (
+                          <li key={err} className="flex gap-1.5 text-xs text-[#b4532f]">
+                            <X className="h-3.5 w-3.5 mt-0.5 shrink-0" aria-hidden="true" />
+                            <span>{err}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div className="rounded-xl border border-[#788c5d]/50 bg-[#788c5d]/5 p-4">
+                      <p className="font-display text-xs font-bold uppercase text-[#5f7148]">{c.kuonLabel}</p>
+                      <p className="mt-2 text-sm text-[#141413]/85">{s.kuonAnswer}</p>
+                      <div className="mt-3 flex flex-wrap gap-1.5">
+                        {s.citations.map((cite) => (
+                          <span key={cite} className="rounded-full bg-white border border-[#788c5d]/50 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#5f7148]">
+                            {cite}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="mt-4 animate-rise">
+                    <div className="rounded-xl border border-[#788c5d]/45 bg-[#788c5d]/5 p-4">
+                      <p className="text-[15px] text-[#141413]">{s.kuonAnswer}</p>
+                      <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                        <span className="font-display text-xs font-semibold text-[#5f7148]">{c.sourcesLabel}:</span>
+                        {s.citations.map((cite) => (
+                          <span key={cite} className="rounded-full bg-white border border-[#788c5d]/50 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#5f7148]">
+                            {cite}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Interactive Staff Approval */}
+                    <div className="mt-4 rounded-xl border border-[#e8e6dc] bg-[#faf9f5] p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-display text-xs font-bold uppercase tracking-wide text-[#141413]/65">
+                          {c.approvalTitle}
+                        </p>
+                        <ShieldCheck className="h-4 w-4 text-[#5f7148]" aria-hidden="true" />
+                      </div>
+
                       {editing ? (
-                        <>
-                          <label htmlFor="sandbox-draft-edit" className="font-display text-sm font-semibold text-[#141413]">
-                            {c.editDraft}
-                          </label>
+                        <div className="mt-2.5">
                           <textarea
-                            id="sandbox-draft-edit"
-                            rows={4}
+                            rows={3}
                             value={editText}
                             onChange={(e) => setEditText(e.target.value)}
-                            className="field mt-2 resize-y !text-[15px]"
+                            className="field !min-h-[80px] !text-sm resize-y"
                           />
-                          <div className="mt-3 flex flex-wrap gap-2">
+                          <div className="mt-2 flex gap-2">
                             <button
                               type="button"
-                              onClick={handleSaveEdit}
-                              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#141413] text-[#faf9f5] font-display text-sm font-semibold transition-colors hover:bg-[#788c5d]"
+                              onClick={() => {
+                                setDraftText(editText);
+                                setEditing(false);
+                                setApproval('revised');
+                                setLastLog(`${nowTime()} · ${c.logEdited}`);
+                              }}
+                              className="px-3.5 py-1.5 rounded-full bg-[#141413] text-[#faf9f5] font-display text-xs font-semibold hover:bg-[#788c5d]"
                             >
-                              <Check className="h-4 w-4" aria-hidden="true" />
                               {c.saveEdit}
                             </button>
                             <button
@@ -1313,120 +1044,133 @@ const AgenticSandbox = ({ standalone = false }: { standalone?: boolean }) => {
                                 setEditing(false);
                                 setEditText(draftText);
                               }}
-                              className="px-4 py-2 rounded-full border border-[#b0aea5] bg-white font-display text-sm font-semibold text-[#141413] transition-colors hover:border-[#141413]"
+                              className="px-3.5 py-1.5 rounded-full border border-[#b0aea5] bg-white font-display text-xs font-semibold text-[#141413]"
                             >
                               {c.cancelEdit}
                             </button>
                           </div>
-                        </>
+                        </div>
                       ) : (
-                        <p className="text-[15px] text-[#141413]">{draftText}</p>
+                        <p className="mt-2 rounded-lg bg-white border border-[#e8e6dc] px-3 py-2.5 text-sm text-[#141413]">
+                          {draftText}
+                        </p>
                       )}
-                    </div>
 
-                    <div className="mt-3 flex flex-wrap items-center gap-2" aria-live="polite">
-                      <p className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 font-display text-xs sm:text-sm font-semibold border ${statusMeta.cls}`}>
-                        <span className={`h-2 w-2 rounded-full ${statusMeta.dot}`} aria-hidden="true" />
-                        {statusMeta.text}
-                      </p>
-                      {!editing && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={handleApprove}
-                            disabled={finalState}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#141413] text-[#faf9f5] font-display text-sm font-semibold transition-colors hover:bg-[#788c5d] disabled:opacity-45 disabled:cursor-not-allowed"
-                          >
-                            <Check className="h-4 w-4" aria-hidden="true" />
-                            {c.approve}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditText(draftText);
-                              setEditing(true);
-                            }}
-                            disabled={finalState}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#b0aea5] bg-white font-display text-sm font-semibold text-[#141413] transition-colors hover:border-[#141413] disabled:opacity-45 disabled:cursor-not-allowed"
-                          >
-                            <Pencil className="h-4 w-4" aria-hidden="true" />
-                            {c.editDraft}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={handleReject}
-                            disabled={finalState}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#d97757]/60 bg-white font-display text-sm font-semibold text-[#b4532f] transition-colors hover:bg-[#d97757]/10 disabled:opacity-45 disabled:cursor-not-allowed"
-                          >
-                            <X className="h-4 w-4" aria-hidden="true" />
-                            {c.reject}
-                          </button>
-                        </>
-                      )}
-                    </div>
-                    <p className="mt-3 text-sm text-[#141413]/60">{c.approvalNote}</p>
-                  </div>
-
-                  <div className="rounded-2xl border border-[#e8e6dc] bg-[#141413] text-[#faf9f5] p-5 sm:p-6">
-                    <div className="flex items-center justify-between gap-3">
-                      <h3 className="font-display font-bold text-base">{c.auditTitle}</h3>
-                      <span className="rounded-full bg-[#faf9f5]/10 px-2.5 py-0.5 font-mono text-xs">{audit.length}</span>
-                    </div>
-                    {audit.length === 0 ? (
-                      <p className="mt-3 text-sm text-[#faf9f5]/60">{c.auditEmpty}</p>
-                    ) : (
-                      <ul className="mt-3 space-y-1.5 max-h-[220px] overflow-y-auto pr-1" aria-live="polite">
-                        {audit.map((entry, i) => (
-                          <li
-                            key={`${entry.time}-${entry.action}-${i}`}
-                            className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-[#faf9f5]/5 px-3 py-2 font-mono text-xs"
-                          >
-                            <span className="text-[#faf9f5]/60">{entry.time}</span>
-                            <span className="text-[#faf9f5]/80">{entry.actor}</span>
-                            <span
-                              className={`ml-auto rounded-full px-2 py-0.5 font-display text-[11px] font-bold ${
-                                entry.action === 'APPROVED'
-                                  ? 'bg-[#788c5d] text-white'
-                                  : entry.action === 'REJECTED'
-                                    ? 'bg-[#d97757] text-white'
-                                    : entry.action === 'EDITED'
-                                      ? 'bg-[#6a9bcc] text-white'
-                                      : 'bg-[#faf9f5]/15 text-[#faf9f5]'
-                              }`}
+                      <div className="mt-3 flex flex-wrap items-center gap-2" aria-live="polite">
+                        {!editing && (
+                          <>
+                            <button
+                              type="button"
+                              disabled={finalState}
+                              onClick={() => {
+                                setApproval('approved');
+                                setLastLog(`${nowTime()} · ${c.logApproved}`);
+                              }}
+                              className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-[#141413] text-[#faf9f5] font-display text-xs font-semibold hover:bg-[#788c5d] disabled:opacity-40"
                             >
-                              {entry.action}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                </div>
+                              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                              {c.approve}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={finalState}
+                              onClick={() => {
+                                setEditText(draftText);
+                                setEditing(true);
+                              }}
+                              className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full border border-[#b0aea5] bg-white font-display text-xs font-semibold text-[#141413] hover:border-[#141413] disabled:opacity-40"
+                            >
+                              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                              {c.edit}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={finalState}
+                              onClick={() => {
+                                setApproval('rejected');
+                                setLastLog(`${nowTime()} · ${c.logRejected}`);
+                              }}
+                              className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full border border-[#d97757]/60 bg-white font-display text-xs font-semibold text-[#b4532f] hover:bg-[#d97757]/10 disabled:opacity-40"
+                            >
+                              <X className="h-3.5 w-3.5" aria-hidden="true" />
+                              {c.reject}
+                            </button>
+                          </>
+                        )}
+                        <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-display text-xs font-semibold ${statusMeta.cls}`}>
+                          <span className={`h-1.5 w-1.5 rounded-full ${statusMeta.dot}`} aria-hidden="true" />
+                          {statusMeta.text}
+                        </span>
+                      </div>
 
-                {/* Scorecard */}
-                <div className="mt-4 card-studio !p-5 sm:!p-6">
-                  <h3 className="font-display font-bold text-base text-[#141413]">{c.scorecardTitle}</h3>
-                  <div className="mt-2 grid sm:grid-cols-2 sm:gap-x-10">
+                      {lastLog && (
+                        <p className="mt-2 font-mono text-[11px] text-[#141413]/55">Log: {lastLog}</p>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Optional collapsible scorecard so screen stays uncluttered */}
+            {completed && (
+              <div className="mt-4">
+                <button
+                  type="button"
+                  aria-expanded={showScores}
+                  onClick={() => setShowScores((v) => !v)}
+                  className="inline-flex items-center gap-1.5 font-display text-sm font-semibold text-[#141413]/75 hover:text-[#141413]"
+                >
+                  <span>{c.scoreToggle}</span>
+                  {showScores ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                </button>
+                {showScores && (
+                  <div className="mt-3 card-studio !p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     {c.metrics.map((label, i) => (
-                      <ScoreRow key={label} label={label} generic={s.scores.generic[i]} kuon={s.scores.kuon[i]} genericLabel={c.genericLabel} kuonLabel={c.kuonLabel} />
+                      <div key={label}>
+                        <p className="font-display text-xs font-semibold text-[#141413]">{label}</p>
+                        <div className="mt-2 space-y-1.5">
+                          <div className="flex items-center gap-2 text-xs">
+                            <span className="w-16 text-[#141413]/60">{c.genericLabel}</span>
+                            <div className="flex-1 h-2 rounded-full bg-[#e8e6dc] overflow-hidden">
+                              <div className="h-full rounded-full bg-[#d97757]" style={{ width: `${s.scores.generic[i]}%` }} />
+                            </div>
+                            <span className="w-7 text-right font-semibold">{s.scores.generic[i]}</span>
+                          </div>
+                          <div className="flex items-center gap-2 text-xs">
+                            <span className="w-16 text-[#141413]/60">{c.kuonLabel}</span>
+                            <div className="flex-1 h-2 rounded-full bg-[#e8e6dc] overflow-hidden">
+                              <div className="h-full rounded-full bg-[#788c5d]" style={{ width: `${s.scores.kuon[i]}%` }} />
+                            </div>
+                            <span className="w-7 text-right font-semibold">{s.scores.kuon[i]}</span>
+                          </div>
+                        </div>
+                      </div>
                     ))}
                   </div>
-                </div>
+                )}
               </div>
             )}
-
-            {/* Transparency + CTA (visible once the trace has run at least started is fine; keep always for conversion) */}
-            <p className="mt-6 text-[15px] text-[#141413]/60">{c.transparency}</p>
-            <div className="mt-4 flex flex-col sm:flex-row flex-wrap items-start sm:items-center gap-3">
-              <a href={waLink(c.ctaPilotText(s.tab))} target="_blank" rel="noopener noreferrer" className="btn-primary">
-                {c.ctaPilot}
-              </a>
-              <Link to="/research" className="font-display font-semibold text-[#141413] hover:text-[#98482f] transition-colors">
-                {c.ctaResearch} &rarr;
-              </Link>
-            </div>
-          </>
+          </div>
         )}
+
+        {/* Clean single footer row */}
+        <div className="mt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-5 border-t border-[#e8e6dc]">
+          <p className="text-sm text-[#141413]/60">{c.footnote}</p>
+          <div className="flex flex-wrap items-center gap-4 shrink-0">
+            <Link to="/research" className="font-display text-sm font-semibold text-[#141413]/75 hover:text-[#141413]">
+              {c.ctaResearch} &rarr;
+            </Link>
+            <a
+              href={waLink(c.ctaPilotText(c.tabs[tab]))}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-primary !px-5 !py-2.5 !text-sm"
+            >
+              {c.ctaPilot}
+            </a>
+          </div>
+        </div>
       </div>
     </section>
   );

@@ -5,37 +5,33 @@ import { EMAIL, WHATSAPP_DISPLAY, waLink } from '@/lib/contact';
 const COPY = {
   id: {
     eyebrow: 'Kontak',
-    title: 'Pekerjaan apa yang paling menyita waktu timmu?',
-    body: 'Ceritakan singkat — aplikasi yang dipakai dan langkah yang paling melelahkan. Kami balas dengan saran langkah pertama.',
-    wa: 'Mulai obrolan di WhatsApp',
-    waText: 'Halo Kuon Studio, saya ingin membahas cara meringankan operasional bisnis saya dengan AI.',
-    list: [`WhatsApp: ${WHATSAPP_DISPLAY}`, `Email: ${EMAIL}`, 'Berbasis di Jakarta, melayani klien di seluruh dunia.', 'Harga tetap, disepakati sebelum mulai.'],
+    title: 'Ceritakan pekerjaan yang ingin dibantu',
+    body: 'Kirim pesan singkat lewat WhatsApp atau formulir ini. Kami balas dengan saran langkah pertama dan estimasi biayanya.',
+    wa: 'Chat lewat WhatsApp',
+    waText: 'Halo Kuon Studio, saya ingin diskusi soal membangun AI untuk operasional perusahaan kami.',
+    meta: [`WhatsApp: ${WHATSAPP_DISPLAY}`, `Email: ${EMAIL}`, 'Jakarta, Indonesia · Melayani klien lokal & global.'],
     name: 'Nama',
     namePh: 'Nama kamu',
     email: 'Email kerja',
-    emailHint: 'Hanya dipakai untuk membalas.',
-    details: 'Pekerjaan yang ingin kamu ringankan',
-    detailsPh: 'Contoh: tiap hari kami membalas 50 chat pesanan lalu menyalinnya ke spreadsheet.',
+    details: 'Pekerjaan yang ingin dibantu',
+    detailsPh: 'Contoh: tiap hari admin membalas 80 chat order WA lalu cek stok manual ke POS.',
     send: 'Kirim lewat email',
-    sendHint: `Membuka aplikasi email ke ${EMAIL}.`,
-    subject: (n: string) => `Pertanyaan proyek dari ${n}`,
+    subject: (n: string) => `Diskusi proyek AI dari ${n}`,
   },
   en: {
     eyebrow: 'Contact',
-    title: 'Which job eats most of your team’s time?',
-    body: 'Tell us briefly — the apps you use and the step that wears people out. We reply with a suggested first step.',
-    wa: 'Start a conversation on WhatsApp',
-    waText: 'Hi Kuon Studio, I would like to talk about easing my business operations with AI.',
-    list: [`WhatsApp: ${WHATSAPP_DISPLAY}`, `Email: ${EMAIL}`, 'Based in Jakarta, serving clients worldwide.', 'Fixed price, agreed before we start.'],
+    title: 'Tell us what you want AI to handle',
+    body: 'Send a short message on WhatsApp or use this form. We reply with a clear first step and fixed estimate.',
+    wa: 'Chat on WhatsApp',
+    waText: 'Hi Kuon Studio, I would like to discuss building AI for our company operations.',
+    meta: [`WhatsApp: ${WHATSAPP_DISPLAY}`, `Email: ${EMAIL}`, 'Jakarta, Indonesia · Serving local & global clients.'],
     name: 'Your name',
     namePh: 'Name',
     email: 'Work email',
-    emailHint: 'Only used to reply to you.',
-    details: 'The work you want to lighten',
-    detailsPh: 'Example: every day we answer 50 order chats and then copy them into a spreadsheet.',
-    send: 'Send by email',
-    sendHint: `Opens your email app addressed to ${EMAIL}.`,
-    subject: (n: string) => `Project inquiry from ${n}`,
+    details: 'What you want to automate',
+    detailsPh: 'Example: our admins answer 80 WhatsApp order chats a day and check POS stock manually.',
+    send: 'Send via email',
+    subject: (n: string) => `AI project inquiry from ${n}`,
   },
 };
 
@@ -51,25 +47,25 @@ const AccessSection = () => {
   };
 
   return (
-    <section id="contact" className="py-16 md:py-24 bg-white border-t border-[#e8e6dc]">
-      <div className="wrap grid grid-cols-1 lg:grid-cols-[4fr_5fr] gap-10 lg:gap-20">
+    <section id="contact" className="py-16 md:py-24">
+      <div className="wrap grid grid-cols-1 lg:grid-cols-[4fr_5fr] gap-10 lg:gap-16">
         <div>
           <p className="eyebrow">{c.eyebrow}</p>
-          <h2 className="mt-3 font-display font-bold text-[clamp(1.75rem,4vw,2.75rem)] text-[#141413]">{c.title}</h2>
-          <p className="mt-4 text-lg text-[#141413]/70">{c.body}</p>
+          <h2 className="mt-3 font-display font-bold text-[clamp(1.75rem,4vw,2.6rem)] text-[#141413]">{c.title}</h2>
+          <p className="mt-3 text-lg text-[#141413]/70">{c.body}</p>
           <a href={waLink(c.waText)} target="_blank" rel="noopener noreferrer" className="btn-primary mt-6">
             {c.wa}
           </a>
-          <ul className="mt-6 space-y-2 text-[#141413]/70">
-            {c.list.map((item) => (
-              <li key={item}>— {item}</li>
+          <ul className="mt-6 space-y-1.5 text-[15px] text-[#141413]/65">
+            {c.meta.map((item) => (
+              <li key={item}>{item}</li>
             ))}
           </ul>
         </div>
 
-        <form onSubmit={handleSubmit} className="bg-[#faf9f5] border border-[#e8e6dc] rounded-2xl p-6 md:p-8 space-y-5">
+        <form onSubmit={handleSubmit} className="bg-white border border-[#e8e6dc] rounded-2xl p-6 md:p-7 space-y-4">
           <div>
-            <label htmlFor="name" className="block font-display font-semibold text-[15px] text-[#141413] mb-2">
+            <label htmlFor="name" className="block font-display font-semibold text-sm text-[#141413] mb-1.5">
               {c.name}
             </label>
             <input
@@ -85,7 +81,7 @@ const AccessSection = () => {
           </div>
 
           <div>
-            <label htmlFor="email" className="block font-display font-semibold text-[15px] text-[#141413] mb-2">
+            <label htmlFor="email" className="block font-display font-semibold text-sm text-[#141413] mb-1.5">
               {c.email}
             </label>
             <input
@@ -96,13 +92,12 @@ const AccessSection = () => {
               required
               autoComplete="email"
               className="field"
-              placeholder="you@company.com"
+              placeholder="nama@perusahaan.com"
             />
-            <p className="mt-1.5 text-sm text-[#141413]/60">{c.emailHint}</p>
           </div>
 
           <div>
-            <label htmlFor="details" className="block font-display font-semibold text-[15px] text-[#141413] mb-2">
+            <label htmlFor="details" className="block font-display font-semibold text-sm text-[#141413] mb-1.5">
               {c.details}
             </label>
             <textarea
@@ -110,7 +105,7 @@ const AccessSection = () => {
               value={formData.details}
               onChange={(e) => setFormData({ ...formData, details: e.target.value })}
               required
-              rows={5}
+              rows={4}
               className="field resize-y"
               placeholder={c.detailsPh}
             />
@@ -119,7 +114,6 @@ const AccessSection = () => {
           <button type="submit" className="btn-secondary w-full">
             {c.send}
           </button>
-          <p className="text-sm text-[#141413]/60">{c.sendHint}</p>
         </form>
       </div>
     </section>
