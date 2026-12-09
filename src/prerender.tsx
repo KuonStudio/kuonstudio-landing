@@ -8,6 +8,8 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import Index from "./pages/Index";
 import Kuon from "./pages/Kuon";
 import CekKesiapan from "./pages/CekKesiapan";
+import Research from "./pages/Research";
+import RaporUji from "./pages/RaporUji";
 import NotFound from "./pages/NotFound";
 
 export function render(url: string): string {
@@ -20,6 +22,8 @@ export function render(url: string): string {
             <Route path="/" element={<Index />} />
             <Route path="/kuon" element={<Kuon />} />
             <Route path="/cek-kesiapan" element={<CekKesiapan />} />
+            <Route path="/research" element={<Research />} />
+            <Route path="/rapor-uji" element={<RaporUji />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </StaticRouter>

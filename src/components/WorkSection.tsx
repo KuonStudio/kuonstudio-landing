@@ -28,6 +28,16 @@ const COPY: Record<'id' | 'en', {
     visit: 'Buka aplikasi',
     products: [
       {
+        name: 'Rapor Uji AI',
+        accent: '#6a9bcc',
+        tagline: 'Bandingkan AI biasa vs AI yang dilatih khusus perusahaanmu',
+        body: 'Tiga kasus nyata perusahaan Indonesia: selisih kas F&B, SOP retur distributor, dan validasi pesanan. Jalankan perbandingannya, lihat skor akurasinya, lalu coba tombol persetujuan stafnya.',
+        url: '/rapor-uji',
+        internal: true,
+        ctaLabel: 'Coba Rapor Uji AI',
+        host: 'Simulasi di browser. Tanpa akun, tanpa data yang dikirim.',
+      },
+      {
         name: 'Kuon 1',
         accent: '#788c5d',
         tagline: 'Model bahasa buatan kami untuk angka dan dokumen',
@@ -57,6 +67,16 @@ const COPY: Record<'id' | 'en', {
     title: 'Tools we built, open to try',
     visit: 'Visit live app',
     products: [
+      {
+        name: 'AI Report Card',
+        accent: '#6a9bcc',
+        tagline: 'Compare generic AI vs AI trained on your company',
+        body: 'Three real Indonesian company cases: F&B cash differences, distributor return SOPs, and order validation. Run the comparison, see the accuracy scores, and try the staff approval buttons.',
+        url: '/rapor-uji',
+        internal: true,
+        ctaLabel: 'Try the AI Report Card',
+        host: 'A simulation in your browser. No account, nothing sent anywhere.',
+      },
       {
         name: 'Kuon 1',
         accent: '#788c5d',

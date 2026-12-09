@@ -1,5 +1,7 @@
 import Navbar from '@/components/Navbar';
 import HeroSection from '@/components/HeroSection';
+import PillarsSection from '@/components/PillarsSection';
+import RaporUjiDemo from '@/components/RaporUjiDemo';
 import KuonShowcaseSection from '@/components/KuonShowcaseSection';
 import AgentDemo from '@/components/AgentDemo';
 import ServicesSection from '@/components/ServicesSection';
@@ -27,7 +29,9 @@ const Page = () => {
 
       <main id="main" tabIndex={-1} className="[&>section[id]]:scroll-mt-20">
         <HeroSection />
+        <PillarsSection />
         <AgentDemo />
+        <RaporUjiDemo />
         <ServicesSection />
         <KuonShowcaseSection />
         <WorkSection />

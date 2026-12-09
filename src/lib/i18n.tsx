@@ -8,12 +8,12 @@ const META: Record<Lang, { title: string; description: string }> = {
   id: {
     title: 'Kuon Studio — AI untuk operasional bisnis',
     description:
-      'Kuon Studio memasang AI di pekerjaan harian bisnis: membalas pelanggan, mencatat pesanan, merekap laporan. Operasional lebih ringan, biaya tetap ramping.',
+      'Kuon Studio memasang AI untuk perusahaan bertumbuh: dilatih dari SOP dan data perusahaanmu, diuji akurasinya sebelum dipakai tim, dan berjalan privat di servermu.',
   },
   en: {
     title: 'Kuon Studio — AI for business operations',
     description:
-      'Kuon Studio puts AI to work on daily business jobs: answering customers, logging orders, compiling reports. Lighter operations, lean costs.',
+      'Kuon Studio puts AI to work for growing companies: trained on your SOPs and data, accuracy-tested before your team uses it, running privately on your server.',
   },
 };
 

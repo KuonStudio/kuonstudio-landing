@@ -1,18 +1,27 @@
+import { Link } from 'react-router-dom';
 import { useCopy } from '@/lib/i18n';
 import { EMAIL, waLink } from '@/lib/contact';
 
 const COPY = {
   id: {
-    about: 'Kami membantu bisnis menjalankan operasional dengan AI: lebih sedikit kerja manual, biaya lebih ringan.',
+    about: 'Kami membantu perusahaan bertumbuh menjalankan operasional dengan AI: lebih sedikit kerja manual, biaya lebih ringan, data tetap privat.',
     wa: 'Halo Kuon Studio, saya mau tanya.',
     base: '© 2026 Kuon Studio. Jakarta, Indonesia.',
     promise: 'Dokumentasi, tes, dan serah terima di setiap proyek.',
+    rapor: 'Rapor Uji AI',
+    research: 'Riset & Benchmark (untuk CTO)',
+    quiz: 'Cek kesiapan AI',
+    kuon: 'Kuon AI',
   },
   en: {
-    about: 'We help businesses run operations with AI: less manual work, lighter costs.',
+    about: 'We help growing companies run operations with AI: less manual work, lighter costs, data stays private.',
     wa: 'Hi Kuon Studio, I have a question.',
     base: '© 2026 Kuon Studio. Jakarta, Indonesia.',
     promise: 'Docs, tests, and handover included in every project.',
+    rapor: 'AI Report Card',
+    research: 'Research & Benchmarks (for CTOs)',
+    quiz: 'AI readiness check',
+    kuon: 'Kuon AI',
   },
 };
 
@@ -28,6 +37,18 @@ const Footer = () => {
             <p className="mt-2 text-[#faf9f5]/70 max-w-md">{c.about}</p>
           </div>
           <nav className="grid grid-cols-2 gap-x-8 gap-y-2" aria-label="Footer">
+            <Link to="/rapor-uji" className={link}>
+              {c.rapor}
+            </Link>
+            <Link to="/research" className={link}>
+              {c.research}
+            </Link>
+            <Link to="/cek-kesiapan" className={link}>
+              {c.quiz}
+            </Link>
+            <Link to="/kuon" className={link}>
+              {c.kuon}
+            </Link>
             <a href={waLink(c.wa)} target="_blank" rel="noopener noreferrer" className={link}>
               WhatsApp
             </a>

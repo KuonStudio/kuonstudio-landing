@@ -14,6 +14,8 @@ const COPY = {
     cta: 'Bahas proyek',
     reply: 'Kami balas dalam 2 hari kerja.',
     quiz: 'Cek kesiapan bisnismu',
+    rapor: 'Rapor Uji AI',
+    research: 'Riset & Benchmark',
     open: 'Buka menu',
     close: 'Tutup menu',
     langLabel: 'Bahasa',
@@ -29,6 +31,8 @@ const COPY = {
     cta: 'Start a project',
     reply: 'We reply within 2 business days.',
     quiz: 'Check your business readiness',
+    rapor: 'AI Report Card',
+    research: 'Research & Benchmarks',
     open: 'Open menu',
     close: 'Close menu',
     langLabel: 'Language',
@@ -106,6 +110,12 @@ const Navbar = () => {
                 {link.label}
               </a>
             ))}
+            <Link to="/rapor-uji" className="nav-link !font-semibold text-[#98482f] hover:!text-[#141413]">
+              {c.rapor}
+            </Link>
+            <Link to="/research" className="nav-link hidden xl:inline">
+              {c.research}
+            </Link>
             <LangSwitch />
             <a href={resolveHref('#contact')} className="btn-primary !px-5 !py-2.5 !text-sm">
               {c.cta}
@@ -157,6 +167,20 @@ const Navbar = () => {
             >
               {c.cta}
             </a>
+            <Link
+              to="/rapor-uji"
+              onClick={() => setMenuOpen(false)}
+              className="font-display font-semibold text-3xl py-3 text-[#98482f] border-b border-[#e8e6dc]"
+            >
+              {c.rapor}
+            </Link>
+            <Link
+              to="/research"
+              onClick={() => setMenuOpen(false)}
+              className="font-display font-semibold text-3xl py-3 text-[#141413] border-b border-[#e8e6dc]"
+            >
+              {c.research}
+            </Link>
             <Link
               to="/cek-kesiapan"
               onClick={() => setMenuOpen(false)}

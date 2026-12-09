@@ -19,6 +19,8 @@ const COPY = {
       { title: 'Datamu di tanganmu', text: 'Data disimpan di akunmu. Untuk data sensitif, sistem bisa dipasang di servermu sendiri.' },
     ],
     quizLink: 'Belum yakin mulai dari mana? Cek kesiapan bisnismu',
+    raporLink: 'Lihat dulu bentuk rapor ujinya di demo Rapor Uji AI',
+    researchLink: 'Untuk tim teknis & CTO: riset dan benchmark kami',
   },
   en: {
     eyebrow: 'Two-week trial',
@@ -37,6 +39,8 @@ const COPY = {
       { title: 'Your data stays with you', text: 'Data lives in your accounts. For sensitive data, the system can run on your own server.' },
     ],
     quizLink: 'Not sure where to start? Check your business readiness',
+    raporLink: 'See the report-card format first in the AI Report Card demo',
+    researchLink: 'For technical teams & CTOs: our research and benchmarks',
   },
 };
 
@@ -72,12 +76,26 @@ const PilotSection = () => {
               </div>
             ))}
           </div>
-          <Link
-            to="/cek-kesiapan"
-            className="mt-6 inline-flex items-center gap-2 font-display font-semibold text-[15px] text-[#141413] hover:text-[#98482f] transition-colors"
-          >
-            {c.quizLink} &rarr;
-          </Link>
+          <div className="mt-6 flex flex-col gap-2">
+            <Link
+              to="/cek-kesiapan"
+              className="inline-flex items-center gap-2 font-display font-semibold text-[15px] text-[#141413] hover:text-[#98482f] transition-colors"
+            >
+              {c.quizLink} &rarr;
+            </Link>
+            <Link
+              to="/rapor-uji"
+              className="inline-flex items-center gap-2 font-display font-semibold text-[15px] text-[#141413] hover:text-[#98482f] transition-colors"
+            >
+              {c.raporLink} &rarr;
+            </Link>
+            <Link
+              to="/research"
+              className="inline-flex items-center gap-2 font-display font-semibold text-[15px] text-[#141413]/70 hover:text-[#141413] transition-colors"
+            >
+              {c.researchLink} &rarr;
+            </Link>
+          </div>
         </div>
       </div>
     </section>
