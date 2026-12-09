@@ -11,22 +11,25 @@ import CekKesiapan from "./pages/CekKesiapan";
 import Research from "./pages/Research";
 import RaporUji from "./pages/RaporUji";
 import NotFound from "./pages/NotFound";
+import { LangProvider } from "@/lib/i18n";
 
 export function render(url: string): string {
   const queryClient = new QueryClient();
   return renderToString(
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <StaticRouter location={url}>
-          <Routes>
-            <Route path="/" element={<Index />} />
-            <Route path="/kuon" element={<Kuon />} />
-            <Route path="/cek-kesiapan" element={<CekKesiapan />} />
-            <Route path="/research" element={<Research />} />
-            <Route path="/rapor-uji" element={<RaporUji />} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </StaticRouter>
+        <LangProvider>
+          <StaticRouter location={url}>
+            <Routes>
+              <Route path="/" element={<Index />} />
+              <Route path="/kuon" element={<Kuon />} />
+              <Route path="/cek-kesiapan" element={<CekKesiapan />} />
+              <Route path="/research" element={<Research />} />
+              <Route path="/rapor-uji" element={<RaporUji />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </StaticRouter>
+        </LangProvider>
       </TooltipProvider>
     </QueryClientProvider>
   );

@@ -4,7 +4,7 @@ import { EMAIL, waLink } from '@/lib/contact';
 
 const COPY = {
   id: {
-    about: 'Kami membantu perusahaan bertumbuh menjalankan operasional dengan AI: lebih sedikit kerja manual, biaya lebih ringan, data tetap privat.',
+    about: 'Controlled Agentic AI untuk perusahaan bertumbuh: agen bekerja multi-langkah, aksi sensitif berhenti di ACC stafmu, data privat di servermu.',
     wa: 'Halo Kuon Studio, saya mau tanya.',
     base: '© 2026 Kuon Studio. Jakarta, Indonesia.',
     promise: 'Dokumentasi, tes, dan serah terima di setiap proyek.',
@@ -14,7 +14,7 @@ const COPY = {
     kuon: 'Kuon AI',
   },
   en: {
-    about: 'We help growing companies run operations with AI: less manual work, lighter costs, data stays private.',
+    about: 'Controlled Agentic AI for growing companies: agents work multi-step, sensitive actions pause for your staff’s approval, data stays private on your server.',
     wa: 'Hi Kuon Studio, I have a question.',
     base: '© 2026 Kuon Studio. Jakarta, Indonesia.',
     promise: 'Docs, tests, and handover included in every project.',

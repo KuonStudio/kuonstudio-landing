@@ -3,44 +3,42 @@ import { useCopy } from '@/lib/i18n';
 
 const COPY = {
   id: {
-    eyebrow: 'Uji coba dua minggu',
-    title: 'Mulai kecil, ukur hasilnya',
-    body: 'Pilih satu pekerjaan yang paling menyita waktu timmu. Dua minggu kemudian kamu punya angka untuk memutuskan: lanjut, minta perubahan, atau berhenti.',
+    eyebrow: 'Pilot 2 minggu',
+    title: 'Mulai kecil. Ukur angkanya. Putuskan.',
+    body: 'Pilih satu pekerjaan yang paling menyita waktu timmu. Dua minggu kemudian kamu punya angka untuk lanjut, ubah, atau berhenti.',
     steps: [
-      { period: 'Minggu pertama', title: 'Tentukan pekerjaannya', text: 'Dalam dua pertemuan, kita sepakati tugas, data yang dipakai, batas yang tidak boleh dilanggar AI, dan cara menilai hasilnya.' },
-      { period: 'Minggu kedua', title: 'Dipakai timmu', text: 'AI berjalan di aplikasi harianmu. Kami mendampingi staf dan memperbaiki alurnya setiap hari.' },
-      { period: 'Akhir uji coba', title: 'Lihat angkanya', text: 'Kamu menerima laporan waktu kerja, jumlah kesalahan, dan perkiraan biaya AI per bulan.' },
+      { period: 'Minggu 1', title: 'Tentukan pekerjaan & batasnya', text: 'Sepakati tugas, data yang dipakai, dan batas yang tidak boleh dilanggar agen.' },
+      { period: 'Minggu 2', title: 'Dipakai timmu', text: 'Agen berjalan di aplikasi harianmu, dengan ACC staf di setiap aksi sensitif.' },
+      { period: 'Akhir pilot', title: 'Lihat rapor angkanya', text: 'Terima laporan waktu kerja, kesalahan, akurasi, dan perkiraan biaya AI per bulan.' },
     ],
-    price: 'Harga tetap, disepakati sebelum mulai.',
+    price: 'Harga tetap · Diuji akurasinya sebelum live · Data privat di servermu',
     trustTitle: 'Kamu tetap pegang kendali',
     trust: [
-      { title: 'Persetujuan sebelum bertindak', text: 'AI tidak mengirim pesan, membayar, atau menghapus data tanpa persetujuan stafmu.' },
-      { title: 'Semua tercatat', text: 'Kamu bisa melihat apa yang dibaca dan diusulkan AI, serta siapa yang menyetujuinya.' },
-      { title: 'Datamu di tanganmu', text: 'Data disimpan di akunmu. Untuk data sensitif, sistem bisa dipasang di servermu sendiri.' },
+      { title: 'Persetujuan sebelum bertindak', text: 'Tidak ada pesan terkirim, jurnal, atau pengiriman tanpa ACC stafmu.' },
+      { title: 'Semua tercatat', text: 'Apa yang dibaca agen, apa yang diusulkan, dan siapa yang menyetujui — semua di audit log.' },
+      { title: 'Datamu di tanganmu', text: 'Data tetap di akun/servermu dan sistem lama tetap dipakai.' },
     ],
-    quizLink: 'Belum yakin mulai dari mana? Cek kesiapan bisnismu',
-    raporLink: 'Lihat dulu bentuk rapor ujinya di demo Rapor Uji AI',
-    researchLink: 'Untuk tim teknis & CTO: riset dan benchmark kami',
+    demoLink: 'Lihat dulu demo agen & rapor ujinya',
+    researchLink: 'Untuk CTO & Tim IT: riset & benchmark',
   },
   en: {
-    eyebrow: 'Two-week trial',
-    title: 'Start small, measure the result',
-    body: 'Pick the one job that eats the most of your team’s time. Two weeks later you have numbers to decide: continue, adjust, or stop.',
+    eyebrow: '2-week pilot',
+    title: 'Start small. Measure it. Decide.',
+    body: 'Pick the one job that eats most of your team’s time. Two weeks later you have numbers to continue, adjust, or stop.',
     steps: [
-      { period: 'Week 1', title: 'Define the job', text: 'In two calls we agree the task, the data it uses, the limits AI must not cross, and how we judge the result.' },
-      { period: 'Week 2', title: 'Your team uses it', text: 'AI runs inside the tools you use every day. We work alongside your staff and improve the flow daily.' },
-      { period: 'End of trial', title: 'See the numbers', text: 'You receive a report on time spent, error count, and the estimated monthly AI cost.' },
+      { period: 'Week 1', title: 'Define the job & its limits', text: 'Agree the task, the data it uses, and the limits the agent must never cross.' },
+      { period: 'Week 2', title: 'Your team uses it', text: 'The agent runs in your daily apps, with staff approval on every sensitive action.' },
+      { period: 'End of pilot', title: 'See the numbers', text: 'Receive a report on time saved, errors, accuracy, and estimated monthly AI cost.' },
     ],
-    price: 'Fixed price, agreed before we start.',
+    price: 'Fixed price · Accuracy-tested before go-live · Private on your server',
     trustTitle: 'You stay in control',
     trust: [
-      { title: 'Approval before action', text: 'AI does not send messages, make payments, or delete data without your staff’s approval.' },
-      { title: 'Everything is logged', text: 'You can see what AI read and proposed, and who approved it.' },
-      { title: 'Your data stays with you', text: 'Data lives in your accounts. For sensitive data, the system can run on your own server.' },
+      { title: 'Approval before action', text: 'No message sent, journal posted, or order dispatched without your staff’s approval.' },
+      { title: 'Everything is logged', text: 'What the agent read, what it proposed, and who approved it — all in the audit log.' },
+      { title: 'Your data stays yours', text: 'Data stays in your accounts/on your server, and your existing systems stay in place.' },
     ],
-    quizLink: 'Not sure where to start? Check your business readiness',
-    raporLink: 'See the report-card format first in the AI Report Card demo',
-    researchLink: 'For technical teams & CTOs: our research and benchmarks',
+    demoLink: 'See the agent & report-card demo first',
+    researchLink: 'For CTOs & IT teams: research & benchmarks',
   },
 };
 
@@ -78,16 +76,10 @@ const PilotSection = () => {
           </div>
           <div className="mt-6 flex flex-col gap-2">
             <Link
-              to="/cek-kesiapan"
+              to="/#demo"
               className="inline-flex items-center gap-2 font-display font-semibold text-[15px] text-[#141413] hover:text-[#98482f] transition-colors"
             >
-              {c.quizLink} &rarr;
-            </Link>
-            <Link
-              to="/rapor-uji"
-              className="inline-flex items-center gap-2 font-display font-semibold text-[15px] text-[#141413] hover:text-[#98482f] transition-colors"
-            >
-              {c.raporLink} &rarr;
+              {c.demoLink} &rarr;
             </Link>
             <Link
               to="/research"

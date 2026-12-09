@@ -2,8 +2,6 @@ import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowUp,
-  ChevronDown,
-  ChevronUp,
   ExternalLink,
   FileText,
   Paperclip,
@@ -22,6 +20,8 @@ import {
   type KuonMode,
   type KuonSource,
 } from "@/lib/kuonClient";
+import { NotesDisclosure } from "@/components/NotesDisclosure";
+import { renderFormattedContent } from "@/components/kuonRender";
 
 interface AttachedFile {
   name: string;
@@ -228,101 +228,6 @@ const COPY = {
     ] as PresetItem[],
   },
 };
-
-function renderInlineTokens(text: string, keyPrefix: string): Array<string | JSX.Element> {
-  const parts: Array<string | JSX.Element> = [];
-  const tokenRe = /(\*\*[^*]+\*\*|`[^`\n]+`|\*[^*\n]+\*)/g;
-  let lastIdx = 0;
-  let match: RegExpExecArray | null;
-  let key = 0;
-  while ((match = tokenRe.exec(text)) !== null) {
-    if (match.index > lastIdx) {
-      parts.push(text.slice(lastIdx, match.index));
-    }
-    const tok = match[0];
-    if (tok.startsWith("**") && tok.endsWith("**")) {
-      parts.push(
-        <strong key={`${keyPrefix}-b-${key++}`} className="font-semibold text-[#141413]">
-          {tok.slice(2, -2)}
-        </strong>
-      );
-    } else if (tok.startsWith("`") && tok.endsWith("`")) {
-      parts.push(
-        <code
-          key={`${keyPrefix}-c-${key++}`}
-          className="rounded bg-[#faf9f5] border border-[#e8e6dc] px-1.5 py-0.5 font-mono text-[13px] text-[#141413]"
-        >
-          {tok.slice(1, -1)}
-        </code>
-      );
-    } else if (tok.startsWith("*") && tok.endsWith("*")) {
-      parts.push(
-        <em key={`${keyPrefix}-i-${key++}`} className="italic">
-          {tok.slice(1, -1)}
-        </em>
-      );
-    }
-    lastIdx = match.index + tok.length;
-  }
-  if (lastIdx < text.length) {
-    parts.push(text.slice(lastIdx));
-  }
-  return parts;
-}
-
-function renderFormattedContent(text: string): Array<string | JSX.Element> {
-  const blocks: Array<string | JSX.Element> = [];
-  const fenceRe = /```([a-zA-Z0-9_-]*)\n?([\s\S]*?)```/g;
-  let lastIdx = 0;
-  let match: RegExpExecArray | null;
-  let idx = 0;
-  while ((match = fenceRe.exec(text)) !== null) {
-    if (match.index > lastIdx) {
-      blocks.push(...renderInlineTokens(text.slice(lastIdx, match.index), `t-${idx}`));
-    }
-    const langTag = match[1]?.trim();
-    const codeBody = match[2].replace(/\n$/, "");
-    blocks.push(
-      <div key={`code-${idx++}`} className="my-2 overflow-hidden rounded-xl border border-[#e8e6dc] bg-[#141413] text-[#faf9f5]">
-        {langTag && (
-          <div className="border-b border-[#faf9f5]/15 px-3 py-1 font-display text-[11px] uppercase tracking-wide text-[#faf9f5]/65">
-            {langTag}
-          </div>
-        )}
-        <pre className="overflow-x-auto p-3 font-mono text-[12.5px] leading-relaxed whitespace-pre">
-          <code>{codeBody}</code>
-        </pre>
-      </div>
-    );
-    lastIdx = match.index + match[0].length;
-  }
-  if (lastIdx < text.length) {
-    blocks.push(...renderInlineTokens(text.slice(lastIdx), `t-${idx}`));
-  }
-  return blocks;
-}
-
-function NotesDisclosure({ label, notes }: { label: string; notes: string }) {
-  const [open, setOpen] = useState(true);
-  return (
-    <div className="mt-2.5 rounded-lg border border-[#e8e6dc] bg-[#faf9f5] text-xs">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between px-3 py-1.5 font-display font-medium text-[#141413]/75 hover:text-[#141413]"
-      >
-        <span>{label}</span>
-        {open ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-      </button>
-      {open && (
-        <pre className="border-t border-[#e8e6dc] px-3 py-2 font-mono text-[11.5px] leading-relaxed text-[#141413]/80 whitespace-pre-wrap break-words">
-          {notes}
-        </pre>
-      )}
-    </div>
-  );
-}
 
 interface KuonShowcaseSectionProps {
   standalone?: boolean;

@@ -4,35 +4,21 @@ import { useLang, useCopy } from '@/lib/i18n';
 
 const COPY = {
   id: {
-    links: [
-      { label: 'Contoh kerja', hash: '#agent' },
-      { label: 'Layanan', hash: '#services' },
-      { label: 'Kuon AI', hash: '#kuon' },
-      { label: 'Karya', hash: '#work' },
-      { label: 'Kontak', hash: '#contact' },
-    ],
-    cta: 'Bahas proyek',
-    reply: 'Kami balas dalam 2 hari kerja.',
-    quiz: 'Cek kesiapan bisnismu',
-    rapor: 'Rapor Uji AI',
-    research: 'Riset & Benchmark',
+    demo: 'Demo Agen',
+    services: 'Layanan',
+    pilot: 'Pilot',
+    research: 'Riset CTO',
+    cta: 'Mulai Pilot',
     open: 'Buka menu',
     close: 'Tutup menu',
     langLabel: 'Bahasa',
   },
   en: {
-    links: [
-      { label: 'Examples', hash: '#agent' },
-      { label: 'Services', hash: '#services' },
-      { label: 'Kuon AI', hash: '#kuon' },
-      { label: 'Our work', hash: '#work' },
-      { label: 'Contact', hash: '#contact' },
-    ],
-    cta: 'Start a project',
-    reply: 'We reply within 2 business days.',
-    quiz: 'Check your business readiness',
-    rapor: 'AI Report Card',
-    research: 'Research & Benchmarks',
+    demo: 'Agent Demo',
+    services: 'Services',
+    pilot: 'Pilot',
+    research: 'CTO Research',
+    cta: 'Start a Pilot',
     open: 'Open menu',
     close: 'Close menu',
     langLabel: 'Language',
@@ -67,14 +53,13 @@ const Navbar = () => {
   const location = useLocation();
   const c = useCopy(COPY);
   const isHome = location.pathname === '/';
-  const resolveHref = (hash: string) => (isHome ? hash : `/${hash}`);
+  const hashHref = (hash: string) => (isHome ? hash : `/${hash}`);
 
   useEffect(() => {
-    const handleScroll = () => {
-      setScrolled(window.scrollY > 24);
-    };
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
   useEffect(() => {
@@ -83,6 +68,17 @@ const Navbar = () => {
       document.body.style.overflow = '';
     };
   }, [menuOpen]);
+
+  // Close the mobile menu whenever the route changes.
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [location.pathname, location.hash]);
+
+  const hashLinks = [
+    { label: c.demo, hash: '#demo' },
+    { label: c.services, hash: '#services' },
+    { label: c.pilot, hash: '#process' },
+  ];
 
   return (
     <>
@@ -105,21 +101,18 @@ const Navbar = () => {
           )}
 
           <nav className="hidden lg:flex items-center gap-6" aria-label="Primary">
-            {c.links.map((link) => (
-              <a key={link.hash} href={resolveHref(link.hash)} className="nav-link">
+            {hashLinks.map((link) => (
+              <Link key={link.hash} to={hashHref(link.hash)} className="nav-link">
                 {link.label}
-              </a>
+              </Link>
             ))}
-            <Link to="/rapor-uji" className="nav-link !font-semibold text-[#98482f] hover:!text-[#141413]">
-              {c.rapor}
-            </Link>
-            <Link to="/research" className="nav-link hidden xl:inline">
+            <Link to="/research" className="nav-link">
               {c.research}
             </Link>
             <LangSwitch />
-            <a href={resolveHref('#contact')} className="btn-primary !px-5 !py-2.5 !text-sm">
+            <Link to={hashHref('#contact')} className="btn-primary !px-5 !py-2.5 !text-sm">
               {c.cta}
-            </a>
+            </Link>
           </nav>
 
           <div className="flex items-center gap-2 lg:hidden">
@@ -150,45 +143,24 @@ const Navbar = () => {
       {menuOpen && (
         <div className="fixed inset-0 z-40 bg-[#faf9f5] pt-24 overflow-y-auto">
           <nav className="wrap flex flex-col gap-2 pb-10" aria-label="Mobile">
-            {c.links.map((link) => (
-              <a
+            {hashLinks.map((link) => (
+              <Link
                 key={link.hash}
-                href={resolveHref(link.hash)}
-                onClick={() => setMenuOpen(false)}
+                to={hashHref(link.hash)}
                 className="font-display font-semibold text-3xl py-3 text-[#141413] border-b border-[#e8e6dc]"
               >
                 {link.label}
-              </a>
+              </Link>
             ))}
-            <a
-              href={resolveHref('#contact')}
-              onClick={() => setMenuOpen(false)}
-              className="btn-primary mt-6"
-            >
-              {c.cta}
-            </a>
-            <Link
-              to="/rapor-uji"
-              onClick={() => setMenuOpen(false)}
-              className="font-display font-semibold text-3xl py-3 text-[#98482f] border-b border-[#e8e6dc]"
-            >
-              {c.rapor}
-            </Link>
             <Link
               to="/research"
-              onClick={() => setMenuOpen(false)}
               className="font-display font-semibold text-3xl py-3 text-[#141413] border-b border-[#e8e6dc]"
             >
               {c.research}
             </Link>
-            <Link
-              to="/cek-kesiapan"
-              onClick={() => setMenuOpen(false)}
-              className="mt-2 font-display text-sm font-semibold text-[#141413]/70 hover:text-[#141413]"
-            >
-              {c.quiz}
+            <Link to={hashHref('#contact')} className="btn-primary mt-6">
+              {c.cta}
             </Link>
-            <p className="mt-4 text-[#141413]/60">{c.reply}</p>
           </nav>
         </div>
       )}

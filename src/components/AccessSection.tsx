@@ -6,7 +6,7 @@ const COPY = {
   id: {
     eyebrow: 'Kontak',
     title: 'Pekerjaan apa yang paling menyita waktu timmu?',
-    body: 'Ceritakan singkat. Sebutkan aplikasi yang dipakai dan langkah yang paling melelahkan. Kami balas dengan saran langkah pertama.',
+    body: 'Ceritakan singkat — aplikasi yang dipakai dan langkah yang paling melelahkan. Kami balas dengan saran langkah pertama.',
     wa: 'Mulai obrolan di WhatsApp',
     waText: 'Halo Kuon Studio, saya ingin membahas cara meringankan operasional bisnis saya dengan AI.',
     list: [`WhatsApp: ${WHATSAPP_DISPLAY}`, `Email: ${EMAIL}`, 'Berbasis di Jakarta, melayani klien di seluruh dunia.', 'Harga tetap, disepakati sebelum mulai.'],
@@ -23,7 +23,7 @@ const COPY = {
   en: {
     eyebrow: 'Contact',
     title: 'Which job eats most of your team’s time?',
-    body: 'Tell us briefly. Name the apps you use and the step that wears people out. We reply with a suggested first step.',
+    body: 'Tell us briefly — the apps you use and the step that wears people out. We reply with a suggested first step.',
     wa: 'Start a conversation on WhatsApp',
     waText: 'Hi Kuon Studio, I would like to talk about easing my business operations with AI.',
     list: [`WhatsApp: ${WHATSAPP_DISPLAY}`, `Email: ${EMAIL}`, 'Based in Jakarta, serving clients worldwide.', 'Fixed price, agreed before we start.'],

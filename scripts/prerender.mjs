@@ -17,7 +17,7 @@ function prerender(route, outPath) {
 }
 
 prerender("/", "dist/index.html");
-for (const route of ["/research", "/rapor-uji"]) {
+for (const route of ["/research", "/rapor-uji", "/kuon", "/cek-kesiapan"]) {
   mkdirSync(`dist${route}`, { recursive: true });
   prerender(route, `dist${route}/index.html`);
 }

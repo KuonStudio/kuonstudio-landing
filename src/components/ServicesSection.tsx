@@ -5,36 +5,36 @@ const ACCENTS = ['#d97757', '#6a9bcc', '#788c5d'];
 const COPY = {
   id: {
     eyebrow: 'Layanan',
-    title: 'Pekerjaan yang bisa kami ambil alih',
+    title: 'Enam alur kerja agentic',
     services: [
-      { title: 'Chat dan pesanan', summary: 'Membalas pertanyaan, mencatat pesanan, dan mengirim konfirmasi dari WhatsApp, Instagram, atau formulir — untuk satu outlet sampai puluhan cabang.' },
-      { title: 'Administrasi dan keuangan', summary: 'Input data, rekonsiliasi POS antar-outlet, tagihan, dan laporan bulanan tersusun tanpa diketik ulang.' },
-      { title: 'Stok dan operasional', summary: 'Memantau stok dan jadwal antar-cabang, pengingat retur, dan batas kredit. Timmu langsung tahu apa yang perlu ditindak hari ini.' },
-      { title: 'Penjualan', summary: 'Merapikan daftar calon pelanggan dan mitra, memakai tier harga distributor yang benar, lalu menyiapkan pesan tindak lanjut untuk diperiksa.' },
-      { title: 'Dokumen dan pengetahuan', summary: 'Menjawab dari SOP, katalog, dan kontrak milikmu, lengkap dengan dokumen sumbernya. Di luar dokumen, AI mengaku tidak tahu.' },
-      { title: 'Hubungan antar aplikasi', summary: 'AI masuk ke POS, ERP, atau CRM yang sudah kamu pakai. Kamu tidak perlu mengganti sistem.' },
+      { title: 'Chat & pesanan', summary: 'Membalas pelanggan, mencatat pesanan, mengirim konfirmasi — agen menyiapkan, staf menyetujui.', tag: 'WhatsApp · POS' },
+      { title: 'Administrasi & keuangan', summary: 'Rekonsiliasi POS antar-outlet, tagihan, dan laporan tersusun tanpa diketik ulang.', tag: 'POS · ERP' },
+      { title: 'Stok & operasional', summary: 'Memantau stok, jadwal cabang, retur, dan batas kredit — agen menandai yang perlu ditindak.', tag: 'ERP · POS' },
+      { title: 'Penjualan B2B', summary: 'Merapikan daftar mitra dengan tier harga yang benar, lalu menyiapkan pesan tindak lanjut.', tag: 'CRM · WhatsApp' },
+      { title: 'Dokumen & pengetahuan', summary: 'Menjawab dari SOP & katalogmu dengan sumbernya. Di luar dokumen, agen bilang tidak tahu.', tag: 'SOP · Katalog' },
+      { title: 'Hubungan antar aplikasi', summary: 'Agen masuk ke POS, ERP, atau CRM yang sudah kamu pakai — tanpa mengganti sistem.', tag: 'POS · ERP · CRM' },
     ],
-    note: 'Pekerjaanmu tidak ada di daftar? Ceritakan, lalu kita cek bersama apakah bisa dibantu. Setiap proyek selesai dengan kode, dokumentasi, dan sesi serah terima.',
+    note: 'Pekerjaanmu tidak ada di daftar? Ceritakan — kita cek bersama apakah bisa dibantu.',
   },
   en: {
     eyebrow: 'Services',
-    title: 'Work we can take off your plate',
+    title: 'Six agentic workflows',
     services: [
-      { title: 'Chats and orders', summary: 'Answer questions, log orders, and send confirmations from WhatsApp, Instagram, or web forms — from one outlet to dozens of branches.' },
-      { title: 'Admin and finance', summary: 'Data entry, cross-outlet POS reconciliation, invoices, and monthly reports put together without retyping.' },
-      { title: 'Stock and operations', summary: 'Track stock and schedules across branches, return reminders, and credit limits. Your team sees what needs action today.' },
-      { title: 'Sales', summary: 'Tidy the lead and partner list using the correct distributor price tiers, then draft follow-up messages for review.' },
-      { title: 'Documents and knowledge', summary: 'Answer from your own SOPs, catalog, and contracts, with the source document attached. Beyond the documents, the AI says it does not know.' },
-      { title: 'Connecting your apps', summary: 'AI works inside the POS, ERP, or CRM you already use. You do not need to replace your systems.' },
+      { title: 'Chats & orders', summary: 'Answer customers, log orders, send confirmations — the agent prepares, staff approve.', tag: 'WhatsApp · POS' },
+      { title: 'Admin & finance', summary: 'Cross-outlet POS reconciliation, invoices, and tidy reports — no retyping.', tag: 'POS · ERP' },
+      { title: 'Stock & operations', summary: 'Track stock, branch schedules, returns, and credit limits — the agent flags what needs action.', tag: 'ERP · POS' },
+      { title: 'B2B sales', summary: 'Tidy partner lists at the correct price tiers, then draft follow-up messages for review.', tag: 'CRM · WhatsApp' },
+      { title: 'Documents & knowledge', summary: 'Answers from your SOPs & catalog with sources. Beyond the documents, the agent says it doesn’t know.', tag: 'SOPs · Catalog' },
+      { title: 'Connecting your apps', summary: 'Agents work inside the POS, ERP, or CRM you already use — no system replacement.', tag: 'POS · ERP · CRM' },
     ],
-    note: 'Not on the list? Tell us about it and we will check together whether it can be helped. Every project ends with code, docs, and a handover session.',
+    note: 'Your job isn’t listed? Tell us — we’ll check together whether it can be helped.',
   },
 };
 
 const ServicesSection = () => {
   const c = useCopy(COPY);
   return (
-    <section id="services" className="py-16 md:py-24">
+    <section id="services" className="py-16 md:py-24 bg-white border-y border-[#e8e6dc]">
       <div className="wrap">
         <p className="eyebrow">{c.eyebrow}</p>
         <h2 className="mt-3 font-display font-bold text-[clamp(1.75rem,4vw,2.75rem)] text-[#141413]">{c.title}</h2>
@@ -44,6 +44,11 @@ const ServicesSection = () => {
             <article key={service.title} className="border-b border-[#e8e6dc] py-5">
               <h3 className="border-l-4 pl-3 font-display font-semibold text-lg" style={{ borderColor: ACCENTS[i % ACCENTS.length] }}>{service.title}</h3>
               <p className="mt-2 pl-4 text-[#141413]/70">{service.summary}</p>
+              <p className="mt-2 pl-4">
+                <span className="inline-block rounded-full bg-[#faf9f5] border border-[#e8e6dc] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#141413]/70">
+                  {service.tag}
+                </span>
+              </p>
             </article>
           ))}
         </div>
