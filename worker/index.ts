@@ -30,7 +30,10 @@ const MAX_FULL_ATTACHMENTS_IN_HISTORY = 2;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_REQUESTS = 14;
 const HEALTH_TIMEOUT_MS = 8_000;
-const CHAT_TIMEOUT_MS = 90_000;
+// Header-phase timeout only: once upstream headers arrive, a streaming body
+// may legitimately run for minutes. The abort timer is cleared at that point
+// for streaming responses so long generations are not truncated mid-answer.
+const UPSTREAM_HEADER_TIMEOUT_MS = 90_000;
 
 const ATTACHMENT_BLOCK_RE = /\[Attachment:\s*([^\]\n]{1,160})\]\s*\n[\s\S]*?\n\[\/Attachment\]\s*/g;
 
@@ -96,6 +99,7 @@ function sanitizeMessages(raw: unknown): ChatMessage[] | null {
     const role = rec.role;
     const rawContent = typeof rec.content === "string" ? rec.content : "";
     // Strip NUL bytes and normalize CRLF at the edge
+    // eslint-disable-next-line no-control-regex
     const content = rawContent.replace(/\u0000/g, "").replace(/\r\n/g, "\n").trim();
     if ((role === "user" || role === "assistant") && content.length > 0) {
       cleaned.push({ role, content });
@@ -251,6 +255,8 @@ async function handleChat(request: Request, env: Env): Promise<Response> {
   };
 
   const baseUrl = resolveApiBase(env);
+  const upstreamController = new AbortController();
+  const headerTimer = setTimeout(() => upstreamController.abort(), UPSTREAM_HEADER_TIMEOUT_MS);
   let upstream: Response;
   try {
     upstream = await fetch(`${baseUrl}/v1/chat/completions`, {
@@ -260,9 +266,10 @@ async function handleChat(request: Request, env: Env): Promise<Response> {
         Authorization: `Bearer ${env.KUON_API_KEY}`,
       },
       body: JSON.stringify(upstreamPayload),
-      signal: AbortSignal.timeout(CHAT_TIMEOUT_MS),
+      signal: upstreamController.signal,
     });
   } catch {
+    clearTimeout(headerTimer);
     return jsonResponse(
       {
         error: {
@@ -273,8 +280,12 @@ async function handleChat(request: Request, env: Env): Promise<Response> {
       503
     );
   }
+  // Headers arrived: streaming bodies run to completion without abort. The
+  // timer stays armed only for non-streaming requests (until body is read).
+  if (wantsStream) clearTimeout(headerTimer);
 
   if (upstream.status === 502 || upstream.status === 503 || upstream.status === 504) {
+    clearTimeout(headerTimer);
     return jsonResponse(
       {
         error: {
@@ -302,6 +313,7 @@ async function handleChat(request: Request, env: Env): Promise<Response> {
       typeof (errBody as { error?: { code?: unknown } }).error?.code === "string"
         ? (errBody as { error: { code: string } }).error.code
         : "upstream_error";
+    clearTimeout(headerTimer);
     return jsonResponse(
       { error: { code: errCode, message: errMsg } },
       upstream.status === 400 ? 400 : 502
@@ -320,7 +332,22 @@ async function handleChat(request: Request, env: Env): Promise<Response> {
     });
   }
 
-  const data = await upstream.text();
+  let data: string;
+  try {
+    data = await upstream.text();
+  } catch {
+    clearTimeout(headerTimer);
+    return jsonResponse(
+      {
+        error: {
+          code: "waking_up",
+          message: "Kuon 1 server is waking up. Please try again in a few seconds.",
+        },
+      },
+      503
+    );
+  }
+  clearTimeout(headerTimer);
   return new Response(data, {
     status: 200,
     headers: {
