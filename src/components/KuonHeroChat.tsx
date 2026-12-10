@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { ArrowUp, ExternalLink, RefreshCw, Square } from 'lucide-react';
+import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
+import { ArrowUp, ExternalLink, FileText, Paperclip, RefreshCw, Square, X } from 'lucide-react';
 import { useCopy } from '@/lib/i18n';
 import {
   checkKuonHealth,
@@ -9,6 +9,14 @@ import {
   type KuonMode,
   type KuonSource,
 } from '@/lib/kuonClient';
+import {
+  ACCEPTED_ATTACHMENT_TYPES,
+  buildAttachmentApiContent,
+  formatFileSize,
+  parseAttachmentFile,
+  type AttachedFile,
+  type AttachmentErrorCode,
+} from '@/lib/kuonAttachment';
 import { NotesDisclosure } from '@/components/NotesDisclosure';
 import { renderFormattedContent } from '@/components/kuonRender';
 
@@ -20,11 +28,24 @@ const COPY = {
     waking: 'Kuon 1 · Sedang bangun…',
     general: 'Umum',
     business: 'Bisnis',
-    placeholderGeneral: 'Tanya apa saja…',
-    placeholderBusiness: 'Tanya hitungan bisnis atau tempel tabel…',
+    placeholderGeneral: 'Tanya apa saja atau lampirkan file…',
+    placeholderBusiness: 'Tanya hitungan bisnis, tempel tabel, atau lampirkan CSV…',
     send: 'Kirim',
     stop: 'Stop',
     reset: 'Reset',
+    attachFile: 'Lampirkan file (CSV, TSV, TXT, MD, JSON · maks. 1 MB)',
+    attachLabel: 'Lampiran',
+    removeFile: 'Hapus lampiran',
+    dropHint: 'Lepaskan file untuk melampirkan ke Kuon 1',
+    defaultAttachPrompt: 'Tolong ringkas dan analisis isi lampiran ini.',
+    linesUnit: 'baris',
+    fileTruncated: 'dipotong ke 14.000 karakter teratas agar tetap akurat',
+    errUnsupported: 'Format belum didukung. Gunakan file teks/tabel: .csv, .tsv, .txt, .md, atau .json.',
+    errTooLarge: 'Ukuran file melebihi 1 MB. Potong atau ekspor rentang data yang relevan dulu.',
+    errBinary: 'File tampak bukan teks murni (biner/rusak) sehingga tidak aman dibaca.',
+    errEmpty: 'File kosong dan tidak berisi teks yang bisa dibaca.',
+    errRead: 'Gagal membaca file dari perangkat Anda. Coba pilih ulang.',
+    payloadTooLargeMsg: 'Lampiran terlalu besar untuk satu permintaan. Kurangi ukuran file lalu coba lagi.',
     waiting: 'Mencari bukti & memproses…',
     notesLabel: 'Catatan hitungan',
     sourcesLabel: 'Sumber',
@@ -61,11 +82,24 @@ const COPY = {
     waking: 'Kuon 1 · Waking up…',
     general: 'General',
     business: 'Business',
-    placeholderGeneral: 'Ask anything…',
-    placeholderBusiness: 'Ask a business calculation or paste a table…',
+    placeholderGeneral: 'Ask anything or attach a file…',
+    placeholderBusiness: 'Ask a business calculation, paste a table, or attach CSV…',
     send: 'Send',
     stop: 'Stop',
     reset: 'Clear',
+    attachFile: 'Attach file (CSV, TSV, TXT, MD, JSON · max 1 MB)',
+    attachLabel: 'Attach',
+    removeFile: 'Remove attachment',
+    dropHint: 'Drop file to attach to Kuon 1',
+    defaultAttachPrompt: 'Please summarize and analyze this attachment.',
+    linesUnit: 'lines',
+    fileTruncated: 'trimmed to first 14,000 chars for accuracy',
+    errUnsupported: 'Unsupported format. Please upload plain text or tables: .csv, .tsv, .txt, .md, or .json.',
+    errTooLarge: 'File exceeds 1 MB. Export the relevant slice or date range first.',
+    errBinary: 'File looks like binary or corrupted data and cannot be read safely.',
+    errEmpty: 'File is empty and contains no readable text.',
+    errRead: 'Could not read that file. Please try selecting it again.',
+    payloadTooLargeMsg: 'Attachment payload is too large. Shorten the file and try again.',
     waiting: 'Searching & thinking…',
     notesLabel: 'Calculation notes',
     sourcesLabel: 'Sources',
@@ -102,27 +136,38 @@ interface LiveMessage {
   role: 'user' | 'assistant';
   content: string;
   apiContent?: string;
+  attachmentName?: string;
   notes?: string;
   sources?: KuonSource[];
   streaming?: boolean;
   errorCode?: string;
 }
 
+interface LastPayload {
+  display: string;
+  api: string;
+  attachmentName?: string;
+}
+
 type LiveStatus = 'checking' | 'online' | 'busy' | 'standby';
 
-/** Live Kuon 1 chat for the hero: streaming, mode toggle, quick prompts, sources. */
+/** Live Kuon 1 chat for the hero: streaming, mode toggle, safe file attachments, quick prompts, sources. */
 const KuonHeroChat = () => {
   const c = useCopy(COPY);
   const [mode, setMode] = useState<KuonMode>('general');
   const [status, setStatus] = useState<LiveStatus>('checking');
   const [messages, setMessages] = useState<LiveMessage[]>([]);
   const [input, setInput] = useState('');
+  const [attachedFile, setAttachedFile] = useState<AttachedFile | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
   const [isStreaming, setIsStreaming] = useState(false);
-  const [lastPrompt, setLastPrompt] = useState<string | null>(null);
+  const [lastPayload, setLastPayload] = useState<LastPayload | null>(null);
 
   const listRef = useRef<HTMLDivElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -170,7 +215,54 @@ const KuonHeroChat = () => {
     if (code === 'rate_limited') return c.rateLimitMsg;
     if (code === 'not_configured') return c.notConfiguredMsg;
     if (code === 'context_length_exceeded') return c.contextLimitMsg;
+    if (code === 'payload_too_large') return c.payloadTooLargeMsg;
     return c.genericErrorMsg;
+  };
+
+  const mapAttachmentError = (code: AttachmentErrorCode): string => {
+    if (code === 'unsupported_type') return c.errUnsupported;
+    if (code === 'file_too_large') return c.errTooLarge;
+    if (code === 'binary_file') return c.errBinary;
+    if (code === 'empty_file') return c.errEmpty;
+    return c.errRead;
+  };
+
+  const processFile = async (file: File | null | undefined) => {
+    if (!file || isStreaming) return;
+    setFileError(null);
+    const parsed = await parseAttachmentFile(file);
+    if ('errorCode' in parsed) {
+      setFileError(mapAttachmentError(parsed.errorCode));
+      return;
+    }
+    setAttachedFile(parsed.file);
+    textareaRef.current?.focus();
+  };
+
+  const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    await processFile(file);
+  };
+
+  const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
+    if (isStreaming) return;
+    e.preventDefault();
+    if (!isDragging) setIsDragging(true);
+  };
+
+  const handleDragLeave = (e: DragEvent<HTMLDivElement>) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+      setIsDragging(false);
+    }
+  };
+
+  const handleDrop = async (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDragging(false);
+    if (isStreaming) return;
+    const file = e.dataTransfer.files?.[0];
+    await processFile(file);
   };
 
   const stop = () => {
@@ -185,13 +277,35 @@ const KuonHeroChat = () => {
     abortRef.current = null;
     setIsStreaming(false);
     setMessages([]);
-    setLastPrompt(null);
+    setLastPayload(null);
+    setAttachedFile(null);
+    setFileError(null);
     setInput('');
   };
 
-  const sendMessage = async (rawPrompt: string, isRetry = false) => {
-    const trimmed = rawPrompt.trim();
-    if (!trimmed || isStreaming) return;
+  const sendMessage = async (
+    rawPrompt: string,
+    options: { isRetry?: boolean; retryPayload?: LastPayload; fileOverride?: AttachedFile | null } = {}
+  ) => {
+    const { isRetry = false, retryPayload, fileOverride } = options;
+    if (isStreaming) return;
+
+    const activeFile = fileOverride !== undefined ? fileOverride : isRetry ? null : attachedFile;
+    let displayText: string;
+    let apiText: string;
+    let attachmentName: string | undefined;
+
+    if (isRetry && retryPayload) {
+      displayText = retryPayload.display;
+      apiText = retryPayload.api;
+      attachmentName = retryPayload.attachmentName;
+    } else {
+      const trimmed = rawPrompt.trim();
+      if (!trimmed && !activeFile) return;
+      displayText = trimmed || c.defaultAttachPrompt;
+      apiText = activeFile ? buildAttachmentApiContent(activeFile, displayText) : displayText;
+      attachmentName = activeFile?.name;
+    }
 
     const historyForApi: KuonChatMessage[] = messages
       .filter((m) => !m.errorCode && (m.apiContent || m.content).trim().length > 0)
@@ -200,24 +314,37 @@ const KuonHeroChat = () => {
     const nextHistory: KuonChatMessage[] = isRetry
       ? [
           ...historyForApi.filter(
-            (m, i) => !(i === historyForApi.length - 1 && m.role === 'user' && m.content === trimmed)
+            (m, i) => !(i === historyForApi.length - 1 && m.role === 'user' && m.content === apiText)
           ),
-          { role: 'user', content: trimmed },
+          { role: 'user', content: apiText },
         ]
-      : [...historyForApi, { role: 'user', content: trimmed }];
+      : [...historyForApi, { role: 'user', content: apiText }];
 
     const userMsgId = `u-${Date.now()}`;
     const assistantMsgId = `a-${Date.now() + 1}`;
 
-    setLastPrompt(trimmed);
-    setInput('');
+    setLastPayload({ display: displayText, api: apiText, attachmentName });
+    if (!isRetry) {
+      setInput('');
+      setAttachedFile(null);
+      setFileError(null);
+    }
     setIsStreaming(true);
     setMessages((prev) => {
       const cleaned = isRetry ? prev.filter((m) => !m.errorCode) : prev;
       const base =
         isRetry && cleaned[cleaned.length - 1]?.role === 'user'
           ? cleaned
-          : [...cleaned, { id: userMsgId, role: 'user' as const, content: trimmed, apiContent: trimmed }];
+          : [
+              ...cleaned,
+              {
+                id: userMsgId,
+                role: 'user' as const,
+                content: displayText,
+                apiContent: apiText,
+                attachmentName,
+              },
+            ];
       return [...base, { id: assistantMsgId, role: 'assistant' as const, content: '', streaming: true }];
     });
 
@@ -281,7 +408,22 @@ const KuonHeroChat = () => {
   const waiting = isStreaming && Boolean(lastAssistant?.streaming) && !lastAssistant?.content.trim();
 
   return (
-    <div className="w-full max-w-2xl mx-auto rounded-2xl border border-[#e2e8f0] bg-white shadow-[0_8px_32px_rgba(15,23,42,0.06)] text-left">
+    <div
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+      className={`relative w-full max-w-2xl mx-auto rounded-2xl border bg-white shadow-[0_8px_32px_rgba(15,23,42,0.06)] text-left transition-colors ${
+        isDragging ? 'border-[#0f766e] ring-2 ring-[#0f766e]/20' : 'border-[#e2e8f0]'
+      }`}
+    >
+      {isDragging && (
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-2xl border-2 border-dashed border-[#0f766e] bg-[#f8fafc]/92">
+          <div className="inline-flex items-center gap-2 rounded-full bg-[#0f766e] px-4 py-2 font-display text-xs font-semibold text-white shadow-sm">
+            <Paperclip className="h-3.5 w-3.5" aria-hidden="true" />
+            {c.dropHint}
+          </div>
+        </div>
+      )}
       <div className="flex items-center justify-between gap-3 px-4 pt-3.5">
         <span role="status" className="inline-flex items-center gap-2 font-display text-xs font-medium text-[#0f172a]/65">
           <span className={`h-2 w-2 rounded-full ${statusMeta.dot}`} aria-hidden="true" />
@@ -311,7 +453,13 @@ const KuonHeroChat = () => {
             msg.role === 'user' ? (
               <div key={msg.id} className="flex justify-end">
                 <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-[#0f172a] px-4 py-2.5 text-[15px] leading-relaxed text-[#f8fafc] whitespace-pre-wrap break-words">
-                  {msg.content}
+                  {msg.attachmentName && (
+                    <div className="mb-1.5 inline-flex max-w-full items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 font-mono text-xs text-[#f8fafc]">
+                      <FileText className="h-3.5 w-3.5 shrink-0 text-[#10b981]" aria-hidden="true" />
+                      <span className="truncate">{msg.attachmentName}</span>
+                    </div>
+                  )}
+                  <div>{msg.content}</div>
                 </div>
               </div>
             ) : (
@@ -319,11 +467,11 @@ const KuonHeroChat = () => {
                 {msg.errorCode ? (
                   <div className="rounded-xl border border-[#0d9488]/50 bg-[#0d9488]/10 px-4 py-3 text-[15px] text-[#0f172a]">
                     {msg.content}
-                    {lastPrompt && (
+                    {lastPayload && (
                       <div className="mt-2.5">
                         <button
                           type="button"
-                          onClick={() => sendMessage(lastPrompt, true)}
+                          onClick={() => sendMessage(lastPayload.display, { isRetry: true, retryPayload: lastPayload })}
                           className="inline-flex items-center gap-1.5 rounded-full bg-[#0f172a] px-3 py-1.5 font-display text-xs font-semibold text-[#f8fafc] hover:bg-[#0f766e]"
                         >
                           <RefreshCw className="h-3 w-3" aria-hidden="true" />
@@ -389,6 +537,64 @@ const KuonHeroChat = () => {
         }}
         className="px-4 pb-4 pt-2"
       >
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept={ACCEPTED_ATTACHMENT_TYPES}
+          onChange={handleFileChange}
+          className="hidden"
+          aria-hidden="true"
+          tabIndex={-1}
+        />
+
+        {attachedFile && (
+          <div className="mb-2.5 flex items-center justify-between gap-2 rounded-xl border border-[#0f766e]/30 bg-[#f0fdfa] px-3 py-2 text-xs text-[#0f172a]">
+            <div className="flex items-center gap-2 min-w-0">
+              <FileText className="h-4 w-4 shrink-0 text-[#0f766e]" aria-hidden="true" />
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="truncate font-mono font-semibold text-[#0f172a]">{attachedFile.name}</span>
+                  <span className="shrink-0 font-mono text-[11px] text-[#0f172a]/55">
+                    {formatFileSize(attachedFile.sizeBytes)} · {attachedFile.lineCount} {c.linesUnit}
+                  </span>
+                </div>
+                {attachedFile.truncated && (
+                  <p className="mt-0.5 text-[11px] text-[#0f766e]">{c.fileTruncated}</p>
+                )}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setAttachedFile(null);
+                setFileError(null);
+              }}
+              aria-label={c.removeFile}
+              title={c.removeFile}
+              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[#0f172a]/60 transition-colors hover:bg-[#0f172a]/10 hover:text-[#0f172a]"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
+        {fileError && (
+          <div
+            role="alert"
+            className="mb-2.5 flex items-center justify-between gap-2 rounded-xl border border-amber-500/40 bg-amber-50 px-3 py-2 text-xs text-[#0f172a]"
+          >
+            <span>{fileError}</span>
+            <button
+              type="button"
+              onClick={() => setFileError(null)}
+              aria-label={c.removeFile}
+              className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[#0f172a]/60 hover:bg-[#0f172a]/10"
+            >
+              <X className="h-3 w-3" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
         <textarea
           ref={textareaRef}
           rows={2}
@@ -406,29 +612,45 @@ const KuonHeroChat = () => {
           className="w-full resize-none bg-transparent text-[15px] leading-relaxed text-[#0f172a] outline-none placeholder:text-[#cbd5e1]"
         />
         <div className="mt-2 flex items-center justify-between gap-2">
-          <div className="inline-flex rounded-full border border-[#e2e8f0] bg-[#f8fafc] p-0.5 font-display text-xs font-medium">
-            {(['general', 'business'] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                aria-pressed={mode === m}
-                disabled={isStreaming}
-                onClick={() => {
-                  if (mode === m) return;
-                  abortRef.current?.abort();
-                  abortRef.current = null;
-                  setIsStreaming(false);
-                  setMode(m);
-                  setMessages([]);
-                  setLastPrompt(null);
-                }}
-                className={`rounded-full px-3 py-1.5 transition-colors disabled:opacity-50 ${
-                  mode === m ? 'bg-[#0f172a] text-[#f8fafc]' : 'text-[#0f172a]/70 hover:text-[#0f172a]'
-                }`}
-              >
-                {m === 'general' ? c.general : c.business}
-              </button>
-            ))}
+          <div className="flex items-center gap-2">
+            <div className="inline-flex rounded-full border border-[#e2e8f0] bg-[#f8fafc] p-0.5 font-display text-xs font-medium">
+              {(['general', 'business'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={mode === m}
+                  disabled={isStreaming}
+                  onClick={() => {
+                    if (mode === m) return;
+                    abortRef.current?.abort();
+                    abortRef.current = null;
+                    setIsStreaming(false);
+                    setMode(m);
+                    setMessages([]);
+                    setLastPayload(null);
+                    setAttachedFile(null);
+                    setFileError(null);
+                  }}
+                  className={`rounded-full px-3 py-1.5 transition-colors disabled:opacity-50 ${
+                    mode === m ? 'bg-[#0f172a] text-[#f8fafc]' : 'text-[#0f172a]/70 hover:text-[#0f172a]'
+                  }`}
+                >
+                  {m === 'general' ? c.general : c.business}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              disabled={isStreaming}
+              onClick={() => fileInputRef.current?.click()}
+              title={c.attachFile}
+              aria-label={c.attachFile}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#e2e8f0] bg-[#f8fafc] px-3 py-1.5 font-display text-xs font-medium text-[#0f172a]/75 transition-colors hover:border-[#0f766e] hover:text-[#0f766e] disabled:opacity-40"
+            >
+              <Paperclip className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">{c.attachLabel}</span>
+            </button>
           </div>
 
           {isStreaming ? (
@@ -444,7 +666,7 @@ const KuonHeroChat = () => {
           ) : (
             <button
               type="submit"
-              disabled={!input.trim()}
+              disabled={!input.trim() && !attachedFile}
               aria-label={c.send}
               title={c.send}
               className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0f172a] text-[#f8fafc] transition-colors hover:bg-[#0f766e] disabled:opacity-35"
@@ -462,7 +684,7 @@ const KuonHeroChat = () => {
               key={preset.label}
               type="button"
               disabled={isStreaming}
-              onClick={() => sendMessage(preset.prompt)}
+              onClick={() => sendMessage(preset.prompt, { fileOverride: null })}
               className="rounded-full border border-[#e2e8f0] bg-white px-3.5 py-1.5 font-display text-xs font-medium text-[#0f172a]/80 transition-colors hover:border-[#0f172a] hover:text-[#0f172a] disabled:opacity-50"
             >
               {preset.label}

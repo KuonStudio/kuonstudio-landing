@@ -23,12 +23,16 @@ const DEFAULT_KUON_API_URL = "https://api.kuonstudio.com";
 
 const MAX_MESSAGES = 12;
 const MAX_LATEST_CHARS = 2000;
-const MAX_ATTACHMENT_MSG_CHARS = 26_000;
+const MAX_ATTACHMENT_MSG_CHARS = 18_000;
 const MAX_HISTORY_CHARS = 1200;
+const MAX_REQUEST_BYTES = 131_072; // 128 KB ceiling before JSON parse
+const MAX_FULL_ATTACHMENTS_IN_HISTORY = 2;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_REQUESTS = 14;
 const HEALTH_TIMEOUT_MS = 8_000;
 const CHAT_TIMEOUT_MS = 90_000;
+
+const ATTACHMENT_BLOCK_RE = /\[Attachment:\s*([^\]\n]{1,160})\]\s*\n[\s\S]*?\n\[\/Attachment\]\s*/g;
 
 const rateLimitBuckets = new Map<string, number[]>();
 
@@ -90,7 +94,9 @@ function sanitizeMessages(raw: unknown): ChatMessage[] | null {
     if (!item || typeof item !== "object") continue;
     const rec = item as Record<string, unknown>;
     const role = rec.role;
-    const content = typeof rec.content === "string" ? rec.content.trim() : "";
+    const rawContent = typeof rec.content === "string" ? rec.content : "";
+    // Strip NUL bytes and normalize CRLF at the edge
+    const content = rawContent.replace(/\u0000/g, "").replace(/\r\n/g, "\n").trim();
     if ((role === "user" || role === "assistant") && content.length > 0) {
       cleaned.push({ role, content });
     }
@@ -104,12 +110,28 @@ function sanitizeMessages(raw: unknown): ChatMessage[] | null {
     : MAX_LATEST_CHARS;
   if (last.content.length > maxForLast) return null;
 
+  // Keep at most the latest 2 attachment bodies intact; collapse older attachments in history
+  // so multi-turn sessions stay fast and never overflow the backend context window.
+  const attachmentIndices: number[] = [];
+  for (let i = 0; i < sliced.length; i += 1) {
+    if (sliced[i].role === "user" && sliced[i].content.startsWith("[Attachment:")) {
+      attachmentIndices.push(i);
+    }
+  }
+  const keepFullSet = new Set(attachmentIndices.slice(-MAX_FULL_ATTACHMENTS_IN_HISTORY));
+
   return sliced.map((msg, idx) => {
     if (idx === sliced.length - 1) return msg;
-    const cap = msg.content.startsWith("[Attachment:")
-      ? MAX_ATTACHMENT_MSG_CHARS
-      : MAX_HISTORY_CHARS;
-    return { role: msg.role, content: msg.content.slice(0, cap) };
+    if (msg.role === "user" && msg.content.startsWith("[Attachment:")) {
+      if (keepFullSet.has(idx)) {
+        return { role: msg.role, content: msg.content.slice(0, MAX_ATTACHMENT_MSG_CHARS) };
+      }
+      const collapsed = msg.content
+        .replace(ATTACHMENT_BLOCK_RE, (_m, name: string) => `[Lampiran sebelumnya: ${name.trim()}]\n`)
+        .trim();
+      return { role: msg.role, content: collapsed.slice(0, MAX_HISTORY_CHARS) };
+    }
+    return { role: msg.role, content: msg.content.slice(0, MAX_HISTORY_CHARS) };
   });
 }
 
@@ -172,6 +194,19 @@ async function handleChat(request: Request, env: Env): Promise<Response> {
       },
       429,
       { "Retry-After": "60" }
+    );
+  }
+
+  const contentLen = Number(request.headers.get("Content-Length") || "0");
+  if (Number.isFinite(contentLen) && contentLen > MAX_REQUEST_BYTES) {
+    return jsonResponse(
+      {
+        error: {
+          code: "payload_too_large",
+          message: "Request payload exceeds the maximum allowed size.",
+        },
+      },
+      413
     );
   }
 
