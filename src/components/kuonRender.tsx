@@ -39,6 +39,30 @@ function renderInlineTokens(text: string, keyPrefix: string): Array<string | JSX
   return parts;
 }
 
+function renderTextLines(text: string, keyPrefix: string): Array<string | JSX.Element> {
+  const lines = text.split("\n");
+  const out: Array<string | JSX.Element> = [];
+  lines.forEach((line, i) => {
+    const heading = /^(#{1,3})\s+(.+)$/.exec(line.trim());
+    if (heading) {
+      out.push(
+        <span
+          key={`${keyPrefix}-h-${i}`}
+          className="mt-2 mb-1 block font-display text-[15px] font-semibold text-[#0f172a]"
+        >
+          {renderInlineTokens(heading[2], `${keyPrefix}-hi-${i}`)}
+        </span>
+      );
+      return;
+    }
+    out.push(...renderInlineTokens(line, `${keyPrefix}-l-${i}`));
+    if (i < lines.length - 1) {
+      out.push("\n");
+    }
+  });
+  return out;
+}
+
 export function renderFormattedContent(text: string): Array<string | JSX.Element> {
   const blocks: Array<string | JSX.Element> = [];
   const fenceRe = /```([a-zA-Z0-9_-]*)\n?([\s\S]*?)```/g;
@@ -47,7 +71,7 @@ export function renderFormattedContent(text: string): Array<string | JSX.Element
   let idx = 0;
   while ((match = fenceRe.exec(text)) !== null) {
     if (match.index > lastIdx) {
-      blocks.push(...renderInlineTokens(text.slice(lastIdx, match.index), `t-${idx}`));
+      blocks.push(...renderTextLines(text.slice(lastIdx, match.index), `t-${idx}`));
     }
     const langTag = match[1]?.trim();
     const codeBody = match[2].replace(/\n$/, "");
@@ -66,7 +90,7 @@ export function renderFormattedContent(text: string): Array<string | JSX.Element
     lastIdx = match.index + match[0].length;
   }
   if (lastIdx < text.length) {
-    blocks.push(...renderInlineTokens(text.slice(lastIdx), `t-${idx}`));
+    blocks.push(...renderTextLines(text.slice(lastIdx), `t-${idx}`));
   }
   return blocks;
 }

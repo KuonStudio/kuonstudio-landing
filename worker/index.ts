@@ -200,8 +200,8 @@ async function handleChat(request: Request, env: Env): Promise<Response> {
 
   const mode = body.mode === "general" ? "general" : "business";
   const wantsStream = body.stream !== false;
-  // Keep business replies focused while leaving room for structured breakdowns.
-  const maxTokens = mode === "business" ? 420 : 512;
+  // Full 2048-token ceiling so complex business/document analyses never truncate mid-sentence.
+  const maxTokens = 2048;
 
   // Forward the mode explicitly: `mode` for the updated kuon_agent API,
   // `x_kuon_mode` kept for back-compat with the previous upstream shape.
