@@ -2,7 +2,7 @@
 // Run: node ./scripts/prerender.mjs  (expects dist-server/prerender.js to exist)
 // Prerenders "/" into dist/index.html and the standalone routes below into
 // dist/<route>/index.html so each has real content for crawlers/direct visits.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { render } from "../dist-server/prerender.js";
 
 const template = readFileSync("dist/index.html", "utf8");
@@ -17,7 +17,3 @@ function prerender(route, outPath) {
 }
 
 prerender("/", "dist/index.html");
-for (const route of ["/research", "/rapor-uji", "/kuon", "/cek-kesiapan"]) {
-  mkdirSync(`dist${route}`, { recursive: true });
-  prerender(route, `dist${route}/index.html`);
-}

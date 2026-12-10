@@ -3,12 +3,10 @@ import { useLang, useCopy } from '@/lib/i18n';
 
 const COPY = {
   id: {
-    research: 'Research',
     cta: 'Kontak',
     langLabel: 'Bahasa',
   },
   en: {
-    research: 'Research',
     cta: 'Contact',
     langLabel: 'Language',
   },
@@ -59,14 +57,11 @@ const Navbar = () => {
           </Link>
         )}
 
-        <nav className="flex items-center gap-3 sm:gap-6" aria-label="Primary">
-          <Link to="/research" className="nav-link">
-            {c.research}
-          </Link>
+        <nav className="flex items-center gap-3 sm:gap-5" aria-label="Primary">
           <LangSwitch />
-          <Link to={contactTo} className="btn-primary !px-4 !py-2 !text-sm">
+          <a href={contactTo} className="btn-primary !px-4 !py-2 !text-sm">
             {c.cta}
-          </Link>
+          </a>
         </nav>
       </div>
     </header>

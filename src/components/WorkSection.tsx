@@ -10,18 +10,12 @@ interface WorkRow {
 
 const COPY: Record<'id' | 'en', { eyebrow: string; rows: WorkRow[] }> = {
   id: {
-    eyebrow: 'Karya terpilih & riset',
+    eyebrow: 'Karya',
     rows: [
       {
         name: 'Kuon 1',
-        desc: 'Asisten open-weight 4B (Nanbeige4.3-3B, Apache-2.0) + harness agen.',
-        url: '/kuon',
-        internal: true,
-      },
-      {
-        name: 'Kuon 1.1 Research',
-        desc: 'Benchmark SWE-bench & adaptor LoRA, dengan batas-batasnya apa adanya.',
-        url: '/research',
+        desc: 'Asisten AI ringkas dengan harness agen dan verifikasi jawaban.',
+        url: '#top',
         internal: true,
       },
       {
@@ -32,18 +26,12 @@ const COPY: Record<'id' | 'en', { eyebrow: string; rows: WorkRow[] }> = {
     ],
   },
   en: {
-    eyebrow: 'Selected work & research',
+    eyebrow: 'Work',
     rows: [
       {
         name: 'Kuon 1',
-        desc: 'Open-weight 4B assistant (Nanbeige4.3-3B, Apache-2.0) + agentic harness.',
-        url: '/kuon',
-        internal: true,
-      },
-      {
-        name: 'Kuon 1.1 Research',
-        desc: 'SWE-bench & LoRA adapter benchmarks, with honest limits.',
-        url: '/research',
+        desc: 'Compact AI assistant with agentic harness and answer verification.',
+        url: '#top',
         internal: true,
       },
       {

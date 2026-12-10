@@ -4,11 +4,11 @@ import KuonHeroChat from '@/components/KuonHeroChat';
 const COPY = {
   id: {
     title: 'Asisten AI privat untuk operasional bisnis.',
-    subline: 'Coba Kuon 1 langsung di bawah — berbasis open-weight 4B dengan verifikasi dan pencarian web.',
+    subline: 'Coba Kuon 1 langsung di bawah — asisten AI ringkas dengan verifikasi jawaban dan pencarian web.',
   },
   en: {
     title: 'Private AI assistants for business operations.',
-    subline: 'Try Kuon 1 right below — built on an open-weight 4B model with verification and web search.',
+    subline: 'Try Kuon 1 right below — a compact AI assistant with answer verification and web search.',
   },
 };
 
