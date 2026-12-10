@@ -9,21 +9,32 @@ export interface AttachedFile {
 
 export type AttachmentErrorCode =
   | 'unsupported_type'
+  | 'legacy_xls'
   | 'file_too_large'
   | 'binary_file'
   | 'empty_file'
+  | 'pdf_scanned'
+  | 'encrypted_pdf'
+  | 'corrupt_file'
+  | 'zip_too_large'
   | 'read_error';
 
 export type AttachmentParseResult =
   | { ok: true; file: AttachedFile }
   | { ok: false; errorCode: AttachmentErrorCode };
 
-export const ACCEPTED_ATTACHMENT_TYPES =
-  '.csv,.tsv,.txt,.md,.json,text/plain,text/csv,text/tab-separated-values,text/markdown,application/json';
+// Extension-only accept list works consistently across Chrome/Edge/Safari/Firefox on Windows, macOS & Linux.
+export const ACCEPTED_ATTACHMENT_TYPES = '.xlsx,.csv,.tsv,.docx,.pdf,.txt,.md,.json';
 
-export const ALLOWED_ATTACHMENT_EXTENSIONS = new Set(['csv', 'tsv', 'txt', 'md', 'json']);
+export const PLAIN_TEXT_EXTENSIONS = new Set(['csv', 'tsv', 'txt', 'md', 'json']);
+export const RICH_DOCUMENT_EXTENSIONS = new Set(['xlsx', 'docx', 'pdf']);
+export const ALLOWED_ATTACHMENT_EXTENSIONS = new Set([
+  ...PLAIN_TEXT_EXTENSIONS,
+  ...RICH_DOCUMENT_EXTENSIONS,
+]);
 
-export const MAX_ATTACHMENT_FILE_BYTES = 1_048_576; // 1 MB raw limit before reading
+export const MAX_TEXT_FILE_BYTES = 1_048_576; // 1 MB for plain text/CSV
+export const MAX_RICH_FILE_BYTES = 5_242_880; // 5 MB for .xlsx/.docx/.pdf
 export const MAX_ATTACHMENT_CHARS = 14_000; // Fits safely inside Kuon 1 8K context + fast CPU prefill
 
 // C0 control chars except \t (0x09) and \n (0x0A)
@@ -57,9 +68,7 @@ function looksBinary(raw: string): boolean {
   let bad = 0;
   for (let i = 0; i < sample.length; i += 1) {
     const code = sample.charCodeAt(i);
-    if (
-      (code < 0x09 || (code > 0x0d && code < 0x20) || code === 0x7f || code === 0xfffd)
-    ) {
+    if (code < 0x09 || (code > 0x0d && code < 0x20) || code === 0x7f || code === 0xfffd) {
       bad += 1;
     }
   }
@@ -85,26 +94,7 @@ function truncateAtLineBoundary(text: string, maxChars: number): { text: string;
   return { text: cut.trimEnd(), truncated: true };
 }
 
-export async function parseAttachmentFile(file: File): Promise<AttachmentParseResult> {
-  const ext = getFileExtension(file.name);
-  if (!ALLOWED_ATTACHMENT_EXTENSIONS.has(ext)) {
-    return { ok: false, errorCode: 'unsupported_type' };
-  }
-  if (file.size > MAX_ATTACHMENT_FILE_BYTES) {
-    return { ok: false, errorCode: 'file_too_large' };
-  }
-
-  let rawText: string;
-  try {
-    rawText = await file.text();
-  } catch {
-    return { ok: false, errorCode: 'read_error' };
-  }
-
-  if (looksBinary(rawText)) {
-    return { ok: false, errorCode: 'binary_file' };
-  }
-
+function finalizeExtractedText(rawText: string, file: File): AttachmentParseResult {
   const normalized = escapeAttachmentDelimiters(
     rawText
       .replace(/^\uFEFF/, '')
@@ -131,6 +121,68 @@ export async function parseAttachmentFile(file: File): Promise<AttachmentParseRe
       sizeBytes: file.size,
     },
   };
+}
+
+export async function parseAttachmentFile(file: File): Promise<AttachmentParseResult> {
+  const ext = getFileExtension(file.name);
+  if (ext === 'xls') {
+    return { ok: false, errorCode: 'legacy_xls' };
+  }
+  if (!ALLOWED_ATTACHMENT_EXTENSIONS.has(ext)) {
+    return { ok: false, errorCode: 'unsupported_type' };
+  }
+
+  const isRich = RICH_DOCUMENT_EXTENSIONS.has(ext);
+  const sizeLimit = isRich ? MAX_RICH_FILE_BYTES : MAX_TEXT_FILE_BYTES;
+  if (file.size > sizeLimit) {
+    return { ok: false, errorCode: 'file_too_large' };
+  }
+
+  if (isRich) {
+    let bytes: Uint8Array;
+    try {
+      bytes = new Uint8Array(await file.arrayBuffer());
+    } catch {
+      return { ok: false, errorCode: 'read_error' };
+    }
+
+    try {
+      const { extractDocxText, extractPdfText, extractXlsxText, RichExtractError } = await import(
+        './kuonRichExtractors'
+      );
+      try {
+        let extracted = '';
+        if (ext === 'xlsx') {
+          extracted = await extractXlsxText(bytes, MAX_ATTACHMENT_CHARS);
+        } else if (ext === 'docx') {
+          extracted = await extractDocxText(bytes, MAX_ATTACHMENT_CHARS);
+        } else if (ext === 'pdf') {
+          extracted = await extractPdfText(bytes, MAX_ATTACHMENT_CHARS);
+        }
+        return finalizeExtractedText(extracted, file);
+      } catch (err) {
+        if (err instanceof RichExtractError) {
+          return { ok: false, errorCode: err.code };
+        }
+        return { ok: false, errorCode: 'corrupt_file' };
+      }
+    } catch {
+      return { ok: false, errorCode: 'read_error' };
+    }
+  }
+
+  let rawText: string;
+  try {
+    rawText = await file.text();
+  } catch {
+    return { ok: false, errorCode: 'read_error' };
+  }
+
+  if (looksBinary(rawText)) {
+    return { ok: false, errorCode: 'binary_file' };
+  }
+
+  return finalizeExtractedText(rawText, file);
 }
 
 export function buildAttachmentApiContent(file: AttachedFile, userPrompt: string): string {

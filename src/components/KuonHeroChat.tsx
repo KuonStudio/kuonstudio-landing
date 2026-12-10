@@ -29,21 +29,27 @@ const COPY = {
     general: 'Umum',
     business: 'Bisnis',
     placeholderGeneral: 'Tanya apa saja atau lampirkan file…',
-    placeholderBusiness: 'Tanya hitungan bisnis, tempel tabel, atau lampirkan CSV…',
+    placeholderBusiness: 'Tanya hitungan bisnis, tempel tabel, atau lampirkan Excel/CSV/PDF…',
     send: 'Kirim',
     stop: 'Stop',
     reset: 'Reset',
-    attachFile: 'Lampirkan file (CSV, TSV, TXT, MD, JSON · maks. 1 MB)',
+    attachFile: 'Lampirkan file (XLSX, CSV, TSV, DOCX, PDF, TXT, MD, JSON · maks. 5 MB)',
     attachLabel: 'Lampiran',
+    parsingFile: 'Membaca file…',
     removeFile: 'Hapus lampiran',
     dropHint: 'Lepaskan file untuk melampirkan ke Kuon 1',
     defaultAttachPrompt: 'Tolong ringkas dan analisis isi lampiran ini.',
     linesUnit: 'baris',
     fileTruncated: 'dipotong ke 14.000 karakter teratas agar tetap akurat',
-    errUnsupported: 'Format belum didukung. Gunakan file teks/tabel: .csv, .tsv, .txt, .md, atau .json.',
-    errTooLarge: 'Ukuran file melebihi 1 MB. Potong atau ekspor rentang data yang relevan dulu.',
+    errUnsupported: 'Format belum didukung. Gunakan .xlsx, .csv, .tsv, .docx, .pdf, .txt, .md, atau .json.',
+    errLegacyXls: 'Format Excel lama (.xls) belum didukung. Simpan ulang sebagai .xlsx atau .csv.',
+    errTooLarge: 'Ukuran file melebihi batas (maks. 5 MB untuk XLSX/DOCX/PDF, 1 MB untuk file teks).',
     errBinary: 'File tampak bukan teks murni (biner/rusak) sehingga tidak aman dibaca.',
-    errEmpty: 'File kosong dan tidak berisi teks yang bisa dibaca.',
+    errEmpty: 'File kosong dan tidak berisi teks atau tabel yang bisa dibaca.',
+    errPdfScanned: 'PDF ini tampak hasil scan/gambar tanpa lapisan teks. Ekspor PDF teks atau salin ke CSV/TXT.',
+    errEncryptedPdf: 'PDF ini terkunci password. Buka proteksi password-nya dulu sebelum diunggah.',
+    errCorrupt: 'File rusak atau format internalnya tidak valid sehingga tidak bisa dibaca dengan aman.',
+    errZipTooLarge: 'Isi dokumen terlalu besar saat diekstrak. Kurangi jumlah baris atau bagi per sheet.',
     errRead: 'Gagal membaca file dari perangkat Anda. Coba pilih ulang.',
     payloadTooLargeMsg: 'Lampiran terlalu besar untuk satu permintaan. Kurangi ukuran file lalu coba lagi.',
     waiting: 'Mencari bukti & memproses…',
@@ -83,21 +89,27 @@ const COPY = {
     general: 'General',
     business: 'Business',
     placeholderGeneral: 'Ask anything or attach a file…',
-    placeholderBusiness: 'Ask a business calculation, paste a table, or attach CSV…',
+    placeholderBusiness: 'Ask a business calculation, paste a table, or attach Excel/CSV/PDF…',
     send: 'Send',
     stop: 'Stop',
     reset: 'Clear',
-    attachFile: 'Attach file (CSV, TSV, TXT, MD, JSON · max 1 MB)',
+    attachFile: 'Attach file (XLSX, CSV, TSV, DOCX, PDF, TXT, MD, JSON · max 5 MB)',
     attachLabel: 'Attach',
+    parsingFile: 'Reading file…',
     removeFile: 'Remove attachment',
     dropHint: 'Drop file to attach to Kuon 1',
     defaultAttachPrompt: 'Please summarize and analyze this attachment.',
     linesUnit: 'lines',
     fileTruncated: 'trimmed to first 14,000 chars for accuracy',
-    errUnsupported: 'Unsupported format. Please upload plain text or tables: .csv, .tsv, .txt, .md, or .json.',
-    errTooLarge: 'File exceeds 1 MB. Export the relevant slice or date range first.',
+    errUnsupported: 'Unsupported format. Please upload .xlsx, .csv, .tsv, .docx, .pdf, .txt, .md, or .json.',
+    errLegacyXls: 'Legacy .xls format is not supported. Please re-save as .xlsx or .csv.',
+    errTooLarge: 'File exceeds the limit (max 5 MB for XLSX/DOCX/PDF, 1 MB for plain text).',
     errBinary: 'File looks like binary or corrupted data and cannot be read safely.',
-    errEmpty: 'File is empty and contains no readable text.',
+    errEmpty: 'File is empty and contains no readable text or table rows.',
+    errPdfScanned: 'This PDF appears to be a scanned image without selectable text. Export text PDF or CSV/TXT.',
+    errEncryptedPdf: 'This PDF is password-protected. Unlock it first before attaching.',
+    errCorrupt: 'File appears corrupted or malformed and could not be read safely.',
+    errZipTooLarge: 'Decompressed document content exceeds safety limits. Split by sheet or date range.',
     errRead: 'Could not read that file. Please try selecting it again.',
     payloadTooLargeMsg: 'Attachment payload is too large. Shorten the file and try again.',
     waiting: 'Searching & thinking…',
@@ -160,6 +172,7 @@ const KuonHeroChat = () => {
   const [input, setInput] = useState('');
   const [attachedFile, setAttachedFile] = useState<AttachedFile | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
+  const [isParsingFile, setIsParsingFile] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [isStreaming, setIsStreaming] = useState(false);
   const [lastPayload, setLastPayload] = useState<LastPayload | null>(null);
@@ -221,22 +234,32 @@ const KuonHeroChat = () => {
 
   const mapAttachmentError = (code: AttachmentErrorCode): string => {
     if (code === 'unsupported_type') return c.errUnsupported;
+    if (code === 'legacy_xls') return c.errLegacyXls;
     if (code === 'file_too_large') return c.errTooLarge;
     if (code === 'binary_file') return c.errBinary;
     if (code === 'empty_file') return c.errEmpty;
+    if (code === 'pdf_scanned') return c.errPdfScanned;
+    if (code === 'encrypted_pdf') return c.errEncryptedPdf;
+    if (code === 'corrupt_file') return c.errCorrupt;
+    if (code === 'zip_too_large') return c.errZipTooLarge;
     return c.errRead;
   };
 
   const processFile = async (file: File | null | undefined) => {
-    if (!file || isStreaming) return;
+    if (!file || isStreaming || isParsingFile) return;
     setFileError(null);
-    const parsed = await parseAttachmentFile(file);
-    if ('errorCode' in parsed) {
-      setFileError(mapAttachmentError(parsed.errorCode));
-      return;
+    setIsParsingFile(true);
+    try {
+      const parsed = await parseAttachmentFile(file);
+      if ('errorCode' in parsed) {
+        setFileError(mapAttachmentError(parsed.errorCode));
+        return;
+      }
+      setAttachedFile(parsed.file);
+      textareaRef.current?.focus();
+    } finally {
+      setIsParsingFile(false);
     }
-    setAttachedFile(parsed.file);
-    textareaRef.current?.focus();
   };
 
   const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -642,14 +665,14 @@ const KuonHeroChat = () => {
 
             <button
               type="button"
-              disabled={isStreaming}
+              disabled={isStreaming || isParsingFile}
               onClick={() => fileInputRef.current?.click()}
               title={c.attachFile}
               aria-label={c.attachFile}
               className="inline-flex items-center gap-1.5 rounded-full border border-[#e2e8f0] bg-[#f8fafc] px-3 py-1.5 font-display text-xs font-medium text-[#0f172a]/75 transition-colors hover:border-[#0f766e] hover:text-[#0f766e] disabled:opacity-40"
             >
               <Paperclip className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">{c.attachLabel}</span>
+              <span className="hidden sm:inline">{isParsingFile ? c.parsingFile : c.attachLabel}</span>
             </button>
           </div>
 
