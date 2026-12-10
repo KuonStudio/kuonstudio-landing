@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useCopy } from '@/lib/i18n';
 
 interface Row {
@@ -46,9 +47,10 @@ const SERVICES_COPY: Record<'id' | 'en', { eyebrow: string; intro: string; rows:
   },
 };
 
-const PROCESS_COPY: Record<'id' | 'en', { eyebrow: string; rows: Row[] }> = {
+const PROCESS_COPY: Record<'id' | 'en', { eyebrow: string; rows: Row[]; guideLink: string }> = {
   id: {
     eyebrow: 'Cara mulai',
+    guideLink: 'Lihat panduan persiapan & checklist implementasi →',
     rows: [
       {
         title: 'Mulai dari satu pekerjaan',
@@ -66,6 +68,7 @@ const PROCESS_COPY: Record<'id' | 'en', { eyebrow: string; rows: Row[] }> = {
   },
   en: {
     eyebrow: 'How it starts',
+    guideLink: 'See implementation guide & readiness checklist →',
     rows: [
       {
         title: 'Start with one job',
@@ -124,6 +127,14 @@ export const ProcessSection = () => {
       <div className="wrap">
         <p className="eyebrow">{c.eyebrow}</p>
         <NumberedRows rows={c.rows} />
+        <p className="mt-6">
+          <Link
+            to="/mulai"
+            className="font-display text-sm font-semibold text-[#98482f] transition-colors hover:text-[#141413]"
+          >
+            {c.guideLink}
+          </Link>
+        </p>
       </div>
     </section>
   );

@@ -122,6 +122,7 @@ const KuonHeroChat = () => {
 
   const listRef = useRef<HTMLDivElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -129,6 +130,33 @@ const KuonHeroChat = () => {
       setStatus(health.status === 'ok' ? (health.busy ? 'busy' : 'online') : 'standby');
     });
     return () => controller.abort();
+  }, []);
+
+  // Deep link from case dossiers: /?prompt=...&mode=business#top
+  // Prefill and focus only — never auto-send, so a shared link cannot
+  // unexpectedly burn VPS CPU. The visitor reviews, edits, then presses Enter.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const prompt = params.get('prompt');
+    const requestedMode = params.get('mode');
+    if (!prompt && requestedMode !== 'business' && requestedMode !== 'general') return;
+    if (requestedMode === 'business' || requestedMode === 'general') setMode(requestedMode);
+    if (prompt) setInput(prompt.slice(0, 2000));
+
+    const clean = new URLSearchParams(window.location.search);
+    clean.delete('prompt');
+    clean.delete('mode');
+    const qs = clean.toString();
+    const hash = window.location.hash || '#top';
+    window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}${hash}`);
+
+    // Slight delay so the router's hash scroll (#top) settles first.
+    const timer = window.setTimeout(() => {
+      textareaRef.current?.focus({ preventScroll: true });
+      textareaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 450);
+    return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -362,6 +390,7 @@ const KuonHeroChat = () => {
         className="px-4 pb-4 pt-2"
       >
         <textarea
+          ref={textareaRef}
           rows={2}
           maxLength={2000}
           value={input}

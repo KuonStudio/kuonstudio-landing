@@ -3,8 +3,11 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
 import Index from "./pages/Index";
+import Cases from "./pages/Cases";
+import CaseDetail from "./pages/CaseDetail";
+import StartGuide from "./pages/StartGuide";
 import NotFound from "./pages/NotFound";
 import { LangProvider } from "@/lib/i18n";
 
@@ -32,6 +35,12 @@ function ScrollToTop() {
   return null;
 }
 
+/** Legacy English URLs: /cases/:slug → /kasus/:slug. */
+function LegacyCaseRedirect() {
+  const { slug } = useParams<{ slug: string }>();
+  return <Navigate to={slug ? `/kasus/${slug}` : "/kasus"} replace />;
+}
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
@@ -43,6 +52,13 @@ const App = () => (
           <Routes>
             <Route path="/" element={<Index />} />
             <Route path="/kuon" element={<Navigate to="/" replace />} />
+            <Route path="/mulai" element={<StartGuide />} />
+            <Route path="/start" element={<Navigate to="/mulai" replace />} />
+            <Route path="/panduan" element={<Navigate to="/mulai" replace />} />
+            <Route path="/kasus" element={<Cases />} />
+            <Route path="/kasus/:slug" element={<CaseDetail />} />
+            <Route path="/cases" element={<Navigate to="/kasus" replace />} />
+            <Route path="/cases/:slug" element={<LegacyCaseRedirect />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>

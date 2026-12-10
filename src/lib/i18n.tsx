@@ -4,7 +4,7 @@ export type Lang = 'id' | 'en';
 
 const KEY = 'kuon_lang';
 
-const META: Record<Lang, { title: string; description: string }> = {
+export const HOME_META: Record<Lang, { title: string; description: string }> = {
   id: {
     title: 'Kuon Studio — Jasa bangun & latih AI khusus perusahaan',
     description:
@@ -14,6 +14,20 @@ const META: Record<Lang, { title: string; description: string }> = {
     title: 'Kuon Studio — Custom AI engineering for companies',
     description:
       'AI engineering studio in Jakarta. We build, train, and deploy custom AI agents on your SOPs and data, connected to your WhatsApp, POS, and ERP.',
+  },
+};
+
+/** Per-route meta for /mulai (same pattern as HOME_META; LangProvider only owns '/'). */
+export const START_META: Record<Lang, { title: string; description: string }> = {
+  id: {
+    title: 'Panduan Mulai — Kuon Studio',
+    description:
+      'Cara mulai memakai Kuon 1: alur implementasi hari pertama sampai uji 2 minggu, checklist persiapan bisnis, dan opsi lokasi server privat.',
+  },
+  en: {
+    title: 'Getting Started — Kuon Studio',
+    description:
+      'How to start with Kuon 1: implementation flow from day one to a 2-week pilot, business readiness checklist, and private server options.',
   },
 };
 
@@ -37,8 +51,13 @@ export function LangProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.lang = lang;
-    document.title = META[lang].title;
-    document.querySelector('meta[name="description"]')?.setAttribute('content', META[lang].description);
+    // Per-route pages (/kasus, /kasus/:slug) set their own title/meta; the
+    // provider only owns the homepage title so it never overwrites them.
+    const onHome = typeof window === 'undefined' || window.location.pathname === '/';
+    if (onHome) {
+      document.title = HOME_META[lang].title;
+      document.querySelector('meta[name="description"]')?.setAttribute('content', HOME_META[lang].description);
+    }
     try {
       localStorage.setItem(KEY, lang);
     } catch {

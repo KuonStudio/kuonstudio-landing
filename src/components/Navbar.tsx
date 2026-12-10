@@ -4,6 +4,8 @@ import { useLang, useCopy } from '@/lib/i18n';
 const COPY = {
   id: {
     cta: 'Kontak',
+    cases: 'Riset Kasus',
+    casesShort: 'Kasus',
     langLabel: 'Bahasa',
     links: [
       { label: 'Layanan', href: '#layanan' },
@@ -13,6 +15,8 @@ const COPY = {
   },
   en: {
     cta: 'Contact',
+    cases: 'Cases',
+    casesShort: 'Cases',
     langLabel: 'Language',
     links: [
       { label: 'Services', href: '#layanan' },
@@ -52,6 +56,7 @@ const Navbar = () => {
   const location = useLocation();
   const c = useCopy(COPY);
   const isHome = location.pathname === '/';
+  const isCases = location.pathname === '/kasus' || location.pathname.startsWith('/kasus/');
   const contactTo = isHome ? '#contact' : '/#contact';
 
   return (
@@ -79,6 +84,16 @@ const Navbar = () => {
               </a>
             ))}
           </span>
+          <Link
+            to="/kasus"
+            aria-current={isCases ? 'page' : undefined}
+            className={`font-display text-[13px] font-semibold transition-colors sm:text-sm ${
+              isCases ? 'text-[#98482f]' : 'text-[#141413]/70 hover:text-[#98482f]'
+            }`}
+          >
+            <span className="hidden sm:inline">{c.cases}</span>
+            <span className="sm:hidden">{c.casesShort}</span>
+          </Link>
           <LangSwitch />
           <a href={contactTo} className="btn-primary !px-4 !py-2 !text-sm">
             {c.cta}

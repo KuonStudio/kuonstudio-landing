@@ -1,6 +1,7 @@
 import Navbar from '@/components/Navbar';
 import HeroSection from '@/components/HeroSection';
 import { ServicesSection, ProcessSection } from '@/components/StudioSections';
+import CasesPreviewSection from '@/components/CasesPreviewSection';
 import WorkSection from '@/components/WorkSection';
 import ContactSection from '@/components/ContactSection';
 import Footer from '@/components/Footer';
@@ -25,6 +26,7 @@ const Index = () => {
         <HeroSection />
         <ServicesSection />
         <ProcessSection />
+        <CasesPreviewSection />
         <WorkSection />
         <ContactSection />
       </main>

@@ -14,7 +14,7 @@ const COPY: Record<'id' | 'en', { eyebrow: string; rows: WorkRow[] }> = {
     rows: [
       {
         name: 'Kuon 1',
-        desc: 'Asisten AI ringkas dengan harness agen dan verifikasi jawaban.',
+        desc: 'Mesin AI privat dengan harness agen dan verifikasi jawaban.',
         url: '#top',
         internal: true,
       },
@@ -30,7 +30,7 @@ const COPY: Record<'id' | 'en', { eyebrow: string; rows: WorkRow[] }> = {
     rows: [
       {
         name: 'Kuon 1',
-        desc: 'Compact AI assistant with agentic harness and answer verification.',
+        desc: 'Private AI engine with agentic harness and answer verification.',
         url: '#top',
         internal: true,
       },
@@ -62,7 +62,7 @@ const WorkSection = () => {
                 </span>
                 <span className="col-span-2 text-[15px] text-[#141413]/65 sm:col-span-1">{row.desc}</span>
                 <span className="font-display text-[#141413]/50 transition-colors group-hover:text-[#98482f]" aria-hidden="true">
-                  &rarr;
+                  →
                 </span>
               </Link>
             ) : (
@@ -78,7 +78,7 @@ const WorkSection = () => {
                 </span>
                 <span className="col-span-2 text-[15px] text-[#141413]/65 sm:col-span-1">{row.desc}</span>
                 <span className="font-display text-[#141413]/50 transition-colors group-hover:text-[#98482f]" aria-hidden="true">
-                  &nearr;
+                  ↗
                 </span>
               </a>
             )
