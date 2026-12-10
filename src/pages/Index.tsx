@@ -1,12 +1,8 @@
 import Navbar from '@/components/Navbar';
 import HeroSection from '@/components/HeroSection';
-import ServicesSection from '@/components/ServicesSection';
-import AgenticSandbox from '@/components/AgenticSandbox';
-import PilotSection from '@/components/PilotSection';
 import WorkSection from '@/components/WorkSection';
-import AccessSection from '@/components/AccessSection';
+import ContactSection from '@/components/ContactSection';
 import Footer from '@/components/Footer';
-import WhatsAppFloat from '@/components/WhatsAppFloat';
 import { useCopy } from '@/lib/i18n';
 
 const SKIP = { id: 'Langsung ke isi', en: 'Skip to content' };
@@ -26,15 +22,11 @@ const Index = () => {
 
       <main id="main" tabIndex={-1} className="[&>section[id]]:scroll-mt-20">
         <HeroSection />
-        <ServicesSection />
-        <AgenticSandbox />
-        <PilotSection />
         <WorkSection />
-        <AccessSection />
+        <ContactSection />
       </main>
 
       <Footer />
-      <WhatsAppFloat />
     </div>
   );
 };
