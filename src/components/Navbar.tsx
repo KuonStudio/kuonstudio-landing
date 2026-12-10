@@ -5,10 +5,20 @@ const COPY = {
   id: {
     cta: 'Kontak',
     langLabel: 'Bahasa',
+    links: [
+      { label: 'Layanan', href: '#layanan' },
+      { label: 'Cara mulai', href: '#mulai' },
+      { label: 'Karya', href: '#work' },
+    ],
   },
   en: {
     cta: 'Contact',
     langLabel: 'Language',
+    links: [
+      { label: 'Services', href: '#layanan' },
+      { label: 'How it starts', href: '#mulai' },
+      { label: 'Work', href: '#work' },
+    ],
   },
 };
 
@@ -58,6 +68,17 @@ const Navbar = () => {
         )}
 
         <nav className="flex items-center gap-3 sm:gap-5" aria-label="Primary">
+          <span className="hidden items-center gap-5 lg:flex">
+            {c.links.map((link) => (
+              <a
+                key={link.href}
+                href={isHome ? link.href : `/${link.href}`}
+                className="font-display text-sm font-semibold text-[#141413]/70 transition-colors hover:text-[#98482f]"
+              >
+                {link.label}
+              </a>
+            ))}
+          </span>
           <LangSwitch />
           <a href={contactTo} className="btn-primary !px-4 !py-2 !text-sm">
             {c.cta}

@@ -1,5 +1,6 @@
 import Navbar from '@/components/Navbar';
 import HeroSection from '@/components/HeroSection';
+import { ServicesSection, ProcessSection } from '@/components/StudioSections';
 import WorkSection from '@/components/WorkSection';
 import ContactSection from '@/components/ContactSection';
 import Footer from '@/components/Footer';
@@ -22,6 +23,8 @@ const Index = () => {
 
       <main id="main" tabIndex={-1} className="[&>section[id]]:scroll-mt-20">
         <HeroSection />
+        <ServicesSection />
+        <ProcessSection />
         <WorkSection />
         <ContactSection />
       </main>

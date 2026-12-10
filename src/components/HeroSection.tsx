@@ -5,10 +5,12 @@ const COPY = {
   id: {
     title: 'Asisten AI privat untuk operasional bisnis.',
     subline: 'Coba Kuon 1 langsung di bawah — asisten AI ringkas dengan verifikasi jawaban dan pencarian web.',
+    trust: 'Privat di servermu · Aksi penting menunggu ACC staf · Data dan kode milikmu',
   },
   en: {
     title: 'Private AI assistants for business operations.',
     subline: 'Try Kuon 1 right below — a compact AI assistant with answer verification and web search.',
+    trust: 'Private on your server · Important actions wait for staff approval · Your data and code stay yours',
   },
 };
 
@@ -21,6 +23,7 @@ const HeroSection = () => {
           {c.title}
         </h1>
         <p className="mx-auto mt-5 max-w-xl text-lg text-[#141413]/70">{c.subline}</p>
+        <p className="mx-auto mt-4 max-w-xl text-sm font-medium text-[#141413]/55">{c.trust}</p>
         <div className="mt-10">
           <KuonHeroChat />
         </div>
