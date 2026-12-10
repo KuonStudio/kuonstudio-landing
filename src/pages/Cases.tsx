@@ -83,12 +83,12 @@ const Cases = () => {
   const filterButton = (active: boolean) =>
     `rounded-full border px-3.5 py-1.5 font-display text-[13px] font-semibold transition-colors ${
       active
-        ? 'border-[#141413] bg-[#141413] text-[#faf9f5]'
-        : 'border-[#e8e6dc] bg-white text-[#141413]/70 hover:border-[#141413] hover:text-[#141413]'
+        ? 'border-[#0f172a] bg-[#0f172a] text-[#f8fafc]'
+        : 'border-[#e2e8f0] bg-white text-[#0f172a]/70 hover:border-[#0f172a] hover:text-[#0f172a]'
     }`;
 
   return (
-    <div className="relative min-h-screen bg-[#faf9f5] text-[#141413]">
+    <div className="relative min-h-screen bg-[#f8fafc] text-[#0f172a]">
       <Navbar />
       <main className="pt-28 pb-20 md:pt-36">
         <div className="wrap">
@@ -96,7 +96,7 @@ const Cases = () => {
           <h1 className="mt-3 max-w-3xl font-display text-[clamp(2rem,4.5vw,3.25rem)] font-bold leading-[1.12]">
             {c.title}
           </h1>
-          <p className="mt-5 max-w-2xl text-lg leading-relaxed text-[#141413]/70">{c.lead}</p>
+          <p className="mt-5 max-w-2xl text-lg leading-relaxed text-[#0f172a]/70">{c.lead}</p>
 
           <div className="mt-10 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="flex flex-wrap gap-2" role="group" aria-label={c.eyebrow}>
@@ -132,14 +132,14 @@ const Cases = () => {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={c.searchPlaceholder}
-                className="w-full border-b border-[#e8e6dc] bg-transparent py-2.5 pr-8 text-[15px] text-[#141413] outline-none transition-colors placeholder:text-[#b0aea5] focus:border-[#98482f]"
+                className="w-full border-b border-[#e2e8f0] bg-transparent py-2.5 pr-8 text-[15px] text-[#0f172a] outline-none transition-colors placeholder:text-[#cbd5e1] focus:border-[#0f766e]"
               />
               {query && (
                 <button
                   type="button"
                   aria-label={c.clearFilters}
                   onClick={() => setQuery('')}
-                  className="absolute right-0 top-1/2 -translate-y-1/2 font-display text-lg leading-none text-[#141413]/50 transition-colors hover:text-[#98482f]"
+                  className="absolute right-0 top-1/2 -translate-y-1/2 font-display text-lg leading-none text-[#0f172a]/50 transition-colors hover:text-[#0f766e]"
                 >
                   ×
                 </button>
@@ -155,25 +155,25 @@ const Cases = () => {
                   <li key={item.slug}>
                     <Link
                       to={`/kasus/${item.slug}`}
-                      className="group grid grid-cols-[2.75rem_1fr_auto] items-baseline gap-x-4 border-t border-[#e8e6dc] py-6 last:border-b sm:grid-cols-[3.5rem_1fr_auto] sm:gap-x-6"
+                      className="group grid grid-cols-[2.75rem_1fr_auto] items-baseline gap-x-4 border-t border-[#e2e8f0] py-6 last:border-b sm:grid-cols-[3.5rem_1fr_auto] sm:gap-x-6"
                     >
-                      <span className="font-display text-sm font-semibold text-[#98482f]">{item.code}</span>
+                      <span className="font-display text-sm font-semibold text-[#0f766e]">{item.code}</span>
                       <span>
-                        <span className="block font-display text-xs font-semibold uppercase tracking-wide text-[#141413]/50">
+                        <span className="block font-display text-xs font-semibold uppercase tracking-wide text-[#0f172a]/50">
                           {copy.sectorLabel}
                         </span>
-                        <span className="mt-1.5 block font-display text-xl font-semibold leading-snug text-[#141413] transition-colors group-hover:text-[#98482f] md:text-2xl">
+                        <span className="mt-1.5 block font-display text-xl font-semibold leading-snug text-[#0f172a] transition-colors group-hover:text-[#0f766e] md:text-2xl">
                           {copy.title}
                         </span>
-                        <span className="mt-2 block max-w-2xl text-[15px] leading-relaxed text-[#141413]/65">
+                        <span className="mt-2 block max-w-2xl text-[15px] leading-relaxed text-[#0f172a]/65">
                           {copy.subtitle}
                         </span>
-                        <span className="mt-3 inline-flex items-center rounded-full border border-[#e8e6dc] bg-white px-2.5 py-1 font-display text-[11px] font-semibold text-[#98482f]">
+                        <span className="mt-3 inline-flex items-center rounded-full border border-[#e2e8f0] bg-white px-2.5 py-1 font-display text-[11px] font-semibold text-[#0f766e]">
                           {copy.localAiTag}
                         </span>
                       </span>
                       <span
-                        className="self-center font-display text-xl text-[#141413]/40 transition-colors group-hover:text-[#98482f]"
+                        className="self-center font-display text-xl text-[#0f172a]/40 transition-colors group-hover:text-[#0f766e]"
                         aria-hidden="true"
                       >
                         →
@@ -184,9 +184,9 @@ const Cases = () => {
               })}
             </ol>
           ) : (
-            <div className="mt-10 border-y border-[#e8e6dc] py-14 text-center">
-              <p className="font-display text-lg font-semibold text-[#141413]">{c.emptyTitle}</p>
-              <p className="mx-auto mt-2 max-w-md text-[15px] text-[#141413]/65">{c.emptyBody}</p>
+            <div className="mt-10 border-y border-[#e2e8f0] py-14 text-center">
+              <p className="font-display text-lg font-semibold text-[#0f172a]">{c.emptyTitle}</p>
+              <p className="mx-auto mt-2 max-w-md text-[15px] text-[#0f172a]/65">{c.emptyBody}</p>
               <button
                 type="button"
                 onClick={() => {
@@ -200,10 +200,10 @@ const Cases = () => {
             </div>
           )}
 
-          <div className="mt-16 flex flex-col gap-6 rounded-2xl border border-[#e8e6dc] bg-white p-8 md:flex-row md:items-center md:justify-between md:p-10">
+          <div className="mt-16 flex flex-col gap-6 rounded-2xl border border-[#e2e8f0] bg-white p-8 md:flex-row md:items-center md:justify-between md:p-10">
             <div className="max-w-xl">
-              <h2 className="font-display text-xl font-semibold text-[#141413] md:text-2xl">{c.ctaTitle}</h2>
-              <p className="mt-2 text-[15px] leading-relaxed text-[#141413]/65">{c.ctaBody}</p>
+              <h2 className="font-display text-xl font-semibold text-[#0f172a] md:text-2xl">{c.ctaTitle}</h2>
+              <p className="mt-2 text-[15px] leading-relaxed text-[#0f172a]/65">{c.ctaBody}</p>
             </div>
             <div className="flex shrink-0 flex-col gap-3 sm:flex-row md:flex-col lg:flex-row">
               <Link to="/#top" className="btn-primary whitespace-nowrap">

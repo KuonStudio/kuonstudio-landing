@@ -55,13 +55,13 @@ const WorkSection = () => {
               <Link
                 key={row.name}
                 to={row.url}
-                className="group grid grid-cols-[1fr_auto] items-baseline gap-x-4 gap-y-1 border-t border-[#e8e6dc] py-5 last:border-b sm:grid-cols-[220px_1fr_auto] sm:gap-x-6"
+                className="group grid grid-cols-[1fr_auto] items-baseline gap-x-4 gap-y-1 border-t border-[#e2e8f0] py-5 last:border-b sm:grid-cols-[220px_1fr_auto] sm:gap-x-6"
               >
-                <span className="font-display text-lg font-semibold text-[#141413] transition-colors group-hover:text-[#98482f]">
+                <span className="font-display text-lg font-semibold text-[#0f172a] transition-colors group-hover:text-[#0f766e]">
                   {row.name}
                 </span>
-                <span className="col-span-2 text-[15px] text-[#141413]/65 sm:col-span-1">{row.desc}</span>
-                <span className="font-display text-[#141413]/50 transition-colors group-hover:text-[#98482f]" aria-hidden="true">
+                <span className="col-span-2 text-[15px] text-[#0f172a]/65 sm:col-span-1">{row.desc}</span>
+                <span className="font-display text-[#0f172a]/50 transition-colors group-hover:text-[#0f766e]" aria-hidden="true">
                   →
                 </span>
               </Link>
@@ -71,13 +71,13 @@ const WorkSection = () => {
                 href={row.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group grid grid-cols-[1fr_auto] items-baseline gap-x-4 gap-y-1 border-t border-[#e8e6dc] py-5 last:border-b sm:grid-cols-[220px_1fr_auto] sm:gap-x-6"
+                className="group grid grid-cols-[1fr_auto] items-baseline gap-x-4 gap-y-1 border-t border-[#e2e8f0] py-5 last:border-b sm:grid-cols-[220px_1fr_auto] sm:gap-x-6"
               >
-                <span className="font-display text-lg font-semibold text-[#141413] transition-colors group-hover:text-[#98482f]">
+                <span className="font-display text-lg font-semibold text-[#0f172a] transition-colors group-hover:text-[#0f766e]">
                   {row.name}
                 </span>
-                <span className="col-span-2 text-[15px] text-[#141413]/65 sm:col-span-1">{row.desc}</span>
-                <span className="font-display text-[#141413]/50 transition-colors group-hover:text-[#98482f]" aria-hidden="true">
+                <span className="col-span-2 text-[15px] text-[#0f172a]/65 sm:col-span-1">{row.desc}</span>
+                <span className="font-display text-[#0f172a]/50 transition-colors group-hover:text-[#0f766e]" aria-hidden="true">
                   ↗
                 </span>
               </a>

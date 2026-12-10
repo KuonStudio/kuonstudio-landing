@@ -21,10 +21,10 @@ const COPY = {
 const ContactSection = () => {
   const c = useCopy(COPY);
   return (
-    <section id="contact" className="scroll-mt-20 border-t border-[#e8e6dc] py-16 md:py-24">
+    <section id="contact" className="scroll-mt-20 border-t border-[#e2e8f0] py-16 md:py-24">
       <div className="wrap text-center">
         <p className="eyebrow">{c.eyebrow}</p>
-        <p className="mx-auto mt-4 max-w-2xl font-display text-xl font-medium leading-relaxed text-[#141413] md:text-2xl">
+        <p className="mx-auto mt-4 max-w-2xl font-display text-xl font-medium leading-relaxed text-[#0f172a] md:text-2xl">
           {c.body}
         </p>
         <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">

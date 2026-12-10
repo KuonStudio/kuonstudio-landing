@@ -11,7 +11,7 @@ function renderInlineTokens(text: string, keyPrefix: string): Array<string | JSX
     const tok = match[0];
     if (tok.startsWith("**") && tok.endsWith("**")) {
       parts.push(
-        <strong key={`${keyPrefix}-b-${key++}`} className="font-semibold text-[#141413]">
+        <strong key={`${keyPrefix}-b-${key++}`} className="font-semibold text-[#0f172a]">
           {tok.slice(2, -2)}
         </strong>
       );
@@ -19,7 +19,7 @@ function renderInlineTokens(text: string, keyPrefix: string): Array<string | JSX
       parts.push(
         <code
           key={`${keyPrefix}-c-${key++}`}
-          className="rounded bg-[#faf9f5] border border-[#e8e6dc] px-1.5 py-0.5 font-mono text-[13px] text-[#141413]"
+          className="rounded bg-[#f8fafc] border border-[#e2e8f0] px-1.5 py-0.5 font-mono text-[13px] text-[#0f172a]"
         >
           {tok.slice(1, -1)}
         </code>
@@ -52,9 +52,9 @@ export function renderFormattedContent(text: string): Array<string | JSX.Element
     const langTag = match[1]?.trim();
     const codeBody = match[2].replace(/\n$/, "");
     blocks.push(
-      <div key={`code-${idx++}`} className="my-2 overflow-hidden rounded-xl border border-[#e8e6dc] bg-[#141413] text-[#faf9f5]">
+      <div key={`code-${idx++}`} className="my-2 overflow-hidden rounded-xl border border-[#e2e8f0] bg-[#0f172a] text-[#f8fafc]">
         {langTag && (
-          <div className="border-b border-[#faf9f5]/15 px-3 py-1 font-display text-[11px] uppercase tracking-wide text-[#faf9f5]/65">
+          <div className="border-b border-[#f8fafc]/15 px-3 py-1 font-display text-[11px] uppercase tracking-wide text-[#f8fafc]/65">
             {langTag}
           </div>
         )}

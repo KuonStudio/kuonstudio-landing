@@ -271,19 +271,19 @@ const KuonHeroChat = () => {
   const placeholder = mode === 'business' ? c.placeholderBusiness : c.placeholderGeneral;
   const statusMeta =
     status === 'online'
-      ? { dot: 'bg-[#788c5d] animate-pulse-dot', text: c.live }
+      ? { dot: 'bg-[#10b981] animate-pulse-dot', text: c.live }
       : status === 'busy'
-        ? { dot: 'bg-[#6a9bcc] animate-pulse-dot', text: c.busy }
+        ? { dot: 'bg-[#0284c7] animate-pulse-dot', text: c.busy }
         : status === 'standby'
-          ? { dot: 'bg-[#d97757]', text: c.waking }
-          : { dot: 'bg-[#b0aea5]', text: c.connecting };
+          ? { dot: 'bg-amber-500', text: c.waking }
+          : { dot: 'bg-[#cbd5e1]', text: c.connecting };
   const lastAssistant = [...messages].reverse().find((m) => m.role === 'assistant');
   const waiting = isStreaming && Boolean(lastAssistant?.streaming) && !lastAssistant?.content.trim();
 
   return (
-    <div className="w-full max-w-2xl mx-auto rounded-2xl border border-[#e8e6dc] bg-white shadow-[0_8px_32px_rgba(20,20,19,0.06)] text-left">
+    <div className="w-full max-w-2xl mx-auto rounded-2xl border border-[#e2e8f0] bg-white shadow-[0_8px_32px_rgba(15,23,42,0.06)] text-left">
       <div className="flex items-center justify-between gap-3 px-4 pt-3.5">
-        <span role="status" className="inline-flex items-center gap-2 font-display text-xs font-medium text-[#141413]/65">
+        <span role="status" className="inline-flex items-center gap-2 font-display text-xs font-medium text-[#0f172a]/65">
           <span className={`h-2 w-2 rounded-full ${statusMeta.dot}`} aria-hidden="true" />
           {statusMeta.text}
         </span>
@@ -291,7 +291,7 @@ const KuonHeroChat = () => {
           <button
             type="button"
             onClick={reset}
-            className="font-display text-xs font-medium text-[#141413]/55 transition-colors hover:text-[#141413]"
+            className="font-display text-xs font-medium text-[#0f172a]/55 transition-colors hover:text-[#0f172a]"
           >
             {c.reset}
           </button>
@@ -310,21 +310,21 @@ const KuonHeroChat = () => {
           {messages.map((msg) =>
             msg.role === 'user' ? (
               <div key={msg.id} className="flex justify-end">
-                <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-[#141413] px-4 py-2.5 text-[15px] leading-relaxed text-[#faf9f5] whitespace-pre-wrap break-words">
+                <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-[#0f172a] px-4 py-2.5 text-[15px] leading-relaxed text-[#f8fafc] whitespace-pre-wrap break-words">
                   {msg.content}
                 </div>
               </div>
             ) : (
               <div key={msg.id} className="max-w-[94%]">
                 {msg.errorCode ? (
-                  <div className="rounded-xl border border-[#d97757]/50 bg-[#d97757]/10 px-4 py-3 text-[15px] text-[#141413]">
+                  <div className="rounded-xl border border-[#0d9488]/50 bg-[#0d9488]/10 px-4 py-3 text-[15px] text-[#0f172a]">
                     {msg.content}
                     {lastPrompt && (
                       <div className="mt-2.5">
                         <button
                           type="button"
                           onClick={() => sendMessage(lastPrompt, true)}
-                          className="inline-flex items-center gap-1.5 rounded-full bg-[#141413] px-3 py-1.5 font-display text-xs font-semibold text-[#faf9f5] hover:bg-[#98482f]"
+                          className="inline-flex items-center gap-1.5 rounded-full bg-[#0f172a] px-3 py-1.5 font-display text-xs font-semibold text-[#f8fafc] hover:bg-[#0f766e]"
                         >
                           <RefreshCw className="h-3 w-3" aria-hidden="true" />
                           {c.retry}
@@ -333,22 +333,22 @@ const KuonHeroChat = () => {
                     )}
                   </div>
                 ) : waiting && msg.id === lastAssistant?.id ? (
-                  <p className="flex items-center gap-2 text-[15px] text-[#141413]/60" aria-live="polite">
-                    <span className="h-2 w-2 rounded-full bg-[#788c5d] animate-pulse-dot" aria-hidden="true" />
+                  <p className="flex items-center gap-2 text-[15px] text-[#0f172a]/60" aria-live="polite">
+                    <span className="h-2 w-2 rounded-full bg-[#10b981] animate-pulse-dot" aria-hidden="true" />
                     {c.waiting}
                   </p>
                 ) : (
-                  <div className="text-[15px] leading-relaxed text-[#141413] break-words whitespace-pre-wrap">
+                  <div className="text-[15px] leading-relaxed text-[#0f172a] break-words whitespace-pre-wrap">
                     {msg.content ? renderFormattedContent(msg.content) : null}
                     {msg.streaming && (
-                      <span className="ml-1 inline-block h-3.5 w-1.5 animate-pulse bg-[#788c5d] align-middle" aria-hidden="true" />
+                      <span className="ml-1 inline-block h-3.5 w-1.5 animate-pulse bg-[#10b981] align-middle" aria-hidden="true" />
                     )}
                   </div>
                 )}
                 {msg.notes && <NotesDisclosure label={c.notesLabel} notes={msg.notes} />}
                 {msg.sources && msg.sources.length > 0 && (
-                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-[#e8e6dc] pt-2.5">
-                    <span className="font-display text-[11px] font-semibold uppercase tracking-wide text-[#141413]/55">
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-[#e2e8f0] pt-2.5">
+                    <span className="font-display text-[11px] font-semibold uppercase tracking-wide text-[#0f172a]/55">
                       {c.sourcesLabel}
                     </span>
                     {msg.sources.map((src, idx) =>
@@ -358,7 +358,7 @@ const KuonHeroChat = () => {
                           href={src.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex max-w-full items-center gap-1 rounded-full border border-[#e8e6dc] bg-[#faf9f5] px-2.5 py-1 font-display text-xs font-medium text-[#5f7148] transition-colors hover:border-[#788c5d] hover:text-[#98482f]"
+                          className="inline-flex max-w-full items-center gap-1 rounded-full border border-[#e2e8f0] bg-[#f8fafc] px-2.5 py-1 font-display text-xs font-medium text-[#047857] transition-colors hover:border-[#10b981] hover:text-[#0f766e]"
                         >
                           <span className="font-mono font-semibold shrink-0">[{idx + 1}]</span>
                           <span className="truncate">{src.title}</span>
@@ -367,7 +367,7 @@ const KuonHeroChat = () => {
                       ) : (
                         <span
                           key={`${src.title}-${idx}`}
-                          className="inline-flex max-w-full items-center gap-1 rounded-full border border-[#e8e6dc] bg-[#faf9f5] px-2.5 py-1 font-display text-xs font-medium text-[#141413]/70"
+                          className="inline-flex max-w-full items-center gap-1 rounded-full border border-[#e2e8f0] bg-[#f8fafc] px-2.5 py-1 font-display text-xs font-medium text-[#0f172a]/70"
                         >
                           <span className="font-mono font-semibold shrink-0">[{idx + 1}]</span>
                           <span className="truncate">{src.title}</span>
@@ -403,10 +403,10 @@ const KuonHeroChat = () => {
           }}
           placeholder={placeholder}
           aria-label="Kuon 1"
-          className="w-full resize-none bg-transparent text-[15px] leading-relaxed text-[#141413] outline-none placeholder:text-[#b0aea5]"
+          className="w-full resize-none bg-transparent text-[15px] leading-relaxed text-[#0f172a] outline-none placeholder:text-[#cbd5e1]"
         />
         <div className="mt-2 flex items-center justify-between gap-2">
-          <div className="inline-flex rounded-full border border-[#e8e6dc] bg-[#faf9f5] p-0.5 font-display text-xs font-medium">
+          <div className="inline-flex rounded-full border border-[#e2e8f0] bg-[#f8fafc] p-0.5 font-display text-xs font-medium">
             {(['general', 'business'] as const).map((m) => (
               <button
                 key={m}
@@ -423,7 +423,7 @@ const KuonHeroChat = () => {
                   setLastPrompt(null);
                 }}
                 className={`rounded-full px-3 py-1.5 transition-colors disabled:opacity-50 ${
-                  mode === m ? 'bg-[#141413] text-[#faf9f5]' : 'text-[#141413]/70 hover:text-[#141413]'
+                  mode === m ? 'bg-[#0f172a] text-[#f8fafc]' : 'text-[#0f172a]/70 hover:text-[#0f172a]'
                 }`}
               >
                 {m === 'general' ? c.general : c.business}
@@ -437,7 +437,7 @@ const KuonHeroChat = () => {
               onClick={stop}
               aria-label={c.stop}
               title={c.stop}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#d97757] text-white transition-colors hover:bg-[#141413]"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0d9488] text-white transition-colors hover:bg-[#0f172a]"
             >
               <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
             </button>
@@ -447,7 +447,7 @@ const KuonHeroChat = () => {
               disabled={!input.trim()}
               aria-label={c.send}
               title={c.send}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#141413] text-[#faf9f5] transition-colors hover:bg-[#98482f] disabled:opacity-35"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0f172a] text-[#f8fafc] transition-colors hover:bg-[#0f766e] disabled:opacity-35"
             >
               <ArrowUp className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -456,14 +456,14 @@ const KuonHeroChat = () => {
       </form>
 
       {messages.length === 0 && (
-        <div className="flex flex-wrap gap-2 border-t border-[#e8e6dc] px-4 py-3">
+        <div className="flex flex-wrap gap-2 border-t border-[#e2e8f0] px-4 py-3">
           {presets.map((preset) => (
             <button
               key={preset.label}
               type="button"
               disabled={isStreaming}
               onClick={() => sendMessage(preset.prompt)}
-              className="rounded-full border border-[#e8e6dc] bg-white px-3.5 py-1.5 font-display text-xs font-medium text-[#141413]/80 transition-colors hover:border-[#141413] hover:text-[#141413] disabled:opacity-50"
+              className="rounded-full border border-[#e2e8f0] bg-white px-3.5 py-1.5 font-display text-xs font-medium text-[#0f172a]/80 transition-colors hover:border-[#0f172a] hover:text-[#0f172a] disabled:opacity-50"
             >
               {preset.label}
             </button>

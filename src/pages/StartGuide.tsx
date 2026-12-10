@@ -208,8 +208,8 @@ const COPY = {
 function SectionHeading({ number, children }: { number: string; children: ReactNode }) {
   return (
     <div className="flex items-baseline gap-3">
-      <span className="font-display text-sm font-semibold text-[#98482f]">{number}</span>
-      <h2 className="font-display text-2xl font-semibold text-[#141413]">{children}</h2>
+      <span className="font-display text-sm font-semibold text-[#0f766e]">{number}</span>
+      <h2 className="font-display text-2xl font-semibold text-[#0f172a]">{children}</h2>
     </div>
   );
 }
@@ -240,7 +240,7 @@ const StartGuide = () => {
     setChecked((prev) => prev.map((v, idx) => (idx === i ? !v : v)));
 
   return (
-    <div className="relative min-h-screen bg-[#faf9f5] text-[#141413]">
+    <div className="relative min-h-screen bg-[#f8fafc] text-[#0f172a]">
       <Navbar />
       <main className="pt-28 pb-20 md:pt-36">
         <div className="wrap">
@@ -248,7 +248,7 @@ const StartGuide = () => {
           <h1 className="mt-3 max-w-3xl font-display text-[clamp(2rem,4.5vw,3.25rem)] font-bold leading-[1.12]">
             {c.title}
           </h1>
-          <p className="mt-5 max-w-2xl text-lg leading-relaxed text-[#141413]/70">{c.lead}</p>
+          <p className="mt-5 max-w-2xl text-lg leading-relaxed text-[#0f172a]/70">{c.lead}</p>
 
           <div className="mt-16 space-y-16">
             <section aria-label={c.s1}>
@@ -259,13 +259,13 @@ const StartGuide = () => {
                 {c.steps.map((step, i) => (
                   <li
                     key={step.title}
-                    className="grid grid-cols-[2.75rem_1fr] items-baseline gap-x-4 border-t border-[#e8e6dc] py-5 last:border-b sm:grid-cols-[3.5rem_280px_1fr] sm:gap-x-6"
+                    className="grid grid-cols-[2.75rem_1fr] items-baseline gap-x-4 border-t border-[#e2e8f0] py-5 last:border-b sm:grid-cols-[3.5rem_280px_1fr] sm:gap-x-6"
                   >
-                    <span className="font-display text-sm font-semibold text-[#98482f]">
+                    <span className="font-display text-sm font-semibold text-[#0f766e]">
                       {String(i + 1).padStart(2, '0')}
                     </span>
-                    <span className="font-display text-lg font-semibold text-[#141413]">{step.title}</span>
-                    <span className="col-span-2 text-[15px] leading-relaxed text-[#141413]/65 sm:col-span-1">
+                    <span className="font-display text-lg font-semibold text-[#0f172a]">{step.title}</span>
+                    <span className="col-span-2 text-[15px] leading-relaxed text-[#0f172a]/65 sm:col-span-1">
                       {step.desc}
                     </span>
                   </li>
@@ -281,7 +281,7 @@ const StartGuide = () => {
               <ul className="mt-2">
                 {c.checklist.map((item, i) => (
                   <li key={item.title}>
-                    <label className="flex cursor-pointer items-baseline gap-3.5 border-t border-[#e8e6dc] py-4 last:border-b">
+                    <label className="flex cursor-pointer items-baseline gap-3.5 border-t border-[#e2e8f0] py-4 last:border-b">
                       <input
                         type="checkbox"
                         checked={checked[i]}
@@ -292,8 +292,8 @@ const StartGuide = () => {
                         aria-hidden="true"
                         className={`flex h-5 w-5 shrink-0 translate-y-0.5 items-center justify-center rounded border font-display text-xs font-bold transition-colors ${
                           checked[i]
-                            ? 'border-[#788c5d] bg-[#788c5d] text-white'
-                            : 'border-[#b0aea5] bg-white text-transparent'
+                            ? 'border-[#10b981] bg-[#10b981] text-white'
+                            : 'border-[#cbd5e1] bg-white text-transparent'
                         }`}
                       >
                         ✓
@@ -301,12 +301,12 @@ const StartGuide = () => {
                       <span>
                         <span
                           className={`block font-display text-[17px] font-semibold transition-colors ${
-                            checked[i] ? 'text-[#141413]/55' : 'text-[#141413]'
+                            checked[i] ? 'text-[#0f172a]/55' : 'text-[#0f172a]'
                           }`}
                         >
                           {item.title}
                         </span>
-                        <span className="mt-0.5 block max-w-2xl text-[15px] leading-relaxed text-[#141413]/65">
+                        <span className="mt-0.5 block max-w-2xl text-[15px] leading-relaxed text-[#0f172a]/65">
                           {item.desc}
                         </span>
                       </span>
@@ -317,7 +317,7 @@ const StartGuide = () => {
 
               <div className="mt-6">
                 <div
-                  className="h-1.5 overflow-hidden rounded-full bg-[#e8e6dc]"
+                  className="h-1.5 overflow-hidden rounded-full bg-[#e2e8f0]"
                   role="progressbar"
                   aria-valuemin={0}
                   aria-valuemax={4}
@@ -325,16 +325,16 @@ const StartGuide = () => {
                   aria-label={c.readyOf(readyCount)}
                 >
                   <div
-                    className="h-full rounded-full bg-[#788c5d] transition-all duration-300"
+                    className="h-full rounded-full bg-[#10b981] transition-all duration-300"
                     style={{ width: `${(readyCount / 4) * 100}%` }}
                   />
                 </div>
-                <p className="mt-2 font-display text-sm font-semibold text-[#141413]" aria-live="polite">
+                <p className="mt-2 font-display text-sm font-semibold text-[#0f172a]" aria-live="polite">
                   {c.readyOf(readyCount)}
                 </p>
               </div>
 
-              <p className="mt-8 font-display text-xs font-semibold uppercase tracking-wide text-[#141413]/50">
+              <p className="mt-8 font-display text-xs font-semibold uppercase tracking-wide text-[#0f172a]/50">
                 {c.deployQuestion}
               </p>
               <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={c.deployQuestion}>
@@ -346,8 +346,8 @@ const StartGuide = () => {
                     onClick={() => setDeploy(option.id)}
                     className={`rounded-full border px-3.5 py-1.5 font-display text-[13px] font-semibold transition-colors ${
                       deploy === option.id
-                        ? 'border-[#141413] bg-[#141413] text-[#faf9f5]'
-                        : 'border-[#e8e6dc] bg-white text-[#141413]/70 hover:border-[#141413] hover:text-[#141413]'
+                        ? 'border-[#0f172a] bg-[#0f172a] text-[#f8fafc]'
+                        : 'border-[#e2e8f0] bg-white text-[#0f172a]/70 hover:border-[#0f172a] hover:text-[#0f172a]'
                     }`}
                   >
                     {option.label}
@@ -369,7 +369,7 @@ const StartGuide = () => {
               <SectionHeading number="03">
                 <span id="mulai-03">{c.s3}</span>
               </SectionHeading>
-              <div className="mt-6 hidden grid-cols-[220px_1fr_220px] gap-x-6 border-b border-[#e8e6dc] pb-3 font-display text-[11px] font-semibold uppercase tracking-wide text-[#141413]/50 sm:grid">
+              <div className="mt-6 hidden grid-cols-[220px_1fr_220px] gap-x-6 border-b border-[#e2e8f0] pb-3 font-display text-[11px] font-semibold uppercase tracking-wide text-[#0f172a]/50 sm:grid">
                 <span>{c.tierHead.tier}</span>
                 <span>{c.tierHead.needs}</span>
                 <span>{c.tierHead.fit}</span>
@@ -378,11 +378,11 @@ const StartGuide = () => {
                 {c.tiers.map((tier) => (
                   <li
                     key={tier.tier}
-                    className="grid grid-cols-1 gap-y-1 border-b border-[#e8e6dc] py-5 last:border-b-0 sm:grid-cols-[220px_1fr_220px] sm:items-baseline sm:gap-x-6"
+                    className="grid grid-cols-1 gap-y-1 border-b border-[#e2e8f0] py-5 last:border-b-0 sm:grid-cols-[220px_1fr_220px] sm:items-baseline sm:gap-x-6"
                   >
-                    <span className="font-display text-[17px] font-semibold text-[#141413]">{tier.tier}</span>
-                    <span className="text-[15px] leading-relaxed text-[#141413]/75">{tier.needs}</span>
-                    <span className="text-[15px] leading-relaxed text-[#141413]/65">{tier.fit}</span>
+                    <span className="font-display text-[17px] font-semibold text-[#0f172a]">{tier.tier}</span>
+                    <span className="text-[15px] leading-relaxed text-[#0f172a]/75">{tier.needs}</span>
+                    <span className="text-[15px] leading-relaxed text-[#0f172a]/65">{tier.fit}</span>
                   </li>
                 ))}
               </ul>
@@ -396,9 +396,9 @@ const StartGuide = () => {
                 {c.notNeeded.map((item) => (
                   <li
                     key={item}
-                    className="flex gap-3 border-t border-[#e8e6dc] py-3.5 text-[15px] leading-relaxed text-[#141413]/75 last:border-b"
+                    className="flex gap-3 border-t border-[#e2e8f0] py-3.5 text-[15px] leading-relaxed text-[#0f172a]/75 last:border-b"
                   >
-                    <span className="shrink-0 font-semibold text-[#788c5d]" aria-hidden="true">
+                    <span className="shrink-0 font-semibold text-[#10b981]" aria-hidden="true">
                       ✓
                     </span>
                     <span>{item}</span>
@@ -408,10 +408,10 @@ const StartGuide = () => {
             </section>
           </div>
 
-          <p className="mt-16 border-t border-[#e8e6dc] pt-8">
+          <p className="mt-16 border-t border-[#e2e8f0] pt-8">
             <Link
               to="/kasus"
-              className="font-display text-sm font-semibold text-[#98482f] transition-colors hover:text-[#141413]"
+              className="font-display text-sm font-semibold text-[#0f766e] transition-colors hover:text-[#0f172a]"
             >
               {c.casesLink}
             </Link>

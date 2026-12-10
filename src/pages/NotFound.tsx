@@ -9,10 +9,10 @@ const NotFound = () => {
   }, [location.pathname]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#faf9f5]">
+    <div className="flex min-h-screen items-center justify-center bg-[#f8fafc]">
       <div className="text-center px-6">
         <p className="eyebrow">Page not found</p>
-        <h1 className="mt-3 font-display font-bold text-4xl text-[#141413]">This page does not exist.</h1>
+        <h1 className="mt-3 font-display font-bold text-4xl text-[#0f172a]">This page does not exist.</h1>
         <a href="/" className="btn-primary mt-8">
           Back to home
         </a>

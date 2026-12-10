@@ -10,11 +10,11 @@ const COPY = {
 const Footer = () => {
   const c = useCopy(COPY);
   const isHome = useLocation().pathname === '/';
-  const link = 'text-[#141413]/60 transition-colors hover:text-[#98482f]';
+  const link = 'text-[#0f172a]/60 transition-colors hover:text-[#0f766e]';
   return (
-    <footer className="border-t border-[#e8e6dc] bg-[#faf9f5]">
+    <footer className="border-t border-[#e2e8f0] bg-[#f8fafc]">
       <div className="wrap flex flex-col items-center justify-between gap-3 py-6 text-sm sm:flex-row">
-        <p className="text-[#141413]/60">{c.base}</p>
+        <p className="text-[#0f172a]/60">{c.base}</p>
         <nav className="flex flex-wrap justify-center gap-x-5 gap-y-1" aria-label="Footer">
           <a href={isHome ? '#top' : '/#top'} className={link}>Kuon 1</a>
           <Link to="/kasus" className={link}>{c.cases}</Link>

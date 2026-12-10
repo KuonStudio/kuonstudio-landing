@@ -12,10 +12,10 @@ const SKIP = { id: 'Langsung ke isi', en: 'Skip to content' };
 const Index = () => {
   const skip = useCopy(SKIP);
   return (
-    <div id="top" className="relative min-h-screen bg-[#faf9f5] text-[#141413]">
+    <div id="top" className="relative min-h-screen bg-[#f8fafc] text-[#0f172a]">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-[60] focus:bg-[#141413] focus:text-[#faf9f5] focus:px-4 focus:py-2 focus:rounded-full"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-[60] focus:bg-[#0f172a] focus:text-[#f8fafc] focus:px-4 focus:py-2 focus:rounded-full"
       >
         {skip}
       </a>

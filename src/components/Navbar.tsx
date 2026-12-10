@@ -31,7 +31,7 @@ const LangSwitch = () => {
   const c = useCopy(COPY);
   return (
     <div
-      className="inline-flex rounded-full border border-[#b0aea5] p-0.5 font-display text-xs font-semibold"
+      className="inline-flex rounded-full border border-[#cbd5e1] p-0.5 font-display text-xs font-semibold"
       role="group"
       aria-label={c.langLabel}
     >
@@ -42,7 +42,7 @@ const LangSwitch = () => {
           onClick={() => setLang(l)}
           aria-pressed={lang === l}
           className={`min-w-[2rem] rounded-full px-2 py-1.5 uppercase transition-colors ${
-            lang === l ? 'bg-[#141413] text-[#faf9f5]' : 'text-[#141413]/70 hover:text-[#141413]'
+            lang === l ? 'bg-[#0f172a] text-[#f8fafc]' : 'text-[#0f172a]/70 hover:text-[#0f172a]'
           }`}
         >
           {l}
@@ -60,14 +60,14 @@ const Navbar = () => {
   const contactTo = isHome ? '#contact' : '/#contact';
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 border-b border-[#e8e6dc] bg-[#faf9f5]/95 backdrop-blur">
+    <header className="fixed top-0 left-0 right-0 z-50 border-b border-[#e2e8f0] bg-[#f8fafc]/95 backdrop-blur">
       <div className="wrap flex items-center justify-between gap-3 py-4">
         {isHome ? (
-          <a href="#top" className="font-display text-base font-bold tracking-tight text-[#141413] sm:text-lg">
+          <a href="#top" className="font-display text-base font-bold tracking-tight text-[#0f172a] sm:text-lg">
             Kuon Studio
           </a>
         ) : (
-          <Link to="/" className="font-display text-base font-bold tracking-tight text-[#141413] sm:text-lg">
+          <Link to="/" className="font-display text-base font-bold tracking-tight text-[#0f172a] sm:text-lg">
             Kuon Studio
           </Link>
         )}
@@ -78,7 +78,7 @@ const Navbar = () => {
               <a
                 key={link.href}
                 href={isHome ? link.href : `/${link.href}`}
-                className="font-display text-sm font-semibold text-[#141413]/70 transition-colors hover:text-[#98482f]"
+                className="font-display text-sm font-semibold text-[#0f172a]/70 transition-colors hover:text-[#0f766e]"
               >
                 {link.label}
               </a>
@@ -88,7 +88,7 @@ const Navbar = () => {
             to="/kasus"
             aria-current={isCases ? 'page' : undefined}
             className={`font-display text-[13px] font-semibold transition-colors sm:text-sm ${
-              isCases ? 'text-[#98482f]' : 'text-[#141413]/70 hover:text-[#98482f]'
+              isCases ? 'text-[#0f766e]' : 'text-[#0f172a]/70 hover:text-[#0f766e]'
             }`}
           >
             <span className="hidden sm:inline">{c.cases}</span>

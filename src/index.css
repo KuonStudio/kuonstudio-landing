@@ -1,4 +1,4 @@
-/* Fonts loaded via index.html: Poppins (headings), Lora (body) */
+/* Fonts loaded via index.html: Plus Jakarta Sans (UI/body), JetBrains Mono (labels/code) */
 
 @tailwind base;
 @tailwind components;
@@ -6,45 +6,45 @@
 
 @layer base {
   :root {
-    --background: 46 33% 97%;
-    --foreground: 60 2% 8%;
+    --background: 210 40% 98%;
+    --foreground: 222 47% 11%;
 
     --card: 0 0% 100%;
-    --card-foreground: 60 2% 8%;
+    --card-foreground: 222 47% 11%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 60 2% 8%;
+    --popover-foreground: 222 47% 11%;
 
-    --primary: 60 2% 8%;
-    --primary-foreground: 46 33% 97%;
+    --primary: 222 47% 11%;
+    --primary-foreground: 210 40% 98%;
 
-    --secondary: 48 16% 89%;
-    --secondary-foreground: 60 2% 8%;
+    --secondary: 210 40% 94%;
+    --secondary-foreground: 222 47% 11%;
 
-    --muted: 48 16% 89%;
-    --muted-foreground: 60 2% 38%;
+    --muted: 210 40% 94%;
+    --muted-foreground: 215 16% 42%;
 
-    --accent: 16 62% 59%;
+    --accent: 175 77% 26%;
     --accent-foreground: 0 0% 100%;
 
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
 
-    --border: 48 12% 80%;
-    --input: 48 12% 80%;
-    --ring: 16 62% 59%;
+    --border: 214 32% 91%;
+    --input: 214 32% 91%;
+    --ring: 175 77% 26%;
 
     --radius: 0.75rem;
 
-    /* Kuon tokens (single source) */
-    --paper: #faf9f5;
-    --ink: #141413;
-    --stone: #e8e6dc;
-    --fog: #b0aea5;
-    --clay: #d97757;
-    --clay-ink: #98482f; /* clay for text on light paper; 6.03:1 */
-    --sky: #6a9bcc;
-    --moss: #788c5d;
+    /* Kuon tokens (Titanium & Deep Teal) */
+    --paper: #f8fafc;
+    --ink: #0f172a;
+    --stone: #e2e8f0;
+    --fog: #cbd5e1;
+    --clay: #0d9488;
+    --clay-ink: #0f766e; /* deep teal for text on light surface; >5.2:1 */
+    --sky: #0284c7;
+    --moss: #10b981;
   }
 }
 
@@ -59,15 +59,15 @@
 
   body {
     @apply bg-background text-foreground antialiased;
-    font-family: 'Lora', Georgia, serif;
-    font-size: 17px;
-    line-height: 1.7;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    font-size: 16px;
+    line-height: 1.65;
   }
 
   h1, h2, h3, h4, h5, h6 {
-    font-family: 'Poppins', Arial, sans-serif;
-    letter-spacing: -0.02em;
-    line-height: 1.12;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    letter-spacing: -0.025em;
+    line-height: 1.14;
     text-wrap: balance;
   }
 
@@ -76,12 +76,12 @@
   }
 
   ::selection {
-    background: #d97757;
-    color: #faf9f5;
+    background: #0f766e;
+    color: #f8fafc;
   }
 
   :focus-visible {
-    outline: 2px solid #d97757;
+    outline: 2px solid #0d9488;
     outline-offset: 3px;
     border-radius: 4px;
   }
@@ -103,24 +103,25 @@
   }
 
   .eyebrow {
-    font-family: 'Poppins', Arial, sans-serif;
-    font-size: 0.85rem;
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    font-size: 0.78rem;
     font-weight: 600;
-    letter-spacing: 0.02em;
-    color: #98482f;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #0f766e;
   }
 
   .btn-primary {
     @apply inline-flex items-center justify-center px-6 py-3.5 text-base font-semibold transition-colors duration-200;
-    font-family: 'Poppins', Arial, sans-serif;
-    background: #141413;
-    color: #faf9f5;
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    background: #0f172a;
+    color: #f8fafc;
     border-radius: 999px;
   }
 
   .btn-primary:hover {
-    background: #98482f;
-    color: #faf9f5;
+    background: #0f766e;
+    color: #f8fafc;
   }
 
   .btn-primary:disabled,
@@ -131,24 +132,24 @@
   }
 
   .btn-primary:disabled:hover {
-    background: #141413;
+    background: #0f172a;
   }
 
   .btn-secondary:disabled:hover {
-    border-color: #b0aea5;
+    border-color: #cbd5e1;
   }
 
   .btn-secondary {
     @apply inline-flex items-center justify-center px-6 py-3.5 text-base font-semibold transition-colors duration-200;
-    font-family: 'Poppins', Arial, sans-serif;
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
     background: transparent;
-    color: #141413;
-    border: 1px solid #b0aea5;
+    color: #0f172a;
+    border: 1px solid #cbd5e1;
     border-radius: 999px;
   }
 
   .btn-secondary:hover {
-    border-color: #141413;
+    border-color: #0f172a;
   }
 
   .card-studio {
@@ -159,7 +160,7 @@
   }
 
   .card-studio:hover {
-    box-shadow: 0 12px 32px rgba(20, 20, 19, 0.08);
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.07);
   }
 
   .card-accent {
@@ -172,29 +173,29 @@
     @apply w-full px-4 py-3 text-base bg-white transition-colors;
     border: 1px solid var(--stone);
     border-radius: 12px;
-    color: #141413;
+    color: #0f172a;
     min-height: 52px;
   }
 
   .field::placeholder {
-    color: #b0aea5;
+    color: #94a3b8;
   }
 
   .field:focus {
-    outline: 2px solid #d97757;
+    outline: 2px solid #0d9488;
     outline-offset: 1px;
-    border-color: #d97757;
+    border-color: #0d9488;
   }
 
   .nav-link {
     @apply transition-colors duration-200 text-[15px];
-    font-family: 'Poppins', Arial, sans-serif;
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
     font-weight: 500;
-    color: #141413;
+    color: #0f172a;
   }
 
   .nav-link:hover {
-    color: #98482f;
+    color: #0f766e;
   }
 }
 

@@ -39,9 +39,9 @@ const COPY = {
 };
 
 const TONE_CLASSES: Record<VerdictTone, string> = {
-  warn: 'border-[#98482f]/40 bg-[#98482f]/10 text-[#98482f]',
-  ok: 'border-[#788c5d]/50 bg-[#788c5d]/15 text-[#4c5e38]',
-  neutral: 'border-[#e8e6dc] bg-[#141413]/5 text-[#141413]/70',
+  warn: 'border-amber-600/35 bg-amber-50 text-amber-900',
+  ok: 'border-[#10b981]/50 bg-[#10b981]/15 text-[#065f46]',
+  neutral: 'border-[#e2e8f0] bg-[#0f172a]/5 text-[#0f172a]/70',
 };
 
 const STEP_MS = 150;
@@ -96,10 +96,10 @@ const CaseDemoSandbox = ({ slug }: { slug: string }) => {
   const replay = () => setRunId((r) => r + 1);
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-[#e8e6dc] bg-white">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-[#e8e6dc] px-5 py-4 md:px-6">
-        <p className="flex items-center gap-2.5 font-display text-sm font-semibold text-[#141413]">
-          <span className="h-2.5 w-2.5 rounded-full bg-[#788c5d]" aria-hidden="true" />
+    <div className="overflow-hidden rounded-2xl border border-[#e2e8f0] bg-white">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-[#e2e8f0] px-5 py-4 md:px-6">
+        <p className="flex items-center gap-2.5 font-display text-sm font-semibold text-[#0f172a]">
+          <span className="h-2.5 w-2.5 rounded-full bg-[#10b981]" aria-hidden="true" />
           {c.title}
         </p>
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label={c.title}>
@@ -111,8 +111,8 @@ const CaseDemoSandbox = ({ slug }: { slug: string }) => {
               onClick={() => setScenarioIdx(i)}
               className={`rounded-full border px-3.5 py-1.5 font-display text-[13px] font-semibold transition-colors ${
                 i === scenarioIdx
-                  ? 'border-[#141413] bg-[#141413] text-[#faf9f5]'
-                  : 'border-[#e8e6dc] bg-white text-[#141413]/70 hover:border-[#141413] hover:text-[#141413]'
+                  ? 'border-[#0f172a] bg-[#0f172a] text-[#f8fafc]'
+                  : 'border-[#e2e8f0] bg-white text-[#0f172a]/70 hover:border-[#0f172a] hover:text-[#0f172a]'
               }`}
             >
               {s.label}
@@ -123,23 +123,23 @@ const CaseDemoSandbox = ({ slug }: { slug: string }) => {
           type="button"
           onClick={replay}
           aria-label={c.replayLabel}
-          className="ml-auto font-display text-[13px] font-semibold text-[#98482f] transition-colors hover:text-[#141413]"
+          className="ml-auto font-display text-[13px] font-semibold text-[#0f766e] transition-colors hover:text-[#0f172a]"
         >
           ↺ {c.replay}
         </button>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2">
-        <section aria-label={c.rawTitle} className="border-b border-[#e8e6dc] px-5 py-5 md:px-6 lg:border-b-0 lg:border-r">
-          <p className="font-display text-[11px] font-semibold uppercase tracking-wide text-[#141413]/50">
+        <section aria-label={c.rawTitle} className="border-b border-[#e2e8f0] px-5 py-5 md:px-6 lg:border-b-0 lg:border-r">
+          <p className="font-display text-[11px] font-semibold uppercase tracking-wide text-[#0f172a]/50">
             {c.rawTitle}
           </p>
-          <p className="mt-3 font-display text-[15px] font-semibold leading-snug text-[#141413]">
+          <p className="mt-3 font-display text-[15px] font-semibold leading-snug text-[#0f172a]">
             {scenario.rawInputTitle}
           </p>
-          <p className="mt-1 text-xs text-[#141413]/50">{scenario.sourceTag}</p>
+          <p className="mt-1 text-xs text-[#0f172a]/50">{scenario.sourceTag}</p>
           <div
-            className="mt-4 max-h-72 overflow-auto rounded-xl border border-[#e8e6dc] bg-[#faf9f5] p-4 text-[13px] leading-relaxed text-[#141413]/80"
+            className="mt-4 max-h-72 overflow-auto rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-4 text-[13px] leading-relaxed text-[#0f172a]/80"
             style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' }}
           >
             {scenario.rawInputLines.map((line, i) => (
@@ -151,7 +151,7 @@ const CaseDemoSandbox = ({ slug }: { slug: string }) => {
         </section>
 
         <section aria-label={c.analysisTitle} className="px-5 py-5 md:px-6">
-          <p className="font-display text-[11px] font-semibold uppercase tracking-wide text-[#141413]/50">
+          <p className="font-display text-[11px] font-semibold uppercase tracking-wide text-[#0f172a]/50">
             {c.analysisTitle}
           </p>
 
@@ -163,10 +163,10 @@ const CaseDemoSandbox = ({ slug }: { slug: string }) => {
                 <li
                   key={step}
                   className={`flex items-baseline gap-2.5 text-sm transition-opacity duration-200 ${
-                    isDone || isCurrent ? 'text-[#141413]/80' : 'text-[#141413]/35'
+                    isDone || isCurrent ? 'text-[#0f172a]/80' : 'text-[#0f172a]/35'
                   }`}
                 >
-                  <span className="shrink-0 font-semibold text-[#788c5d]" aria-hidden="true">
+                  <span className="shrink-0 font-semibold text-[#10b981]" aria-hidden="true">
                     {isDone ? '✓' : isCurrent ? '·' : '–'}
                   </span>
                   <span>
@@ -178,7 +178,7 @@ const CaseDemoSandbox = ({ slug }: { slug: string }) => {
             })}
           </ol>
           {!done && (
-            <p className="mt-2 text-xs font-medium text-[#141413]/50">
+            <p className="mt-2 text-xs font-medium text-[#0f172a]/50">
               {c.verifying} {c.stepOf(Math.min(revealed, totalSteps), totalSteps)}
             </p>
           )}
@@ -190,15 +190,15 @@ const CaseDemoSandbox = ({ slug }: { slug: string }) => {
               >
                 {scenario.verdictBadge}
               </span>
-              <p className="mt-3 text-[15px] leading-relaxed text-[#141413]/80">{scenario.summary}</p>
+              <p className="mt-3 text-[15px] leading-relaxed text-[#0f172a]/80">{scenario.summary}</p>
 
-              <p className="mt-4 font-display text-[11px] font-semibold uppercase tracking-wide text-[#141413]/50">
+              <p className="mt-4 font-display text-[11px] font-semibold uppercase tracking-wide text-[#0f172a]/50">
                 {c.findingsLabel}
               </p>
               <ul className="mt-2 space-y-1.5">
                 {scenario.findings.map((finding) => (
-                  <li key={finding} className="flex gap-2.5 text-sm leading-relaxed text-[#141413]/75">
-                    <span className="shrink-0 font-semibold text-[#98482f]" aria-hidden="true">
+                  <li key={finding} className="flex gap-2.5 text-sm leading-relaxed text-[#0f172a]/75">
+                    <span className="shrink-0 font-semibold text-[#0f766e]" aria-hidden="true">
                       —
                     </span>
                     <span>{finding}</span>
@@ -206,10 +206,10 @@ const CaseDemoSandbox = ({ slug }: { slug: string }) => {
                 ))}
               </ul>
 
-              <p className="mt-4 font-display text-[11px] font-semibold uppercase tracking-wide text-[#141413]/50">
+              <p className="mt-4 font-display text-[11px] font-semibold uppercase tracking-wide text-[#0f172a]/50">
                 {c.draftLabel}
               </p>
-              <p className="mt-1.5 rounded-xl border border-[#e8e6dc] bg-[#faf9f5] px-4 py-3 text-sm leading-relaxed text-[#141413]/80">
+              <p className="mt-1.5 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-4 py-3 text-sm leading-relaxed text-[#0f172a]/80">
                 {scenario.draftAction}
               </p>
 
@@ -235,15 +235,15 @@ const CaseDemoSandbox = ({ slug }: { slug: string }) => {
                   role="status"
                   className={`mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border px-4 py-3 text-sm leading-relaxed ${
                     decision === 'approved'
-                      ? 'border-[#788c5d]/50 bg-[#788c5d]/10 text-[#3f5130]'
-                      : 'border-[#98482f]/40 bg-[#98482f]/10 text-[#7c3a26]'
+                      ? 'border-[#10b981]/50 bg-[#10b981]/10 text-[#065f46]'
+                      : 'border-amber-600/35 bg-amber-50 text-amber-900'
                   }`}
                 >
                   <span>{decision === 'approved' ? c.approvedBanner : c.escalatedBanner}</span>
                   <button
                     type="button"
                     onClick={replay}
-                    className="font-display text-[13px] font-semibold text-[#98482f] underline-offset-2 transition-colors hover:text-[#141413] hover:underline"
+                    className="font-display text-[13px] font-semibold text-[#0f766e] underline-offset-2 transition-colors hover:text-[#0f172a] hover:underline"
                   >
                     {c.reset}
                   </button>
@@ -254,11 +254,11 @@ const CaseDemoSandbox = ({ slug }: { slug: string }) => {
         </section>
       </div>
 
-      <div className="flex flex-col gap-3 border-t border-[#e8e6dc] bg-[#faf9f5] px-5 py-4 md:flex-row md:items-center md:justify-between md:px-6">
-        <p className="max-w-md text-xs leading-relaxed text-[#141413]/55">{c.caption}</p>
+      <div className="flex flex-col gap-3 border-t border-[#e2e8f0] bg-[#f8fafc] px-5 py-4 md:flex-row md:items-center md:justify-between md:px-6">
+        <p className="max-w-md text-xs leading-relaxed text-[#0f172a]/55">{c.caption}</p>
         <Link
           to={liveLink}
-          className="shrink-0 font-display text-sm font-semibold text-[#98482f] transition-colors hover:text-[#141413]"
+          className="shrink-0 font-display text-sm font-semibold text-[#0f766e] transition-colors hover:text-[#0f172a]"
         >
           {c.liveCta}
         </Link>

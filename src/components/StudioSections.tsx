@@ -92,13 +92,13 @@ function NumberedRows({ rows }: { rows: Row[] }) {
       {rows.map((row, i) => (
         <li
           key={row.title}
-          className="grid grid-cols-[2.5rem_1fr] items-baseline gap-x-4 gap-y-1 border-t border-[#e8e6dc] py-5 last:border-b sm:grid-cols-[3.5rem_260px_1fr] sm:gap-x-6"
+          className="grid grid-cols-[2.5rem_1fr] items-baseline gap-x-4 gap-y-1 border-t border-[#e2e8f0] py-5 last:border-b sm:grid-cols-[3.5rem_260px_1fr] sm:gap-x-6"
         >
-          <span className="font-display text-sm font-semibold text-[#98482f]">
+          <span className="font-display text-sm font-semibold text-[#0f766e]">
             {String(i + 1).padStart(2, '0')}
           </span>
-          <span className="font-display text-lg font-semibold text-[#141413]">{row.title}</span>
-          <span className="col-span-2 text-[15px] text-[#141413]/65 sm:col-span-1">{row.desc}</span>
+          <span className="font-display text-lg font-semibold text-[#0f172a]">{row.title}</span>
+          <span className="col-span-2 text-[15px] text-[#0f172a]/65 sm:col-span-1">{row.desc}</span>
         </li>
       ))}
     </ol>
@@ -111,7 +111,7 @@ export const ServicesSection = () => {
     <section id="layanan" className="scroll-mt-20 py-16 md:py-20">
       <div className="wrap">
         <p className="eyebrow">{c.eyebrow}</p>
-        <p className="mt-4 max-w-2xl font-display text-xl font-medium leading-relaxed text-[#141413] md:text-2xl">
+        <p className="mt-4 max-w-2xl font-display text-xl font-medium leading-relaxed text-[#0f172a] md:text-2xl">
           {c.intro}
         </p>
         <NumberedRows rows={c.rows} />
@@ -123,14 +123,14 @@ export const ServicesSection = () => {
 export const ProcessSection = () => {
   const c = useCopy(PROCESS_COPY);
   return (
-    <section id="mulai" className="scroll-mt-20 border-t border-[#e8e6dc] py-16 md:py-20">
+    <section id="mulai" className="scroll-mt-20 border-t border-[#e2e8f0] py-16 md:py-20">
       <div className="wrap">
         <p className="eyebrow">{c.eyebrow}</p>
         <NumberedRows rows={c.rows} />
         <p className="mt-6">
           <Link
             to="/mulai"
-            className="font-display text-sm font-semibold text-[#98482f] transition-colors hover:text-[#141413]"
+            className="font-display text-sm font-semibold text-[#0f766e] transition-colors hover:text-[#0f172a]"
           >
             {c.guideLink}
           </Link>
