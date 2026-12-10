@@ -200,19 +200,20 @@ async function handleChat(request: Request, env: Env): Promise<Response> {
 
   const mode = body.mode === "general" ? "general" : "business";
   const wantsStream = body.stream !== false;
-  // Business prompts and the reply share the model's 512-token window.
+  // Keep business replies short; general answers may use the fuller budget.
   const maxTokens = mode === "business" ? 180 : 512;
 
+  // Forward the mode explicitly: `mode` for the updated kuon_agent API,
+  // `x_kuon_mode` kept for back-compat with the previous upstream shape.
   const upstreamPayload: Record<string, unknown> = {
     model: "kuon-1",
     messages,
+    mode,
+    x_kuon_mode: mode,
     stream: wantsStream,
     temperature: 0.4,
     max_tokens: maxTokens,
   };
-  if (mode === "business") {
-    upstreamPayload.x_kuon_mode = "business";
-  }
 
   const baseUrl = resolveApiBase(env);
   let upstream: Response;

@@ -106,9 +106,9 @@ export async function streamKuonChat(
     let sources: KuonSource[] = [];
 
     const parseBlock = (block: string) => {
-      for (const line of block.split("\n")) {
-        if (!line.startsWith("data: ")) continue;
-        const raw = line.slice(6).trim();
+      for (const line of block.split(/\r?\n/)) {
+        if (!line.startsWith("data:")) continue;
+        const raw = line.slice(5).trim();
         if (!raw || raw === "[DONE]") continue;
         try {
           const frame = JSON.parse(raw) as {
@@ -137,6 +137,7 @@ export async function streamKuonChat(
       const { done, value } = await reader.read();
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
+      buffer = buffer.replace(/\r\n/g, "\n");
       let sepIndex: number;
       while ((sepIndex = buffer.indexOf("\n\n")) !== -1) {
         const block = buffer.slice(0, sepIndex);

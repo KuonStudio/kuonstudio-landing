@@ -93,16 +93,16 @@ function kuonDevProxyPlugin(): Plugin {
           try {
             const parsed = JSON.parse(Buffer.concat(chunks).toString("utf8"));
             const mode = parsed.mode === "general" ? "general" : "business";
+            // Mirror worker/index.ts so local dev matches production.
             const upstreamPayload: Record<string, unknown> = {
               model: "kuon-1",
               messages: parsed.messages,
+              mode,
+              x_kuon_mode: mode,
               stream: parsed.stream !== false,
-              temperature: 0.0,
-              max_tokens: mode === "general" ? 96 : 180,
+              temperature: 0.4,
+              max_tokens: mode === "general" ? 512 : 180,
             };
-            if (mode === "business") {
-              upstreamPayload.x_kuon_mode = "business";
-            }
             const upstream = await fetch(`${apiUrl}/v1/chat/completions`, {
               method: "POST",
               headers: {

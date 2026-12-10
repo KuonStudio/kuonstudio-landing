@@ -53,7 +53,7 @@ const COPY = {
   id: {
     eyebrow: "Demo interaktif",
     title: "Tanya Kuon AI",
-    body: "Tempel tabel penjualan dan minta Kuon membandingkan omzet minggu ini dengan minggu lalu. Untuk topik lain, pilih Umum.",
+    body: "Kuon 1 berjalan di atas Nanbeige4.3-3B, fondasi open-weight kelas 4B (Apache-2.0), dipasangkan dengan harness agen, verifikasi hitung, dan alur bisnis Indonesia dari Kuon Studio. Tempel tabel penjualan dan minta Kuon membandingkan omzet minggu ini dengan minggu lalu. Untuk topik lain, pilih Umum.",
     ctaPrimary: "Hubungi Kuon Studio",
     ctaFullPage: "Buka halaman Kuon AI",
     ctaBackHome: "Kembali ke Kuon Studio",
@@ -142,7 +142,7 @@ const COPY = {
   en: {
     eyebrow: "Interactive demo",
     title: "Ask Kuon AI",
-    body: "Paste a sales table and ask Kuon to compare this week’s revenue with last week’s. For other topics, choose General.",
+    body: "Kuon 1 runs on Nanbeige4.3-3B, a 4B-class open-weight foundation (Apache-2.0), paired with Kuon Studio’s agentic harness, calculation checks, and Indonesian business workflows. Paste a sales table and ask Kuon to compare this week’s revenue with last week’s. For other topics, choose General.",
     ctaPrimary: "Contact Kuon Studio",
     ctaFullPage: "Open the Kuon AI page",
     ctaBackHome: "Back to Kuon Studio",

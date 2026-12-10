@@ -20,8 +20,8 @@ const COPY: Record<'id' | 'en', { eyebrow: string; title: string; products: Work
       {
         name: 'Kuon 1',
         accent: '#788c5d',
-        tagline: 'Model AI buatan kami untuk hitung data & baca dokumen',
-        body: 'Tempel tabel penjualan atau tanyakan angka bisnis dalam bahasa Indonesia maupun Inggris — langsung dijawab live beserta catatan hitungannya.',
+        tagline: 'Asisten open-weight kelas 4B untuk hitung data & baca dokumen',
+        body: 'Ditenagai Nanbeige4.3-3B (open-weight, Apache-2.0) plus harness agen dan verifikasi Kuon Studio. Tempel tabel penjualan atau tanyakan angka bisnis dalam bahasa Indonesia maupun Inggris — jawaban streaming live beserta catatan hitungannya, dan bisa jalan di CPU lokal sederhana.',
         url: '/kuon',
         internal: true,
         ctaLabel: 'Coba Kuon 1',
@@ -45,8 +45,8 @@ const COPY: Record<'id' | 'en', { eyebrow: string; title: string; products: Work
       {
         name: 'Kuon 1',
         accent: '#788c5d',
-        tagline: 'Our own AI model for business numbers and documents',
-        body: 'Paste a sales table or ask a business question in Indonesian or English — answers stream live with calculation notes.',
+        tagline: 'Compact 4B-class open-weight assistant for business numbers and documents',
+        body: 'Powered by Nanbeige4.3-3B (open-weight, Apache-2.0) with Kuon Studio’s agentic harness and verification. Paste a sales table or ask a business question in Indonesian or English — answers stream live with calculation notes, and it can run on modest local CPU hardware.',
         url: '/kuon',
         internal: true,
         ctaLabel: 'Try Kuon 1',

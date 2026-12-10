@@ -16,13 +16,13 @@ Kalau pesanan masuk lewat WhatsApp, siapa yang menyalinnya ke daftar pesanan? Ka
 
 Pilot 2 minggu · Staf yang menyetujui · Kode dan data milikmu
 
-### Kuon AI, model bahasa yang kami latih sendiri.
+### Kuon AI, asisten AI dari Kuon Studio.
 
-Kami melatih Kuon untuk bahasa Indonesia dan Inggris. Coba beri Kuon dua angka penjualan, lalu bandingkan jawabannya dengan hitunganmu sendiri. Kuon berjalan di server biasa tanpa GPU dan tanpa biaya per token.
+Kuon 1 memakai model dasar open-weight Nanbeige4.3-3B (kelas 4B, Apache-2.0) dengan harness agen Kuon Studio untuk bahasa Indonesia dan Inggris. Coba beri Kuon dua angka penjualan, lalu bandingkan jawabannya dengan hitunganmu sendiri. Kuon 1 bisa berjalan di CPU lokal sederhana tanpa biaya per token.
 
 Hitungan pasti · Bertanya dulu · Bisa di servermu
 
-Catatan kecil: Kuon masih model kecil. Periksa angka dan keputusan penting sebelum dipakai.
+Catatan kecil: Kuon 1 masih asisten ringkas. Periksa angka dan keputusan penting sebelum dipakai.
 
 ### Satu pesanan masuk, satu balasan siap dikirim.
 
@@ -64,13 +64,13 @@ When an order comes in on WhatsApp, who copies it into the order sheet? We build
 
 2-week pilot · Your staff approve · You own the code
 
-### Kuon AI, a language model we trained ourselves.
+### Kuon AI, an AI assistant from Kuon Studio.
 
-We trained Kuon in Indonesian and English. Give it two weeks of sales figures, then check its answer against your own. Kuon runs on an ordinary server with no GPU and no per-token bill.
+Kuon 1 uses the open-weight Nanbeige4.3-3B base model (4B-class, Apache-2.0) with Kuon Studio’s agentic harness for Indonesian and English. Give it two weeks of sales figures, then check its answer against your own. Kuon 1 can run on modest local CPU hardware with no per-token bill.
 
 Exact arithmetic · Asks first · On your server
 
-Small note: Kuon is still a small model. Check important numbers and decisions before you rely on it.
+Small note: Kuon 1 is still a compact assistant. Check important numbers and decisions before you rely on it.
 
 ### One order comes in, one reply is ready to send.
 
@@ -105,7 +105,7 @@ Send us an example and tell us which tools you use. If it's a good fit, we'll ag
 | [Beranda lama](https://kuonstudio.com/) membuka dengan demo, lalu memperkenalkan studio. Pembaca menemukan pesanan WhatsApp dalam penjelasan studio, simulasi agent, layanan, dan contoh industri. | Kenalkan studio lewat satu pekerjaan. Pakai kembali pesanan yang sama untuk menunjukkan kapan staf memeriksa balasan. Ini ilustrasi, bukan cerita pelanggan. |
 | [Common Knowledge](https://www.commonknowledge.coop/) menjelaskan bidang kerja studionya sebelum menampilkan Mapped. Deskripsi Mapped menyebut apa yang berubah bagi pemakai: daftar anggota menjadi peta bersama. | Beri Kuon AI tempat tepat setelah pembuka. Sebut siapa yang melatihnya dan beri satu pertanyaan yang jawabannya bisa diperiksa. Rincian model dan cara pasang tetap di halaman demo. |
 | [Panduan penulisan antarmuka GOV.UK](https://www.gov.uk/service-manual/design/writing-for-user-interfaces) menyarankan satu gagasan per kalimat dan teks tautan yang menjelaskan tujuannya. | Gunakan "Bahas proyek lewat WhatsApp" untuk calon klien dan "Coba Kuon AI" untuk pengunjung yang ingin mencoba model. Kuis lima pertanyaan pindah ke `/cek-kesiapan`; pengunjung bisa memulai dari satu contoh. |
-| [Dokumentasi Kuon](https://github.com/virhanali/kuon-llm#readme) menyebut Kuon sebagai model eksperimental. [Catatan evaluasi di repo lokal](../../kuon/README.md#kuon-1-release-evaluation-stage-3-v42-fp32--int8-identical) memisahkan hasil kalibrasi 15/16 dari nilai rubrik pekerjaan bisnis 34/36. | Hapus "15/16 · 94,4%": 15/16 setara dengan 93,75%; 94,4% berasal dari rubrik lain. Jangan gunakan hasil Kuon 1 untuk menjual Kuon-2. Pertanyaan omzet di atas adalah masukan contoh, bukan kutipan jawaban model. |
+| Catatan evaluasi lama memisahkan hasil kalibrasi 15/16 dari nilai rubrik pekerjaan bisnis 34/36. | Hapus "15/16 · 94,4%": 15/16 setara dengan 93,75%; 94,4% berasal dari rubrik lain. Jangan gunakan hasil Kuon 1 untuk menjual Kuon-2. Pertanyaan omzet di atas adalah masukan contoh, bukan kutipan jawaban model. |
 | [Bagian karya dan pilot lama](https://kuonstudio.com/#work) memberi empat layanan, empat contoh industri, dan dua bagian terpisah soal pilot serta keamanan. | Layanan diringkas jadi tiga kartu satu kalimat. Contoh industri dihapus karena mengulang alur pesanan. Pilot dan keamanan digabung jadi satu bagian. |
 
 Riset ini membandingkan isi halaman dan dokumentasi, bukan perilaku pengunjung. Belum ada uji dengan calon klien yang menunjukkan naskah mana yang lebih mudah dipahami.

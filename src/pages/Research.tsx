@@ -9,7 +9,7 @@ const COPY = {
   id: {
     eyebrow: 'Riset & bukti teknis · Untuk CTO, Head of IT, Senior Engineer',
     title: 'Bukti teknis, bukan janji manis',
-    lede: 'Halaman ini mengumpulkan riset model Kuon 1.1, cara kami melatih dan menguji adaptornya, angka benchmark yang sebenarnya — termasuk batasnya — dan arsitektur deployment yang kami pasang untuk perusahaan. Semua angka di halaman ini berasal dari laporan di repositori riset kami.',
+    lede: 'Halaman ini mengumpulkan riset model Kuon 1.1, cara kami melatih dan menguji adaptornya, angka benchmark yang sebenarnya — termasuk batasnya — dan arsitektur deployment yang kami pasang untuk perusahaan. Semua angka di halaman ini berasal dari laporan di repositori riset kami. Catatan: demo Kuon 1 di /kuon memakai fondasi open-weight kelas 4B (Nanbeige4.3-3B, Apache-2.0) dengan harness agen Kuon Studio; angka di halaman ini adalah hasil jalur riset Kuon 1.1.',
     backHome: 'Kembali ke beranda (baca sebagai pemilik bisnis)',
     tryDemo: 'Coba demo Rapor Uji AI',
     stats: [
@@ -27,7 +27,7 @@ const COPY = {
     trainingEyebrow: 'Pelatihan & serving',
     trainingTitle: 'Fine-tuning LoRA, serving multi-LoRA secara privat',
     trainingBody:
-      'Model dasar adalah model open-weight Mixture-of-Experts. Kami tidak melatih bobot dari nol; kami melatih adaptor LoRA di atasnya dengan data terverifikasi, lalu menyajikannya secara privat dengan vLLM. Adaptor kecil inilah yang bisa diganti per perusahaan tanpa menyalin seluruh model.',
+      'Model dasarnya adalah model open-weight Mixture-of-Experts yang sudah tersedia. Kuon Studio melatih adaptor LoRA di atas model dasar itu dengan data terverifikasi, lalu menyajikannya secara privat dengan vLLM. Adaptor kecil inilah yang bisa diganti per perusahaan tanpa menyalin seluruh model dasar.',
     trainingRows: [
       { item: 'Bentuk adaptor', value: 'LoRA r=16, alpha=32 — 19,17 juta parameter latih (0,034% dari basis) pada run FP8 1.517 sampel' },
       { item: 'Champion saat ini (Clean 4K)', value: '1.110 sampel bersih tanpa truncation pada 4.096 token, 70 langkah di H200 selama ±19 menit, final loss 0,7796' },
@@ -106,7 +106,7 @@ const COPY = {
   en: {
     eyebrow: 'Research & technical evidence · For CTOs, Heads of IT, Senior Engineers',
     title: 'Evidence, not promises',
-    lede: 'This page collects the Kuon 1.1 research: how we train and evaluate the adapter, the actual benchmark numbers — including their limits — and the deployment architecture we install for companies. Every number here comes from reports in our research repository.',
+    lede: 'This page collects the Kuon 1.1 research: how we train and evaluate the adapter, the actual benchmark numbers — including their limits — and the deployment architecture we install for companies. Every number here comes from reports in our research repository. Note: the live Kuon 1 demo at /kuon uses a 4B-class open-weight foundation (Nanbeige4.3-3B, Apache-2.0) with Kuon Studio’s agentic harness; the numbers on this page are from the Kuon 1.1 research track.',
     backHome: 'Back to home (written for business owners)',
     tryDemo: 'Try the AI Report Card demo',
     stats: [
@@ -124,7 +124,7 @@ const COPY = {
     trainingEyebrow: 'Training & serving',
     trainingTitle: 'LoRA fine-tuning, private multi-LoRA serving',
     trainingBody:
-      'The base model is an open-weight Mixture-of-Experts model. We do not train weights from scratch — we train a LoRA adapter on top of it with verified data, then serve it privately with vLLM. That small adapter is what gets swapped per company, without copying the whole model.',
+      'The base is an existing open-weight Mixture-of-Experts model. Kuon Studio trains a LoRA adapter on top of that base with verified data, then serves it privately with vLLM. That small adapter is what gets swapped per company, without copying the whole base model.',
     trainingRows: [
       { item: 'Adapter shape', value: 'LoRA r=16, alpha=32 — 19.17M trainable parameters (0.034% of the base) in the 1,517-sample FP8 run' },
       { item: 'Current champion (Clean 4K)', value: '1,110 clean samples, zero truncation at 4,096 tokens, 70 steps on H200 in ~19 minutes, final loss 0.7796' },
