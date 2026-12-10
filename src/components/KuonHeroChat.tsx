@@ -243,9 +243,9 @@ const KuonHeroChat = () => {
   const placeholder = mode === 'business' ? c.placeholderBusiness : c.placeholderGeneral;
   const statusMeta =
     status === 'online'
-      ? { dot: 'bg-[#788c5d] animate-pulse-dot', text: c.live }
+      ? { dot: 'bg-[#788c5d]', text: c.live }
       : status === 'busy'
-        ? { dot: 'bg-[#6a9bcc] animate-pulse-dot', text: c.busy }
+        ? { dot: 'bg-[#6a9bcc]', text: c.busy }
         : status === 'standby'
           ? { dot: 'bg-[#d97757]', text: c.waking }
           : { dot: 'bg-[#b0aea5]', text: c.connecting };
