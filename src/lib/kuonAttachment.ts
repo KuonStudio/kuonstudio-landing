@@ -35,13 +35,13 @@ export const ALLOWED_ATTACHMENT_EXTENSIONS = new Set([
 
 export const MAX_TEXT_FILE_BYTES = 1_048_576; // 1 MB for plain text/CSV
 export const MAX_RICH_FILE_BYTES = 5_242_880; // 5 MB for .xlsx/.docx/.pdf
-export const MAX_ATTACHMENT_CHARS = 14_000; // Fits safely inside Kuon 1 8K context + fast CPU prefill
+export const MAX_ATTACHMENT_CHARS = 300_000; // Full extracted text reaches Kuon 1; deterministic engines parse it, LLM fusion path bounds its own excerpt
 
 // C0 control chars except \t (0x09) and \n (0x0A)
 // eslint-disable-next-line no-control-regex
 const DISALLOWED_CTRL_RE = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g;
 // eslint-disable-next-line no-control-regex
-const UNSAFE_NAME_RE = /[\[\]<>"'\r\n\x00-\x1f\x7f]+/g;
+const UNSAFE_NAME_RE = /[[]<>"'\r\n\x00-\x1f\x7f]+/g;
 
 export function sanitizeAttachmentName(rawName: string): string {
   const base = (rawName || '').replace(/\\/g, '/').split('/').pop() || '';
@@ -107,7 +107,11 @@ function finalizeExtractedText(rawText: string, file: File): AttachmentParseResu
     return { ok: false, errorCode: 'empty_file' };
   }
 
-  const { text: content, truncated } = truncateAtLineBoundary(normalized, MAX_ATTACHMENT_CHARS);
+  const { text: rawContent, truncated } = truncateAtLineBoundary(normalized, MAX_ATTACHMENT_CHARS);
+  // Explicit trailer so the backend never presents partial-file figures as whole-file facts.
+  const content = truncated
+    ? `${rawContent}\n[attachment_truncated: showing first part only]`
+    : rawContent;
   const lineCount = content.split('\n').length;
 
   return {

@@ -23,10 +23,10 @@ const DEFAULT_KUON_API_URL = "https://api.kuonstudio.com";
 
 const MAX_MESSAGES = 12;
 const MAX_LATEST_CHARS = 2000;
-const MAX_ATTACHMENT_MSG_CHARS = 18_000;
+const MAX_ATTACHMENT_MSG_CHARS = 320_000;
 const MAX_HISTORY_CHARS = 1200;
-const MAX_REQUEST_BYTES = 131_072; // 128 KB ceiling before JSON parse
-const MAX_FULL_ATTACHMENTS_IN_HISTORY = 2;
+const MAX_REQUEST_BYTES = 600_000; // ceiling before JSON parse (latest attachment may be a large spreadsheet)
+const MAX_FULL_ATTACHMENTS_IN_HISTORY = 1;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_REQUESTS = 14;
 const HEALTH_TIMEOUT_MS = 8_000;

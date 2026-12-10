@@ -7,7 +7,7 @@
 const MAX_XML_ENTRY_BYTES = 15_000_000; // 15 MB per XML entry (ZIP-bomb guard)
 const MAX_TOTAL_XML_BYTES = 25_000_000; // 25 MB total decompressed XML
 const MAX_XLSX_SHEETS = 4;
-const MAX_XLSX_ROWS_PER_SHEET = 400;
+const MAX_XLSX_ROWS_PER_SHEET = 6000;
 const MAX_XLSX_COLS = 40;
 const MAX_PDF_PAGES = 25;
 
