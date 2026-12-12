@@ -30,7 +30,7 @@ export const PRERENDER_ROUTES: PrerenderRoute[] = [
       "Pelajari 12 contoh penggunaan agen AI untuk layanan pelanggan, ritel, SDM, klinik, logistik, keuangan, dan pemeriksaan kontrak.",
   },
   { path: "/mulai", title: START_META.id.title, description: START_META.id.description },
-  { path: "/case-by-case", title: DEMO_META.id.title, description: DEMO_META.id.description },
+  { path: "/agentic-flow", title: DEMO_META.id.title, description: DEMO_META.id.description },
   ...BUSINESS_CASES.map((item) => ({
     path: `/kasus/${item.slug}`,
     title: `${item.id.title} — Riset Kasus ${item.code} | Kuon Studio`,
@@ -49,7 +49,7 @@ export function render(url: string): string {
               <Route path="/" element={<Index />} />
               <Route path="/kasus" element={<Cases />} />
               <Route path="/mulai" element={<StartGuide />} />
-              <Route path="/case-by-case" element={<DemoAgentic />} />
+              <Route path="/agentic-flow" element={<DemoAgentic />} />
               <Route path="/kasus/:slug" element={<CaseDetail />} />
               <Route path="*" element={<NotFound />} />
             </Routes>

@@ -9,7 +9,7 @@ import { DEMO_META, HOME_META, useCopy, useLang } from '@/lib/i18n';
 const COPY = {
   id: {
     skip: 'Langsung ke ruang kerja demo',
-    title: 'Case by Case',
+    title: 'Agentic Flow by Kuon AI',
     cases: 'Riset kasus',
     contact: 'Kontak',
     langLabel: 'Bahasa',
@@ -20,7 +20,7 @@ const COPY = {
   },
   en: {
     skip: 'Skip to the demo workspace',
-    title: 'Case by Case',
+    title: 'Agentic Flow by Kuon AI',
     cases: 'Case research',
     contact: 'Contact',
     langLabel: 'Language',
@@ -86,7 +86,7 @@ const DemoAgentic = () => {
           <Link to="/" className="flex items-center gap-2 font-display text-base font-bold tracking-tight text-[#0f172a]">
             Kuon Studio
             <span className="whitespace-nowrap rounded-full bg-[#0f766e] px-2 py-0.5 text-[10px] font-bold leading-none text-white sm:text-[11px]">
-              Case by Case
+              Agentic Flow
             </span>
           </Link>
           <nav className="flex items-center gap-3 sm:gap-5" aria-label="Primary">

@@ -6,8 +6,8 @@ const COPY = {
     cta: 'Kontak',
     cases: 'Riset kasus',
     casesShort: 'Kasus',
-    demo: 'Case by Case',
-    demoShort: 'Case by Case',
+    demo: 'Agentic Flow',
+    demoShort: 'Agentic Flow',
     langLabel: 'Bahasa',
     links: [
       { label: 'Cara kerja', href: '#contoh' },
@@ -19,8 +19,8 @@ const COPY = {
     cta: 'Contact',
     cases: 'Cases',
     casesShort: 'Cases',
-    demo: 'Case by Case',
-    demoShort: 'Case by Case',
+    demo: 'Agentic Flow',
+    demoShort: 'Agentic Flow',
     langLabel: 'Language',
     links: [
       { label: 'How it works', href: '#contoh' },
@@ -61,7 +61,7 @@ const Navbar = () => {
   const c = useCopy(COPY);
   const isHome = location.pathname === '/';
   const isCases = location.pathname === '/kasus' || location.pathname.startsWith('/kasus/');
-  const isDemo = location.pathname === '/case-by-case' || location.pathname === '/demo-agentic';
+  const isDemo = location.pathname === '/agentic-flow' || location.pathname === '/case-by-case';
   const contactTo = isHome ? '#contact' : '/#contact';
   const anchor = (href: string) => (isHome ? href : `/${href}`);
   const linkCls =
@@ -98,7 +98,7 @@ const Navbar = () => {
             {c.cases}
           </Link>
           <Link
-            to="/case-by-case"
+            to="/agentic-flow"
             aria-current={isDemo ? 'page' : undefined}
             className={`hidden font-display text-sm font-semibold transition-colors sm:inline ${
               isDemo ? 'text-[#0f766e]' : 'text-[#0f172a]/80 hover:text-[#0f766e]'
@@ -128,7 +128,7 @@ const Navbar = () => {
             {c.casesShort}
           </Link>
           <Link
-            to="/case-by-case"
+            to="/agentic-flow"
             aria-current={isDemo ? 'page' : undefined}
             className={`font-display text-[13px] font-semibold ${isDemo ? 'text-[#0f766e]' : 'text-[#0f172a]/80'}`}
           >

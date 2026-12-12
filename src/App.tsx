@@ -58,9 +58,10 @@ const App = () => (
             <Route path="/panduan" element={<Navigate to="/mulai" replace />} />
             <Route path="/kasus" element={<Cases />} />
             <Route path="/kasus/:slug" element={<CaseDetail />} />
-            <Route path="/case-by-case" element={<DemoAgentic />} />
-            <Route path="/demo-agentic" element={<Navigate to="/case-by-case" replace />} />
-            <Route path="/demo" element={<Navigate to="/case-by-case" replace />} />
+            <Route path="/agentic-flow" element={<DemoAgentic />} />
+            <Route path="/case-by-case" element={<Navigate to="/agentic-flow" replace />} />
+            <Route path="/demo-agentic" element={<Navigate to="/agentic-flow" replace />} />
+            <Route path="/demo" element={<Navigate to="/agentic-flow" replace />} />
             <Route path="/cases" element={<Navigate to="/kasus" replace />} />
             <Route path="/cases/:slug" element={<LegacyCaseRedirect />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}

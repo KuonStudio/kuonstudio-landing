@@ -31,17 +31,17 @@ export const START_META: Record<Lang, { title: string; description: string }> = 
   },
 };
 
-/** Per-route meta for /case-by-case (same pattern as START_META). */
+/** Per-route meta for /agentic-flow (same pattern as START_META). */
 export const DEMO_META: Record<Lang, { title: string; description: string }> = {
   id: {
-    title: 'Case by Case — Kuon Studio',
+    title: 'Agentic Flow by Kuon AI — Kuon Studio',
     description:
-      'Case by Case: chat langsung dengan Kuon, asisten bisnis demo — enam pekerjaan (katering, toko online, salon, pengadaan, ulasan, dan SDM) dengan rekomendasi dari data contoh dan persetujuan sebelum ada aksi.',
+      'Agentic Flow by Kuon AI: chat langsung dengan Kuon, asisten bisnis demo — enam pekerjaan (katering, toko online, salon, pengadaan, ulasan, dan SDM) dengan rekomendasi dari data contoh dan persetujuan sebelum ada aksi.',
   },
   en: {
-    title: 'Case by Case — Kuon Studio',
+    title: 'Agentic Flow by Kuon AI — Kuon Studio',
     description:
-      'Case by Case: chat directly with Kuon, the demo business assistant — six jobs (catering, online store, salon, procurement, reviews, and HR) with recommendations from sample data and approval before any action.',
+      'Agentic Flow by Kuon AI: chat directly with Kuon, the demo business assistant — six jobs (catering, online store, salon, procurement, reviews, and HR) with recommendations from sample data and approval before any action.',
   },
 };
 
