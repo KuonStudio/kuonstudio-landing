@@ -142,8 +142,8 @@ const PACKAGES_COPY: Record<'id' | 'en', {
         desc: 'Perawatan bulanan: pemantauan, pembaruan, evaluasi, dan perbaikan sesuai kontrak.',
       },
     ],
-    noteSummary: 'Token AI, server, lisensi, dan integrasi tambahan dihitung terpisah.',
-    note: 'Semua harga estimasi awal, bukan tarif final — angka pasti setelah lingkup disepakati.',
+    noteSummary: 'Kuon 1 berjalan lokal di server Anda — tanpa biaya token AI per panggilan.',
+    note: 'Harga paket tidak termasuk server dan integrasi tambahan. Semua harga estimasi awal, bukan tarif final — angka pasti setelah lingkup disepakati.',
     cta: 'Minta estimasi untuk kasus Anda →',
   },
   en: {
@@ -172,8 +172,8 @@ const PACKAGES_COPY: Record<'id' | 'en', {
         desc: 'Monthly care: monitoring, updates, evaluation, and contracted fixes.',
       },
     ],
-    noteSummary: 'AI tokens, server, licences, and extra integrations billed separately.',
-    note: 'All prices are early estimates, not final rates — the exact figure follows the agreed scope.',
+    noteSummary: 'Kuon 1 runs locally on your server — no per-call AI token charges.',
+    note: 'Package prices exclude server hardware and extra integrations. All prices are early estimates, not final rates — the exact figure follows the agreed scope.',
     cta: 'Request an estimate for your case →',
   },
 };
