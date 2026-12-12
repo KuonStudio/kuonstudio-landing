@@ -9,10 +9,8 @@ const COPY = {
     langLabel: 'Bahasa',
     links: [
       { label: 'Layanan', href: '#layanan' },
-      { label: 'Contoh alur', href: '#contoh' },
-      { label: 'Kalkulator', href: '#kalkulator-roi' },
-      { label: 'Paket', href: '#paket' },
-      { label: 'Karya', href: '#work' },
+      { label: 'Contoh', href: '#contoh' },
+      { label: 'Harga', href: '#paket' },
     ],
   },
   en: {
@@ -22,10 +20,8 @@ const COPY = {
     langLabel: 'Language',
     links: [
       { label: 'Services', href: '#layanan' },
-      { label: 'Example flow', href: '#contoh' },
-      { label: 'Calculator', href: '#kalkulator-roi' },
-      { label: 'Packages', href: '#paket' },
-      { label: 'Work', href: '#work' },
+      { label: 'Example', href: '#contoh' },
+      { label: 'Pricing', href: '#paket' },
     ],
   },
 };
@@ -62,10 +58,13 @@ const Navbar = () => {
   const isHome = location.pathname === '/';
   const isCases = location.pathname === '/kasus' || location.pathname.startsWith('/kasus/');
   const contactTo = isHome ? '#contact' : '/#contact';
+  const anchor = (href: string) => (isHome ? href : `/${href}`);
+  const linkCls =
+    'font-display text-sm font-semibold text-[#0f172a]/80 transition-colors hover:text-[#0f766e]';
 
   return (
     <header className="fixed top-0 left-0 right-0 z-50 border-b border-[#e2e8f0] bg-[#f8fafc]/95 backdrop-blur">
-      <div className="wrap flex items-center justify-between gap-3 py-4">
+      <div className="wrap flex items-center justify-between gap-3 py-3 sm:py-4">
         {isHome ? (
           <a href="#top" className="font-display text-base font-bold tracking-tight text-[#0f172a] sm:text-lg">
             Kuon Studio
@@ -77,13 +76,9 @@ const Navbar = () => {
         )}
 
         <nav className="flex items-center gap-3 sm:gap-5" aria-label="Primary">
-          <span className="hidden items-center gap-4 xl:gap-5 lg:flex">
+          <span className="hidden items-center gap-4 sm:flex lg:gap-5">
             {c.links.map((link) => (
-              <a
-                key={link.href}
-                href={isHome ? link.href : `/${link.href}`}
-                className="font-display text-sm font-semibold text-[#0f172a]/70 transition-colors hover:text-[#0f766e]"
-              >
+              <a key={link.href} href={anchor(link.href)} className={linkCls}>
                 {link.label}
               </a>
             ))}
@@ -91,12 +86,11 @@ const Navbar = () => {
           <Link
             to="/kasus"
             aria-current={isCases ? 'page' : undefined}
-            className={`font-display text-[13px] font-semibold transition-colors sm:text-sm ${
-              isCases ? 'text-[#0f766e]' : 'text-[#0f172a]/70 hover:text-[#0f766e]'
+            className={`hidden font-display text-sm font-semibold transition-colors sm:inline ${
+              isCases ? 'text-[#0f766e]' : 'text-[#0f172a]/80 hover:text-[#0f766e]'
             }`}
           >
-            <span className="hidden sm:inline">{c.cases}</span>
-            <span className="sm:hidden">{c.casesShort}</span>
+            {c.cases}
           </Link>
           <LangSwitch />
           <a href={contactTo} className="btn-primary !px-4 !py-2 !text-sm">
@@ -104,6 +98,23 @@ const Navbar = () => {
           </a>
         </nav>
       </div>
+
+      <nav className="border-t border-[#e2e8f0] sm:hidden" aria-label="Primary">
+        <div className="wrap flex items-center justify-center gap-5 py-2">
+          {c.links.map((link) => (
+            <a key={link.href} href={anchor(link.href)} className="font-display text-[13px] font-semibold text-[#0f172a]/80">
+              {link.label}
+            </a>
+          ))}
+          <Link
+            to="/kasus"
+            aria-current={isCases ? 'page' : undefined}
+            className={`font-display text-[13px] font-semibold ${isCases ? 'text-[#0f766e]' : 'text-[#0f172a]/80'}`}
+          >
+            {c.casesShort}
+          </Link>
+        </div>
+      </nav>
     </header>
   );
 };

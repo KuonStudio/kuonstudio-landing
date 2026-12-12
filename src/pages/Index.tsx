@@ -4,7 +4,7 @@ import { ServicesSection, PackagesSection, ProcessSection } from '@/components/S
 import ProcurementAgentDemo from '@/components/ProcurementAgentDemo';
 import RoiCalculator from '@/components/RoiCalculator';
 import CasesPreviewSection from '@/components/CasesPreviewSection';
-import WorkSection from '@/components/WorkSection';
+import ProdukSection from '@/components/WorkSection';
 import ContactSection from '@/components/ContactSection';
 import Footer from '@/components/Footer';
 import { useCopy } from '@/lib/i18n';
@@ -24,15 +24,15 @@ const Index = () => {
 
       <Navbar />
 
-      <main id="main" tabIndex={-1} className="[&>section[id]]:scroll-mt-20">
+      <main id="main" tabIndex={-1}>
         <HeroSection />
         <ServicesSection />
         <ProcurementAgentDemo />
-        <RoiCalculator />
         <PackagesSection />
+        <RoiCalculator />
         <ProcessSection />
+        <ProdukSection />
         <CasesPreviewSection />
-        <WorkSection />
         <ContactSection />
       </main>
 

@@ -190,7 +190,7 @@ const KuonHeroChat = () => {
     return () => controller.abort();
   }, []);
 
-  // Deep link from case dossiers: /?prompt=...&mode=business#top
+  // Deep link from case dossiers: /?prompt=...&mode=business#produk
   // Prefill and focus only — never auto-send, so a shared link cannot
   // unexpectedly burn VPS CPU. The visitor reviews, edits, then presses Enter.
   useEffect(() => {
@@ -206,10 +206,10 @@ const KuonHeroChat = () => {
     clean.delete('prompt');
     clean.delete('mode');
     const qs = clean.toString();
-    const hash = window.location.hash || '#top';
+    const hash = window.location.hash || '#produk';
     window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}${hash}`);
 
-    // Slight delay so the router's hash scroll (#top) settles first.
+    // Slight delay so the router's hash scroll (#produk) settles first.
     const timer = window.setTimeout(() => {
       textareaRef.current?.focus({ preventScroll: true });
       textareaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });

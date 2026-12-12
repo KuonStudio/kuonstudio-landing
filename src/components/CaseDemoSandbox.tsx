@@ -92,7 +92,7 @@ const CaseDemoSandbox = ({ slug }: { slug: string }) => {
 
   if (!scenario) return null;
 
-  const liveLink = `/?prompt=${encodeURIComponent(scenario.livePrompt)}&mode=${scenario.liveMode}#top`;
+  const liveLink = `/?prompt=${encodeURIComponent(scenario.livePrompt)}&mode=${scenario.liveMode}#produk`;
   const replay = () => setRunId((r) => r + 1);
 
   return (

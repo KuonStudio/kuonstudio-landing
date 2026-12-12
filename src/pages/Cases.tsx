@@ -206,7 +206,7 @@ const Cases = () => {
               <p className="mt-2 text-[15px] leading-relaxed text-[#0f172a]/65">{c.ctaBody}</p>
             </div>
             <div className="flex shrink-0 flex-col gap-3 sm:flex-row md:flex-col lg:flex-row">
-              <Link to="/#top" className="btn-primary whitespace-nowrap">
+              <Link to="/#produk" className="btn-primary whitespace-nowrap">
                 {c.ctaChat}
               </Link>
               <Link to="/#contact" className="btn-secondary whitespace-nowrap">

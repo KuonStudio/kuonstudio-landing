@@ -103,7 +103,7 @@ const CaseDetail = () => {
       s.label.toLowerCase().includes(lang === 'id' ? 'kepatuhan' : 'compliance')
     ) ?? copy.summaryStats[3];
 
-  const tryLink = `/?prompt=${encodeURIComponent(copy.tryPrompt.prompt)}&mode=${copy.tryPrompt.mode}#top`;
+  const tryLink = `/?prompt=${encodeURIComponent(copy.tryPrompt.prompt)}&mode=${copy.tryPrompt.mode}#produk`;
 
   const cardRows = [
     { label: c.engine, value: c.engineValue },

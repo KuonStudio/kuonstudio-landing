@@ -3,21 +3,38 @@ import { useCopy } from '@/lib/i18n';
 import { EMAIL } from '@/lib/contact';
 
 const COPY = {
-  id: { base: '© 2026 Kuon Studio · Jakarta', cases: 'Riset Kasus', start: 'Panduan Mulai', roi: 'Kalkulator ROI' },
-  en: { base: '© 2026 Kuon Studio · Jakarta', cases: 'Cases', start: 'Get Started', roi: 'ROI Calculator' },
+  id: {
+    base: '© 2026 Kuon Studio · Jakarta',
+    services: 'Layanan',
+    pricing: 'Harga',
+    cases: 'Riset Kasus',
+    start: 'Panduan Mulai',
+    roi: 'Kalkulator ROI',
+  },
+  en: {
+    base: '© 2026 Kuon Studio · Jakarta',
+    services: 'Services',
+    pricing: 'Pricing',
+    cases: 'Cases',
+    start: 'Get Started',
+    roi: 'ROI Calculator',
+  },
 };
 
 const Footer = () => {
   const c = useCopy(COPY);
   const isHome = useLocation().pathname === '/';
-  const link = 'text-[#0f172a]/60 transition-colors hover:text-[#0f766e]';
+  const link = 'text-[#0f172a]/70 transition-colors hover:text-[#0f766e]';
+  const anchor = (hash: string) => (isHome ? hash : `/${hash}`);
   return (
     <footer className="border-t border-[#e2e8f0] bg-[#f8fafc]">
       <div className="wrap flex flex-col items-center justify-between gap-3 py-6 text-sm sm:flex-row">
-        <p className="text-[#0f172a]/60">{c.base}</p>
+        <p className="text-[#0f172a]/70">{c.base}</p>
         <nav className="flex flex-wrap justify-center gap-x-5 gap-y-1" aria-label="Footer">
-          <a href={isHome ? '#top' : '/#top'} className={link}>Kuon 1</a>
-          <a href={isHome ? '#kalkulator-roi' : '/#kalkulator-roi'} className={link}>{c.roi}</a>
+          <a href={anchor('#layanan')} className={link}>{c.services}</a>
+          <a href={anchor('#paket')} className={link}>{c.pricing}</a>
+          <a href={anchor('#produk')} className={link}>Kuon 1</a>
+          <a href={anchor('#kalkulator-roi')} className={link}>{c.roi}</a>
           <Link to="/kasus" className={link}>{c.cases}</Link>
           <Link to="/mulai" className={link}>{c.start}</Link>
           <a href="https://selisik.kuonstudio.com" target="_blank" rel="noopener noreferrer" className={link}>Selisik</a>

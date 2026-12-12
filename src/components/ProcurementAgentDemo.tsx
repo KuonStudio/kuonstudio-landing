@@ -16,13 +16,16 @@ interface Check {
 }
 
 const COPY: Record<'id' | 'en', {
-  eyebrow: string;
+  title: string;
   intro: string;
   cardTitle: string;
   illustrative: string;
+  docsSummary: string;
   docs: DocCard[];
   runAgain: string;
   running: string;
+  resultLabel: string;
+  resultText: string;
   checksTitle: string;
   checks: Check[];
   verdictWaiting: string;
@@ -31,14 +34,15 @@ const COPY: Record<'id' | 'en', {
   approvedBanner: string;
   escalatedBanner: string;
   reset: string;
+  captionSummary: string;
   caption: string;
 }> = {
   id: {
-    eyebrow: 'Contoh alur',
-    intro:
-      'AI Procurement Agent mencocokkan invoice, PO, dan surat jalan, menandai selisih dengan aturan yang disepakati — lalu berhenti. Staf memeriksa dan menyetujui sebelum dicatat ke ERP.',
+    title: 'Mengapa tagihan ini perlu diperiksa?',
+    intro: 'AI membandingkan pesanan, surat jalan, dan tagihan. Coba putuskan cara menangani selisihnya.',
     cardTitle: 'AI Procurement Agent · pencocokan 3 dokumen',
     illustrative: 'Data ilustrasi',
+    docsSummary: 'Lihat tiga dokumen sumber',
     docs: [
       {
         title: 'Purchase Order',
@@ -73,28 +77,31 @@ const COPY: Record<'id' | 'en', {
     ],
     runAgain: 'Jalankan pencocokan ulang',
     running: 'Mencocokkan…',
-    checksTitle: 'Hasil pencocokan & validasi aturan',
+    resultLabel: 'Hasilnya',
+    resultText: '5 sak belum diterima · harga 2,6% di atas PO · Rp2.925.000 ditahan.',
+    checksTitle: 'Pemeriksaan aturan',
     checks: [
-      { status: 'ok', text: 'Nama barang sama di ketiga dokumen. Pemasok di PO dan invoice juga sama.' },
-      { status: 'flag', text: 'Jumlah: surat jalan 95 sak, invoice menagih 100 sak — selisih 5 sak belum diterima.' },
-      { status: 'flag', text: 'Harga: invoice Rp395.000/sak vs PO Rp385.000/sak (+2,6%, batas aturan 2%).' },
-      { status: 'flag', text: 'Nilai: tagihan Rp39.500.000 vs nilai diterima Rp36.575.000 — selisih Rp2.925.000 ditahan.' },
+      { status: 'ok', text: 'Ketiga dokumen mencantumkan barang yang sama.' },
+      { status: 'flag', text: 'Jumlah: 95 sak diterima, 100 sak ditagih.' },
+      { status: 'flag', text: 'Harga: Rp395.000 vs Rp385.000/sak — di atas batas 2%.' },
+      { status: 'flag', text: 'Nilai: Rp39.500.000 vs Rp36.575.000 — Rp2.925.000 ditahan.' },
     ],
-    verdictWaiting: 'Pencatatan di ERP menunggu persetujuan staf.',
+    verdictWaiting: 'Pencatatan menunggu persetujuan staf.',
     approve: 'Setujui koreksi',
     escalate: 'Kembalikan ke vendor',
     approvedBanner: 'Demo: staf menyetujui koreksi — catat 95 sak sesuai surat jalan, minta vendor revisi invoice. Belum ada yang masuk ERP.',
     escalatedBanner: 'Demo: dikembalikan ke vendor untuk konfirmasi 5 sak dan harga. Pencatatan ERP tetap ditahan.',
     reset: 'Atur ulang',
+    captionSummary: 'Data ilustrasi, bukan sistem produksi.',
     caption:
-      'Contoh ilustrasi dengan data buatan, bukan sistem produksi atau janji fitur. Pada pilot nyata, format dokumen, aturan toleransi, dan titik ACC disepakati dari contoh kantormu sebelum dipakai harian.',
+      'Data buatan untuk contoh. Pada pilot nyata, format dokumen dan batas toleransi disepakati dari contoh kantor Anda sebelum dipakai harian.',
   },
   en: {
-    eyebrow: 'Example flow',
-    intro:
-      'An AI Procurement Agent matches the invoice, PO, and delivery note, flags discrepancies with agreed rules — then stops. Staff review and approve before anything is recorded in ERP.',
+    title: 'Why does this invoice need review?',
+    intro: 'AI compares the order, delivery note and invoice. Try deciding how to handle the discrepancy.',
     cardTitle: 'AI Procurement Agent · 3-document matching',
     illustrative: 'Illustrative data',
+    docsSummary: 'See the three source documents',
     docs: [
       {
         title: 'Purchase Order',
@@ -129,21 +136,24 @@ const COPY: Record<'id' | 'en', {
     ],
     runAgain: 'Run matching again',
     running: 'Matching…',
-    checksTitle: 'Matching result & rule validation',
+    resultLabel: 'Result',
+    resultText: '5 sacks not yet received · price 2.6% above PO · Rp2,925,000 held.',
+    checksTitle: 'Rule checks',
     checks: [
-      { status: 'ok', text: 'All three documents list the same item. The PO and invoice name the same vendor.' },
-      { status: 'flag', text: 'Quantity: delivery note 95 sacks, invoice bills 100 — 5 sacks not yet received.' },
-      { status: 'flag', text: 'Price: invoice Rp395,000/sack vs PO Rp385,000 (+2.6%, rule limit 2%).' },
-      { status: 'flag', text: 'Value: billed Rp39,500,000 vs received value Rp36,575,000 — Rp2,925,000 held back.' },
+      { status: 'ok', text: 'All three documents list the same item.' },
+      { status: 'flag', text: 'Quantity: 95 sacks received, 100 billed.' },
+      { status: 'flag', text: 'Price: Rp395,000 vs Rp385,000/sack — over the 2% limit.' },
+      { status: 'flag', text: 'Value: Rp39,500,000 vs Rp36,575,000 — Rp2,925,000 held.' },
     ],
-    verdictWaiting: 'Held — waiting for staff review & approval before ERP recording.',
+    verdictWaiting: 'Recording waits for staff approval.',
     approve: 'Staff approval: accept correction',
     escalate: 'Return to vendor',
     approvedBanner: 'Demo: staff approved the correction — record 95 sacks per delivery note, ask vendor to revise invoice. Nothing entered ERP yet.',
     escalatedBanner: 'Demo: returned to vendor for confirmation on the 5 sacks and price. ERP recording stays on hold.',
     reset: 'Reset',
+    captionSummary: 'Illustrative data, not a production system.',
     caption:
-      'Illustrative example with made-up data, not a production system or feature promise. In a real pilot, document formats, tolerance rules, and approval points are agreed from your own samples before daily use.',
+      'Made-up data for this example. In a real pilot, document formats and tolerance limits are agreed from your own samples before daily use.',
   },
 };
 
@@ -160,7 +170,7 @@ function prefersReducedMotion(): boolean {
 /**
  * Contoh alur Procurement Agent dengan data ilustrasi (lokal, tanpa API).
  * Prerender menampilkan hasil lengkap; tombol menjalankan ulang hanya
- * memutar ulang tampilannya. Keputusan ACC bersifat lokal untuk demo.
+ * memutar ulang tampilannya. Keputusan persetujuan bersifat lokal untuk demo.
  */
 const ProcurementAgentDemo = () => {
   const c = useCopy(COPY);
@@ -188,17 +198,17 @@ const ProcurementAgentDemo = () => {
   };
 
   return (
-    <section id="contoh" className="scroll-mt-20 border-t border-[#e2e8f0] py-16 md:py-20">
+    <section id="contoh" className="scroll-mt-24 border-t border-[#e2e8f0] py-16 md:py-20">
       <div className="wrap">
-        <p className="eyebrow">{c.eyebrow}</p>
-        <p className="mt-4 max-w-2xl font-display text-xl font-medium leading-relaxed text-[#0f172a] md:text-2xl">
-          {c.intro}
-        </p>
+        <h2 className="max-w-2xl font-display text-2xl font-bold leading-tight text-[#0f172a] md:text-[2rem]">
+          {c.title}
+        </h2>
+        <p className="mt-3 max-w-2xl text-[17px] leading-relaxed text-[#0f172a]/75">{c.intro}</p>
 
-        <div className="mt-10 overflow-hidden rounded-2xl border border-[#e2e8f0] bg-white">
+        <div className="mt-8 overflow-hidden rounded-2xl border border-[#e2e8f0] bg-white">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[#e2e8f0] px-5 py-4 md:px-6">
             <p className="font-display text-sm font-semibold text-[#0f172a]">{c.cardTitle}</p>
-            <span className="inline-flex items-center rounded-full border border-[#e2e8f0] bg-[#f8fafc] px-2.5 py-1 font-display text-[11px] font-semibold text-[#0f172a]/60">
+            <span className="inline-flex items-center rounded-full border border-[#e2e8f0] bg-[#f8fafc] px-2.5 py-1 font-display text-[11px] font-semibold text-[#0f172a]/65">
               {c.illustrative}
             </span>
             <button
@@ -210,25 +220,35 @@ const ProcurementAgentDemo = () => {
             </button>
           </div>
 
-          <div className="grid grid-cols-1 gap-px bg-[#e2e8f0] md:grid-cols-3">
-            {c.docs.map((doc) => (
-              <section key={doc.title} aria-label={doc.title} className="bg-white px-5 py-5 md:px-6">
-                <p className="font-display text-[11px] font-semibold uppercase tracking-wide text-[#0f766e]">{doc.title}</p>
-                <p className="mt-1 font-mono text-xs text-[#0f172a]/50">{doc.vendor}</p>
-                <dl className="mt-4">
-                  {doc.rows.map((row) => (
-                    <div key={row.label} className="flex items-baseline justify-between gap-3 border-t border-[#e2e8f0] py-2 first:border-t-0">
-                      <dt className="text-sm text-[#0f172a]/55">{row.label}</dt>
-                      <dd className="text-right font-display text-sm font-semibold text-[#0f172a]">{row.value}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </section>
-            ))}
-          </div>
+          <p className="border-b border-amber-600/25 bg-amber-50 px-5 py-3.5 text-sm leading-relaxed text-amber-900 md:px-6" role="status">
+            <span className="font-display font-bold">{c.resultLabel}: </span>
+            {c.resultText}
+          </p>
+
+          <details>
+            <summary className="cursor-pointer px-5 py-3.5 font-display text-sm font-semibold text-[#0f766e] transition-colors hover:text-[#0f172a] md:px-6">
+              {c.docsSummary}
+            </summary>
+            <div className="grid grid-cols-1 gap-px border-t border-[#e2e8f0] bg-[#e2e8f0] md:grid-cols-3">
+              {c.docs.map((doc) => (
+                <section key={doc.title} aria-label={doc.title} className="bg-white px-5 py-5 md:px-6">
+                  <p className="font-display text-[11px] font-semibold uppercase tracking-wide text-[#0f766e]">{doc.title}</p>
+                  <p className="mt-1 font-mono text-xs text-[#0f172a]/60">{doc.vendor}</p>
+                  <dl className="mt-4">
+                    {doc.rows.map((row) => (
+                      <div key={row.label} className="flex items-baseline justify-between gap-3 border-t border-[#e2e8f0] py-2 first:border-t-0">
+                        <dt className="text-sm text-[#0f172a]/65">{row.label}</dt>
+                        <dd className="text-right font-display text-sm font-semibold text-[#0f172a]">{row.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </section>
+              ))}
+            </div>
+          </details>
 
           <section aria-label={c.checksTitle} className="border-t border-[#e2e8f0] px-5 py-5 md:px-6">
-            <p className="font-display text-[11px] font-semibold uppercase tracking-wide text-[#0f172a]/50">
+            <p className="font-display text-[11px] font-semibold uppercase tracking-wide text-[#0f172a]/60">
               {c.checksTitle}
             </p>
             <ol className="mt-3 space-y-2" aria-live="polite">
@@ -239,7 +259,7 @@ const ProcurementAgentDemo = () => {
                   <li
                     key={check.text}
                     className={`flex items-baseline gap-2.5 text-sm leading-relaxed transition-opacity duration-200 ${
-                      isShown || isCurrent ? 'text-[#0f172a]/80' : 'text-[#0f172a]/35'
+                      isShown || isCurrent ? 'text-[#0f172a]/85' : 'text-[#0f172a]/35'
                     }`}
                   >
                     <span
@@ -299,9 +319,12 @@ const ProcurementAgentDemo = () => {
             )}
           </section>
 
-          <p className="border-t border-[#e2e8f0] bg-[#f8fafc] px-5 py-4 text-xs leading-relaxed text-[#0f172a]/55 md:px-6">
-            {c.caption}
-          </p>
+          <details className="border-t border-[#e2e8f0] bg-[#f8fafc]">
+            <summary className="cursor-pointer px-5 py-3.5 text-xs font-semibold text-[#0f172a]/70 transition-colors hover:text-[#0f766e] md:px-6">
+              {c.captionSummary}
+            </summary>
+            <p className="px-5 pb-4 text-xs leading-relaxed text-[#0f172a]/65 md:px-6">{c.caption}</p>
+          </details>
         </div>
       </div>
     </section>
