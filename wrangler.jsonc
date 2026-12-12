@@ -2,9 +2,24 @@
   "name": "kuonstudio-landing",
   "main": "worker/index.ts",
   "compatibility_date": "2026-01-02",
+  "compatibility_flags": ["nodejs_compat"],
   "vars": {
     "KUON_API_URL": "https://api.kuonstudio.com"
   },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "CASE_BY_CASE",
+        "class_name": "CaseByCaseDemo"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["CaseByCaseDemo"]
+    }
+  ],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
