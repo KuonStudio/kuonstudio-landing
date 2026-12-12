@@ -2,6 +2,8 @@ import {
   ArrowDown, CalendarCheck, ChartNoAxesColumn, ClipboardList, Mail, MessageCircle,
   Send, UserRoundCheck, Workflow,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowRight } from 'lucide-react';
 import { useCopy } from '@/lib/i18n';
 import { waLink } from '@/lib/contact';
 
@@ -15,6 +17,7 @@ const COPY = {
     wa: 'Diskusi di WhatsApp',
     waText: 'Halo Kuon Studio, saya ingin membahas pekerjaan rutin yang bisa dibantu agen AI.',
     example: 'Coba simulasi',
+    agentic: 'Case by Case',
     diagram: 'Dari permintaan masuk hingga tindakan agen AI',
     form: 'Formulir',
     agent: 'Agen AI',
@@ -31,6 +34,7 @@ const COPY = {
     wa: 'Chat on WhatsApp',
     waText: 'Hi Kuon Studio, I’d like to discuss a routine task an AI agent could help my team with.',
     example: 'Try a simulation',
+    agentic: 'Case by Case',
     diagram: 'From incoming requests to approved actions',
     form: 'Forms',
     agent: 'AI agent',
@@ -76,6 +80,9 @@ const HeroSection = () => {
             <a href={waLink(c.waText)} target="_blank" rel="noopener noreferrer" className="btn-primary max-sm:px-4 max-sm:py-3 max-sm:text-sm">
               {c.wa}
             </a>
+            <Link to="/case-by-case" className="btn-secondary gap-1.5 max-sm:px-4 max-sm:py-3 max-sm:text-sm">
+              {c.agentic} <ArrowRight size={16} aria-hidden="true" />
+            </Link>
             <a href="#contoh" className="inline-flex items-center gap-1.5 py-2 text-sm font-semibold text-clay transition-colors hover:text-ink sm:text-[15px]">
               {c.example} <ArrowDown size={16} aria-hidden="true" />
             </a>

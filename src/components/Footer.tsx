@@ -10,6 +10,7 @@ const COPY = {
     cases: 'Riset Kasus',
     start: 'Panduan Mulai',
     roi: 'Kalkulator ROI',
+    demo: 'Case by Case',
   },
   en: {
     base: '© 2026 Kuon Studio · Jakarta',
@@ -18,6 +19,7 @@ const COPY = {
     cases: 'Cases',
     start: 'Get Started',
     roi: 'ROI Calculator',
+    demo: 'Case by Case',
   },
 };
 
@@ -35,6 +37,7 @@ const Footer = () => {
           <a href={anchor('#paket')} className={link}>{c.pricing}</a>
           <a href={anchor('#produk')} className={link}>Kuon 1</a>
           <a href={anchor('#kalkulator-roi')} className={link}>{c.roi}</a>
+          <Link to="/case-by-case" className={link}>{c.demo}</Link>
           <Link to="/kasus" className={link}>{c.cases}</Link>
           <Link to="/mulai" className={link}>{c.start}</Link>
           <a href="https://selisik.kuonstudio.com" target="_blank" rel="noopener noreferrer" className={link}>Selisik</a>

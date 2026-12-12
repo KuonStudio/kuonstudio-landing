@@ -1,42 +1,19 @@
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import fs from "node:fs";
-import os from "node:os";
+import { parseEnv } from "node:util";
 import path from "node:path";
 import { componentTagger } from "lovable-tagger";
 
-function loadLocalKuonEnv(): { apiUrl: string; apiKey: string } {
-  let apiUrl =
-    process.env.KUON_API_URL ||
-    "https://api.kuonstudio.com";
-  let apiKey = process.env.KUON_API_KEY || "";
-
-  if (!apiKey) {
-    const candidates = [
-      path.resolve(__dirname, ".dev.vars"),
-      path.join(os.homedir(), ".config", "kuon", "instabox-staging.env"),
-    ];
-    for (const filePath of candidates) {
-      if (!fs.existsSync(filePath)) continue;
-      const lines = fs.readFileSync(filePath, "utf8").split(/\r?\n/);
-      for (const raw of lines) {
-        const line = raw.trim();
-        if (!line || line.startsWith("#")) continue;
-        const eq = line.indexOf("=");
-        if (eq === -1) continue;
-        const key = line.slice(0, eq).trim();
-        const val = line.slice(eq + 1).trim().replace(/^["']|["']$/g, "");
-        if ((key === "KUON_API_URL" || key === "KUON_STAGING_URL") && val) {
-          apiUrl = val;
-        }
-        if (key === "KUON_API_KEY" && val) {
-          apiKey = val;
-        }
-      }
-      if (apiKey) break;
-    }
-  }
-  return { apiUrl: apiUrl.replace(/\/+$/, ""), apiKey };
+function loadLocalKuonEnv() {
+  const file = path.resolve(__dirname, ".dev.vars");
+  const vars = fs.existsSync(file) ? parseEnv(fs.readFileSync(file, "utf8")) : {};
+  const value = (name: string) => process.env[name] || vars[name];
+  const apiKey = value("KUON_API_KEY");
+  const directUrl = value("KUON_API_URL") || value("KUON_STAGING_URL");
+  const useWorker = !apiKey && !directUrl;
+  const apiUrl = useWorker ? "https://kuonstudio.com/api/kuon" : directUrl || "https://api.kuonstudio.com";
+  return { apiUrl: apiUrl.replace(/\/+$/, ""), apiKey, useWorker };
 }
 
 function kuonDevProxyPlugin(): Plugin {
@@ -48,7 +25,7 @@ function kuonDevProxyPlugin(): Plugin {
           next();
           return;
         }
-        const { apiUrl, apiKey } = loadLocalKuonEnv();
+        const { apiUrl, apiKey, useWorker } = loadLocalKuonEnv();
         const urlPath = req.url.split("?")[0];
 
         if (urlPath === "/api/kuon/health" && req.method === "GET") {
@@ -73,7 +50,7 @@ function kuonDevProxyPlugin(): Plugin {
         }
 
         if (urlPath === "/api/kuon/chat" && req.method === "POST") {
-          if (!apiKey) {
+          if (!useWorker && !apiKey) {
             res.statusCode = 503;
             res.setHeader("Content-Type", "application/json; charset=utf-8");
             res.end(
@@ -93,24 +70,23 @@ function kuonDevProxyPlugin(): Plugin {
           try {
             const parsed = JSON.parse(Buffer.concat(chunks).toString("utf8"));
             const mode = parsed.mode === "general" ? "general" : "business";
-            // Mirror worker/index.ts so local dev matches production.
-            const upstreamPayload: Record<string, unknown> = {
+            // Default: same public Worker as the website, without forwarding local credentials.
+            const chat = { messages: parsed.messages, mode, stream: parsed.stream !== false };
+            const upstreamPayload = useWorker ? chat : {
+              ...chat,
               model: "kuon-1",
-              messages: parsed.messages,
-              mode,
               x_kuon_mode: mode,
-              stream: parsed.stream !== false,
               temperature: 0.4,
-              max_tokens: mode === "general" ? 512 : 180,
+              max_tokens: 2048,
             };
-            const upstream = await fetch(`${apiUrl}/v1/chat/completions`, {
+            const upstream = await fetch(`${apiUrl}${useWorker ? "/chat" : "/v1/chat/completions"}`, {
               method: "POST",
               headers: {
                 "Content-Type": "application/json",
-                Authorization: `Bearer ${apiKey}`,
+                ...(!useWorker && { Authorization: `Bearer ${apiKey}` }),
               },
               body: JSON.stringify(upstreamPayload),
-              signal: AbortSignal.timeout(45000),
+              signal: AbortSignal.timeout(120000),
             });
             res.statusCode = upstream.status;
             const ctype = upstream.headers.get("Content-Type") || "application/json";
@@ -130,6 +106,10 @@ function kuonDevProxyPlugin(): Plugin {
             }
             res.end();
           } catch {
+            if (res.headersSent) {
+              res.destroy();
+              return;
+            }
             res.statusCode = 503;
             res.setHeader("Content-Type", "application/json; charset=utf-8");
             res.end(
@@ -155,6 +135,12 @@ export default defineConfig(({ mode }) => ({
   server: {
     host: "::",
     port: 8080,
+    // Dev-only: frontend /demo-agentic memanggil sandbox lokal (kuon-agent-demo).
+    // Produksi tidak terpengaruh; bila sandbox mati, UI menampilkan pesan yang jelas.
+    proxy: {
+      // Port sandbox demo bisa dioverride untuk uji paralel: DEMO_PORT=8791 bun run dev
+      "/api/demo": `http://localhost:${process.env.DEMO_PORT ?? "8790"}`,
+    },
   },
   plugins: [
     react(),

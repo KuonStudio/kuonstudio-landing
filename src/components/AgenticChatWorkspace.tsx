@@ -1,0 +1,1241 @@
+import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react';
+import {
+  AlertTriangle, ArrowUp, BookOpen, Bot, Check, ChevronDown, ClipboardCheck, Copy, Download, Loader2, MessageCircle,
+  RotateCcw, Scissors, Search, ChefHat, ShoppingBag, Sparkles, Star, X,
+  type LucideIcon,
+} from 'lucide-react';
+import { useCopy, useLang } from '@/lib/i18n';
+import {
+  approveChatQuote, cancelChatDraft, cancelChatQuote, chatArtifactUrl, ChatServerUnavailableError, ChatSessionExpiredError,
+  createChatSession, decideChatApproval, fetchChatSession, formatRupiah, postChatAction, postChatMessage, quoteDownloadUrl, quoteWaLink,
+  resetChatSession, reviseChatDraft, reviseChatQuote, saveChatDraft, setChatContext,
+  type CaseId, type ChatContext, type ChatStateView, type DraftFieldsPayload,
+} from '@/lib/agenticChat';
+import FoodArt from '@/components/FoodArt';
+
+const COPY = {
+  id: {
+    assistantName: 'Kuon · Asisten bisnis',
+    assistantSub: 'Asisten berbasis aturan',
+    catalogTab: 'Katalog',
+    chatTab: 'Chat',
+    reset: 'Reset sesi',
+    resetConfirm: 'Reset katalog & chat sesi ini saja?',
+    yes: 'Ya, reset',
+    no: 'Batal',
+    catalogSearch: 'Cari menu…',
+    searchLabel: 'Cari menu di katalog',
+    demoLabel: 'Toko demo · data contoh',
+    itemsCount: (n: number) => `${n} menu`,
+    newInSession: (n: number) => `${n} baru di sesi ini`,
+    minLabel: (n: number, u: string) => `min. ${n} ${u}`,
+    newBadge: 'Baru',
+    composerPlaceholder: 'Tulis pesan untuk Kuon…',
+    composerLabel: 'Pesan untuk Kuon',
+    send: 'Kirim',
+    sending: 'Mengirim…',
+    traceTitle: (n: number) => `Lihat ${n} langkah Kuon`,
+    draftTitle: 'Draf menu baru',
+    draftReady: 'Siap disimpan',
+    draftCollecting: 'Masih dilengkapi',
+    fName: 'Nama menu',
+    fPrice: 'Harga per satuan (Rp)',
+    fMin: 'Minimum pesanan',
+    fUnit: 'Satuan',
+    fCategory: 'Kategori (saran)',
+    fDesc: 'Deskripsi (boleh kosong)',
+    descHint: 'Contoh: tersedia pilihan sambal',
+    saveDraft: 'Simpan ke katalog',
+    reviseDraft: 'Periksa ulang',
+    cancel: 'Batalkan',
+    saving: 'Menyimpan…',
+    checksTitle: 'Hasil pemeriksaan katalog',
+    duplicateWarn: (d: string) => `Nama ini sudah ada: ${d}. Ganti nama sebelum bisa disimpan.`,
+    quoteTitle: 'Penawaran',
+    quoteReadyNote: 'Perbarui penawaran untuk memeriksa perubahan ini.',
+    qTooSmall: (qty: number, u: string, min: number, added: number) => `Anda memilih ${qty} ${u}. Tambah ${added} ${u} lagi agar mencapai minimum ${min} ${u}.`,
+    qTooSmallAlt: (day: string, left: number, u: string, min: number) => `${day} tersisa ${left} ${u}, belum cukup untuk minimum ${min} ${u}.`,
+    qTooSmallNone: (qty: number, u: string, min: number) => `Belum cukup: ${qty} ${u}. Minimal ${min} ${u}, tapi tidak ada hari dengan sisa produksi sebesar itu.`,
+    qNoFit: (day: string, left: number, u: string, qty: number) => `${day} tersisa ${left} ${u} — ${qty} ${u} tidak muat hari itu.`,
+    qNoFitNone: (day: string, left: number, u: string, qty: number) => `${day} tersisa ${left} ${u} — ${qty} ${u} tidak muat hari itu. Belum ada hari lain yang cukup.`,
+    changeToQty: (qty: number, u: string) => `Ubah ke ${qty} ${u}`,
+    moveToDay: (day: string) => `Pindah ke ${day}`,
+    proposalDetail: (qty: number, u: string, day: string, total: string) => `${qty} ${u} untuk ${day} · Total ${total}`,
+    manualEdit: 'Atau pilih jumlah dan hari lain',
+    approveHelper: 'Setujui untuk melihat draf pesan dan mengunduh penawaran. Kuon tidak mengirim pesan otomatis.',
+    qProduct: 'Produk',
+    qQty: 'Jumlah',
+    qDay: 'Hari',
+    qUnitPrice: 'Harga satuan',
+    qTotal: 'Total',
+    qCapacity: (day: string, left: number, cap: number) => `${day} · tersisa ${left} dari ${cap}`,
+    updateQuote: 'Perbarui penawaran',
+    approveQuote: 'Setujui penawaran',
+    cancelQuote: 'Batalkan penawaran',
+    downloadMd: 'Unduh teks',
+    downloadCsv: 'Unduh CSV',
+    waPreviewLabel: 'Draf pesan untuk pelanggan',
+    waOpen: 'Buka draf di WhatsApp',
+    waOpenNote: 'Pilih penerima di WhatsApp, lalu tekan Kirim untuk mengirim pesan.',
+    serverOffTitle: 'Server demo belum menyala',
+    serverOffBody: 'Ruang kerja ini membaca katalog langsung dari server sandbox lokal. Jalankan perintah ini di terminal, lalu tekan “Coba lagi”:',
+    retry: 'Coba lagi',
+    loading: 'Memuat ruang kerja…',
+    sessionNote: 'Data contoh · Perubahan hanya berlaku di sesi ini.',
+  },
+  en: {
+    assistantName: 'Kuon · Business assistant',
+    assistantSub: 'Rule-based assistant',
+    catalogTab: 'Catalog',
+    chatTab: 'Chat',
+    reset: 'Reset session',
+    resetConfirm: 'Reset this session catalog & chat only?',
+    yes: 'Yes, reset',
+    no: 'Cancel',
+    catalogSearch: 'Search items…',
+    searchLabel: 'Search the catalog',
+    demoLabel: 'Demo shop · sample data',
+    itemsCount: (n: number) => `${n} items`,
+    newInSession: (n: number) => `${n} new in this session`,
+    minLabel: (n: number, u: string) => `min. ${n} ${u}`,
+    newBadge: 'New in this session',
+    composerPlaceholder: 'Message Kuon…',
+    composerLabel: 'Message for Kuon',
+    send: 'Send',
+    sending: 'Sending…',
+    traceTitle: (n: number) => `View ${n} steps`,
+    draftTitle: 'New menu draft',
+    draftReady: 'Ready to save',
+    draftCollecting: 'Still collecting',
+    fName: 'Menu name',
+    fPrice: 'Price per unit (Rp)',
+    fMin: 'Minimum order',
+    fUnit: 'Unit',
+    fCategory: 'Category (suggestion)',
+    fDesc: 'Description (may be empty)',
+    descHint: 'Leave empty if you do not want one — we never invent ingredients or contents.',
+    saveDraft: 'Save to catalog',
+    reviseDraft: 'Re-check',
+    cancel: 'Cancel',
+    saving: 'Saving…',
+    checksTitle: 'Server check results',
+    duplicateWarn: (d: string) => `This name already exists: ${d}. Rename it before saving.`,
+    quoteTitle: 'Quote',
+    quoteReadyNote: 'Update the quote to check your changes.',
+    qTooSmall: (qty: number, u: string, min: number, added: number) => `Not enough yet: ${qty} ${u}. Minimum is ${min} ${u} — add ${added} more ${u}.`,
+    qTooSmallAlt: (day: string, left: number, u: string, min: number) => `${day} has ${left} ${u} left — not enough for the ${min} ${u} minimum.`,
+    qTooSmallNone: (qty: number, u: string, min: number) => `Not enough yet: ${qty} ${u}. Minimum is ${min} ${u}, but no day has that much production capacity left.`,
+    qNoFit: (day: string, left: number, u: string, qty: number) => `${day} has ${left} ${u} left — ${qty} ${u} does not fit that day.`,
+    qNoFitNone: (day: string, left: number, u: string, qty: number) => `${day} has ${left} ${u} left — ${qty} ${u} does not fit that day. No other day fits either.`,
+    changeToQty: (qty: number, u: string) => `Change to ${qty} ${u}`,
+    moveToDay: (day: string) => `Move to ${day}`,
+    proposalDetail: (qty: number, u: string, day: string, total: string) => `${qty} ${u} for ${day} · Total ${total}`,
+    manualEdit: 'Or change the quantity or day yourself',
+    approveHelper: 'Approving prepares this quote for your customer. No message or order has been sent yet.',
+    qProduct: 'Product',
+    qQty: 'Quantity',
+    qDay: 'Day',
+    qUnitPrice: 'Unit price',
+    qTotal: 'Total',
+    qCapacity: (day: string, left: number, cap: number) => `Remaining ${day} capacity: ${left} of ${cap} boxes`,
+    updateQuote: 'Update quote',
+    approveQuote: 'Approve quote',
+    cancelQuote: 'Cancel quote',
+    downloadMd: 'Download text',
+    downloadCsv: 'Download CSV',
+    waPreviewLabel: 'Message preview for your customer',
+    waOpen: 'Open draft in WhatsApp',
+    waOpenNote: 'Choose a recipient in WhatsApp, then tap Send to share the message.',
+    serverOffTitle: 'Demo server is not on',
+    serverOffBody: 'This workspace reads the catalog live from the local sandbox server. Run this command in a terminal, then press “Try again”:',
+    retry: 'Try again',
+    loading: 'Loading workspace…',
+    sessionNote: 'Sample data · Changes only apply to this session.',
+  },
+};
+
+const SESSION_KEY = 'kuon_demo_chat_session';
+const UNITS = ['kotak', 'box', 'porsi', 'paket', 'pax', 'cup', 'orang'];
+const CATEGORIES = ['Nasi kotak', 'Snack box', 'Prasmanan', 'Tumpeng', 'Paket meeting', 'Bento anak', 'Salad & buah', 'Bubur & sarapan', 'Paket nasi'];
+const SERVER_CMD = 'cd /home/esb/project/kuon-agent-demo && PORT=8790 npm run dev';
+
+const CASE_ICONS: Record<CaseId, LucideIcon> = {
+  'chat-katering': ChefHat,
+  'keluhan-toko-online': ShoppingBag,
+  'reservasi-salon': Scissors,
+  'pengadaan-restoran': ClipboardCheck,
+  'ulasan-kedai-kopi': Star,
+  'tanya-sdm': BookOpen,
+};
+
+function enUnit(u: string): string {
+  const map: Record<string, string> = { kotak: 'boxes', box: 'boxes', porsi: 'portions', paket: 'packages', pax: 'pax', cup: 'cups', orang: 'people' };
+  return map[u] ?? u;
+}
+
+function formatIdNumber(value: string): string {
+  const digits = value.replace(/[^\d]/g, '');
+  if (!digits) return '';
+  return Number(digits).toLocaleString('id-ID');
+}
+
+const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => void }) => {
+  const { lang } = useLang();
+  const c = useCopy(COPY);
+  const [state, setState] = useState<ChatStateView | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [serverOff, setServerOff] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [input, setInput] = useState('');
+  const [notice, setNotice] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [mobileTab, setMobileTab] = useState<'chat' | 'catalog'>('chat');
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [draftForm, setDraftForm] = useState<DraftFieldsPayload>({ nama: '', harga: '', minOrder: '', satuan: 'kotak', kategori: '', deskripsi: '' });
+  const [quoteQty, setQuoteQty] = useState('');
+  const [quoteDay, setQuoteDay] = useState('');
+  const messagesRef = useRef<HTMLDivElement>(null);
+  const composerRef = useRef<HTMLInputElement>(null);
+  const draftCardRef = useRef<HTMLElement>(null);
+  const quoteCardRef = useRef<HTMLElement>(null);
+  const catalogPanelRef = useRef<HTMLDivElement>(null);
+
+  const applyState = (next: ChatStateView, opts?: { focusComposer?: boolean }) => {
+    setState(next);
+    setServerOff(false);
+    try { sessionStorage.setItem(SESSION_KEY, next.sessionId); } catch { /* storage may be blocked */ }
+    if (next.message && next.ok === false) setNotice(next.message);
+    if (opts?.focusComposer) composerRef.current?.focus();
+  };
+
+  const init = async (forceNew = false) => {
+    setLoading(true);
+    setServerOff(false);
+    try {
+      const stored = !forceNew ? (() => { try { return sessionStorage.getItem(SESSION_KEY); } catch { return null; } })() : null;
+      if (stored) {
+        try {
+          const restored = await fetchChatSession(stored);
+          applyState(restored);
+          setLoading(false);
+          return;
+        } catch (err) {
+          if (!(err instanceof ChatSessionExpiredError)) throw err;
+          // expired: fall through to a fresh session
+        }
+      }
+      const created = await createChatSession(lang);
+      applyState(created);
+    } catch (err) {
+      if (err instanceof ChatServerUnavailableError) setServerOff(true);
+      else setNotice(err instanceof Error ? err.message : null);
+      setServerOff((prev) => prev || err instanceof ChatServerUnavailableError);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void init();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const context: ChatContext = state?.activeContext ?? 'all';
+  const messages = state?.messages.filter(m => context === 'all' || !m.context || m.context === context) ?? [];
+  const draft = state?.draftProduct ?? null;
+  const draftKey = draft ? `${draft.id}:${draft.version}` : null;
+  useEffect(() => {
+    if (!draft) return;
+    setDraftForm({
+      nama: draft.nama,
+      harga: draft.harga !== null ? formatIdNumber(String(draft.harga)) : '',
+      minOrder: draft.minOrder !== null ? String(draft.minOrder) : '',
+      satuan: draft.satuan,
+      kategori: draft.kategori,
+      deskripsi: draft.deskripsi,
+    });
+    // Sync only when a new draft/version arrives from the server.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftKey]);
+
+  const quote = state?.quote ?? null;
+  const quoteChanged = !!quote && (quoteQty !== String(quote.qty) || quoteDay !== quote.day);
+  const quoteKey = quote ? `${quote.id}:${quote.status}` : null;
+  useEffect(() => {
+    if (!quote) return;
+    setQuoteQty(String(quote.qty));
+    setQuoteDay(quote.day);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quoteKey]);
+
+  const lastMessageId = messages.at(-1)?.id;
+  useEffect(() => {
+    const el = messagesRef.current;
+    if (el && !busy) el.scrollTop = messages.length === 1 ? 0 : el.scrollHeight;
+  }, [lastMessageId, messages.length, context, mobileTab, busy, draftKey, quoteKey]);
+
+  // Gulir HANYA kontainer dalam (halaman luar tidak ikut meloncat):
+  // draf siap/penawaran siap → tombolnya terlihat; draf masih dilengkapi → kolom isonya terlihat.
+  const scrollCardInContainer = (card: HTMLElement | null, align: 'start' | 'end' | 'center') => {
+    const container = messagesRef.current;
+    if (!container || !card) return;
+    const cRect = container.getBoundingClientRect();
+    const r = card.getBoundingClientRect();
+    let delta = r.top - cRect.top;
+    // 'end' sungguh menempelkan bawah kartu ke bawah kontainer, juga saat kartu
+    // lebih tinggi dari kontainer — tombol utama kartu tidak terpotong composer.
+    if (align === 'end') delta -= container.clientHeight - card.offsetHeight;
+    if (align === 'center') delta -= Math.max(0, (container.clientHeight - card.offsetHeight) / 2);
+    container.scrollTop += delta - (align === 'start' ? 8 : 0);
+  };
+
+  useEffect(() => {
+    if (draft?.status === 'ready') scrollCardInContainer(draftCardRef.current, 'end');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftKey]);
+  useEffect(() => {
+    // Tunggu busy selesai dan field kartu tersinkron dari server (quoteChanged
+    // false): sebelum itu kartu masih ter-render dalam layout "berubah" yang
+    // lebih pendek, sehingga pengukuran gulirnya meleset.
+    if (busy || quoteChanged || !quote || quote.messageId !== lastMessageId) return;
+    scrollCardInContainer(quoteCardRef.current, quote.status === 'needs_attention' ? 'start' : 'end');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quoteKey, busy, quoteQty, quoteDay, lastMessageId, mobileTab]);
+
+  useEffect(() => {
+    catalogPanelRef.current?.scrollTo({ top: 0 });
+  }, [state?.catalog.length, query]);
+
+  const runChat = async (fn: () => Promise<ChatStateView>, opts?: { after?: (s: ChatStateView) => void }) => {
+    if (busy || !state) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      const next = await fn();
+      applyState(next, { focusComposer: true });
+      opts?.after?.(next);
+    } catch (err) {
+      if (err instanceof ChatSessionExpiredError) {
+        try {
+          const created = await createChatSession(lang);
+          applyState(created);
+          setNotice(lang === 'id' ? 'Sesi sebelumnya berakhir. Sesi demo baru dibuat — ulangi permintaan terakhir.' : 'Your previous session expired. A new demo session was created — please repeat your last request.');
+        } catch {
+          setServerOff(true);
+        }
+      } else if (err instanceof ChatServerUnavailableError) {
+        setNotice(lang === 'id' ? 'Koneksi terputus. Muat ulang untuk memeriksa hasil terakhir.' : 'Connection lost. Reload to check the latest result.');
+      } else {
+        setNotice(err instanceof Error ? err.message : null);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const sendText = (raw: string) => {
+    const text = raw.trim();
+    if (!text || !state || busy) return;
+    setMobileTab('chat');
+    void runChat(() => postChatMessage(state.sessionId, text, lang), {
+      after: next => { if (next.ok && raw === input) setInput(''); },
+    });
+  };
+
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    sendText(input);
+  };
+
+  const onSaveDraft = () => {
+    if (!state || !draft || busy) return;
+    void runChat(() => saveChatDraft(state.sessionId, draft.id, draft.version, draftForm), {
+      after: (next) => {
+        if (next.ok) {
+          setQuery('');
+          setMobileTab('catalog');
+        }
+      },
+    });
+  };
+
+  const onReviseDraft = () => {
+    if (!state || !draft || busy) return;
+    void runChat(() => reviseChatDraft(state.sessionId, draft.id, draft.version, draftForm));
+  };
+
+  const onCancelDraft = () => {
+    if (!state || busy) return;
+    void runChat(() => cancelChatDraft(state.sessionId));
+  };
+
+  const onUpdateQuote = () => {
+    if (!state || !quote || busy) return;
+    const qty = Number(quoteQty);
+    if (!/^\d{1,6}$/.test(quoteQty) || qty < 1) {
+      setNotice(lang === 'id' ? 'Jumlah penawaran wajib angka bulat positif.' : 'Quote quantity must be a positive whole number.');
+      return;
+    }
+    void runChat(() => reviseChatQuote(state.sessionId, quote.id, qty, quoteDay));
+  };
+
+  // Usulan perbaikan dari kartu: revisi draf yang sama di server, tidak menyetujui,
+  // dan tidak menambah pesan perintah buatan ke riwayat chat.
+  const onApplyProposal = (qty: number, day: string) => {
+    if (!state || !quote || busy || quoteChanged || quote.status === 'approved') return;
+    void runChat(() => reviseChatQuote(state.sessionId, quote.id, qty, day));
+  };
+
+  const onApproveQuote = () => {
+    if (!state || !quote || quoteChanged || busy) return;
+    void runChat(() => approveChatQuote(state.sessionId, quote.id));
+  };
+
+  const onCancelQuote = () => {
+    if (!state || busy) return;
+    void runChat(() => cancelChatQuote(state.sessionId));
+  };
+
+  const onReset = () => {
+    if (!state || busy) return;
+    void runChat(() => resetChatSession(state.sessionId, lang), {
+      after: () => { setConfirmReset(false); setQuery(''); setInput(''); setMobileTab('chat'); },
+    });
+  };
+
+  useEffect(() => {
+    if (state && state.lang !== lang && !busy && !loading && !notice) {
+      void runChat(() => setChatContext(state.sessionId, context, lang));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang, state?.lang, busy, loading, notice]);
+
+  const selectContext = (ctx: ChatContext) => {
+    if (!state || busy || ctx === context) return;
+    setMobileTab('chat');
+    void runChat(() => setChatContext(state.sessionId, ctx, lang));
+  };
+
+  const onRecommendation = (actionId: string) => {
+    if (!state || busy) return;
+    setMobileTab('chat');
+    void runChat(() => postChatAction(state.sessionId, actionId, lang));
+  };
+
+  const onDecideApproval = (decision: 'approve' | 'reject') => {
+    if (!state || busy || !state.pendingApproval) return;
+    void runChat(() => decideChatApproval(state.sessionId, state.pendingApproval!.id, decision));
+  };
+
+  const copyText = async (text: string, key: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    setCopiedKey(key);
+    window.setTimeout(() => setCopiedKey((k) => (k === key ? null : k)), 2000);
+  };
+
+  const renderPendingCard = () => {
+    const pa = state?.pendingApproval;
+    if (!pa) return null;
+    const copied = copiedKey === pa.id;
+    return (
+      <section aria-labelledby="pending-approval-title" className="scroll-mt-2 rounded-2xl border-2 border-[#d97706] bg-white p-4 shadow-[0_8px_24px_rgba(217,119,6,0.10)]" data-testid="pending-approval-card">
+        <h3 id="pending-approval-title" className="text-base font-bold text-[#0f172a]">{pa.title}</h3>
+        <pre className="mt-2 max-h-56 overflow-y-auto whitespace-pre-wrap break-words rounded-xl bg-[#fbfaf7] px-3 py-2.5 font-sans text-[13px] leading-relaxed text-[#0f172a]" data-testid="pending-approval-text">{pa.text}</pre>
+        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+          <button type="button" data-testid="pending-approve-button" onClick={() => onDecideApproval('approve')} disabled={busy}
+            className="inline-flex items-center gap-2 rounded-full bg-[#b45309] px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#92400e] disabled:cursor-not-allowed disabled:opacity-50">
+            {busy ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Check size={16} aria-hidden="true" />}
+            {pa.approveLabel}
+          </button>
+          <button type="button" data-testid="pending-copy-button" onClick={() => void copyText(pa.text, pa.id)} disabled={busy}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#0f766e] bg-white px-4 py-2.5 text-sm font-bold text-[#0f766e] transition-colors hover:bg-teal-50 disabled:opacity-50">
+            {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
+            {copied ? (lang === 'id' ? 'Tersalin' : 'Copied') : (lang === 'id' ? 'Salin teks' : 'Copy text')}
+          </button>
+          <button type="button" data-testid="pending-reject-button" onClick={() => onDecideApproval('reject')} disabled={busy}
+            className="inline-flex items-center gap-1.5 rounded-full px-3 py-2.5 text-sm font-bold text-[#0f172a]/70 transition-colors hover:text-red-700 disabled:opacity-50">
+            <X size={15} aria-hidden="true" /> {lang === 'id' ? 'Tolak draf' : 'Reject draft'}
+          </button>
+        </div>
+      </section>
+    );
+  };
+
+
+  const catalog = state?.catalog ?? [];
+  const panelTabLabel = context === 'all'
+    ? (lang === 'id' ? 'Kasus' : 'Cases')
+    : context === 'chat-katering'
+      ? `${c.catalogTab} (${catalog.length})`
+      : context === 'keluhan-toko-online' ? (lang === 'id' ? 'Pesanan' : 'Orders')
+      : context === 'reservasi-salon' ? (lang === 'id' ? 'Jadwal' : 'Schedule')
+      : context === 'pengadaan-restoran' ? (lang === 'id' ? 'Dokumen' : 'Documents')
+      : context === 'ulasan-kedai-kopi' ? (lang === 'id' ? 'Ulasan' : 'Reviews')
+      : (lang === 'id' ? 'Panduan' : 'Guide');
+
+  const welcome = state?.welcome?.[lang];
+  const suggestions = state?.suggestions ?? [];
+  const newCount = catalog.filter((i) => i.isNew).length;
+  const q = query.trim().toLowerCase();
+  const visibleCatalog = [...catalog.filter(i => i.isNew).reverse(), ...catalog.filter(i => !i.isNew)]
+    .filter(i => `${i.nama} ${i.kategori}`.toLowerCase().includes(q));
+
+  const renderMessage = (msg: ChatStateView['messages'][number]) => {
+    if (msg.role === 'user') {
+      return (
+        <div key={msg.id} className="flex justify-end">
+          <p className="max-w-[86%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-[#0f766e] px-3.5 py-2.5 text-[15px] leading-relaxed text-white shadow-sm [@media(max-height:700px)]:py-2 [@media(max-height:700px)]:text-[13.5px] [@media(max-height:700px)]:leading-snug">
+            {msg.text}
+          </p>
+        </div>
+      );
+    }
+    return (
+      <div key={msg.id} className="flex items-start gap-2.5">
+        <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0f766e] text-white" aria-hidden="true">
+          <Bot size={16} />
+        </span>
+        <div className="min-w-0 max-w-[92%] flex-1 rounded-2xl rounded-tl-md border border-[#e7e2d9] bg-white px-3.5 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.05)]">
+          <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed text-[#0f172a] [@media(max-height:700px)]:text-[13.5px] [@media(max-height:700px)]:leading-snug">{!msg.context && context !== 'all' ? state?.contextMeta?.greeting[lang] : welcome?.text ?? msg.text}</p>
+          {msg.trace && msg.trace.length > 0 && (
+            <details className="mt-2.5 border-t border-[#eef2f7] pt-2">
+              <summary className="inline-flex cursor-pointer items-center gap-1 text-xs font-bold text-[#0f766e]">
+                <ChevronDown size={13} aria-hidden="true" /> {c.traceTitle(msg.trace.length)}
+              </summary>
+              <ul className="mt-2 space-y-2">
+                {msg.trace.map((step, i) => (
+                  <li key={i} className="min-w-0">
+                    <p className="break-words text-xs leading-relaxed text-[#0f172a]/80">
+                      <code className="rounded bg-[#0f172a] px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">{step.tool}</code>{' '}
+                      {step.summary}
+                    </p>
+                    {step.detail !== undefined && (
+                      <pre className="mt-1 max-h-36 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-2 font-mono text-[10.5px] leading-relaxed text-[#0f172a]/70">
+                        {JSON.stringify(step.detail, null, 2)}
+                      </pre>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  const fieldCls = 'mt-1 w-full rounded-xl border border-[#d8dee9] bg-white px-3 py-2 text-[15px] text-[#0f172a] placeholder:text-[#64748b]';
+  const labelCls = 'block text-xs font-bold text-[#0f172a]/70';
+
+  const renderDraftCard = () => {
+    if (!draft || draft.status === 'collecting' && !draft.duplicateOf && state?.ok !== false) return null;
+    return (
+      <section ref={draftCardRef} aria-labelledby="draf-menu-title" className="scroll-mt-2 rounded-2xl border-2 border-[#0f766e] bg-white p-4 shadow-[0_8px_24px_rgba(15,118,110,0.12)]" data-testid="draft-card">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 id="draf-menu-title" className="text-base font-bold text-[#0f172a]">{c.draftTitle}</h3>
+          <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${draft.status === 'ready' ? 'bg-teal-100 text-[#0f766e]' : 'bg-amber-100 text-amber-900'}`}>
+            {draft.status === 'ready' ? c.draftReady : c.draftCollecting}
+          </span>
+        </div>
+        {draft.duplicateOf && (
+          <p role="alert" className="mt-2.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+            {c.duplicateWarn(`“${draft.duplicateOf.nama}” — ${formatRupiah(draft.duplicateOf.harga)}`)}
+          </p>
+        )}
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <div className="col-span-2">
+            <label htmlFor="draft-nama" className={labelCls}>{c.fName}</label>
+            <input id="draft-nama" data-testid="draft-nama" className={fieldCls} value={draftForm.nama} disabled={busy}
+              onChange={(e) => setDraftForm({ ...draftForm, nama: e.target.value })} />
+          </div>
+          <div>
+            <label htmlFor="draft-harga" className={labelCls}>{c.fPrice}</label>
+            <input id="draft-harga" data-testid="draft-harga" inputMode="numeric" className={fieldCls} value={draftForm.harga} disabled={busy}
+              onChange={(e) => setDraftForm({ ...draftForm, harga: e.target.value })} />
+          </div>
+          <div>
+            <label htmlFor="draft-min" className={labelCls}>{c.fMin}</label>
+            <input id="draft-min" data-testid="draft-min" inputMode="numeric" className={fieldCls} value={draftForm.minOrder} disabled={busy}
+              onChange={(e) => setDraftForm({ ...draftForm, minOrder: e.target.value })} />
+          </div>
+        </div>
+        <details className="mt-3">
+          <summary className="cursor-pointer text-[13px] font-semibold text-[#0f766e]">
+            {draftForm.kategori} · {draftForm.satuan} · {lang === 'id' ? 'Edit detail' : 'Edit details'}
+          </summary>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+          <div>
+            <label htmlFor="draft-satuan" className={labelCls}>{c.fUnit}</label>
+            <select id="draft-satuan" data-testid="draft-satuan" className={fieldCls} value={draftForm.satuan} disabled={busy}
+              onChange={(e) => setDraftForm({ ...draftForm, satuan: e.target.value })}>
+              {UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="draft-kategori" className={labelCls}>{c.fCategory}</label>
+            <input id="draft-kategori" data-testid="draft-kategori" className={fieldCls} list="kategori-saran" value={draftForm.kategori} disabled={busy}
+              onChange={(e) => setDraftForm({ ...draftForm, kategori: e.target.value })} />
+            <datalist id="kategori-saran">
+              {CATEGORIES.map((kat) => <option key={kat} value={kat} />)}
+            </datalist>
+          </div>
+          <div className="col-span-2">
+            <label htmlFor="draft-deskripsi" className={labelCls}>{c.fDesc}</label>
+            <input id="draft-deskripsi" data-testid="draft-deskripsi" className={fieldCls} value={draftForm.deskripsi} disabled={busy}
+              placeholder={c.descHint}
+              onChange={(e) => setDraftForm({ ...draftForm, deskripsi: e.target.value })} />
+          </div>
+          </div>
+        {draft.checks.length > 0 && (
+          <div className="mt-3 rounded-xl bg-[#f4f1ea] px-3 py-2.5">
+            <p className="text-xs font-bold uppercase tracking-wide text-[#0f172a]/55">{c.checksTitle}</p>
+            <ul className="mt-1.5 space-y-1">
+              {draft.checks.map((chk, i) => (
+                <li key={i} className="flex items-start gap-1.5 text-[13px] leading-relaxed text-[#0f172a]/80">
+                  <span className="break-words">{chk}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        </details>
+        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+          <button type="button" data-testid="save-draft-button" onClick={onSaveDraft} disabled={busy}
+            className="inline-flex items-center gap-2 rounded-full bg-[#0f766e] px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#115e59] disabled:cursor-not-allowed disabled:opacity-50">
+            {busy ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Check size={16} aria-hidden="true" />}
+            {busy ? c.saving : c.saveDraft}
+          </button>
+          {draft.status !== 'ready' && (
+            <button type="button" data-testid="revise-draft-button" onClick={onReviseDraft} disabled={busy}
+              className="rounded-full border border-[#0f766e] bg-white px-4 py-2.5 text-sm font-bold text-[#0f766e] transition-colors hover:bg-teal-50 disabled:opacity-50">
+              {c.reviseDraft}
+            </button>
+          )}
+          <button type="button" data-testid="cancel-draft-button" onClick={onCancelDraft} disabled={busy}
+            className="inline-flex items-center gap-1.5 rounded-full px-3 py-2.5 text-sm font-bold text-[#0f172a]/70 transition-colors hover:text-red-700 disabled:opacity-50">
+            <X size={15} aria-hidden="true" /> {c.cancel}
+          </button>
+        </div>
+      </section>
+    );
+  };
+
+  const renderQuoteCard = () => {
+    if (!quote || !state) return null;
+    const unitRaw = quote.satuan ?? catalog.find(item => item.id === quote.itemId)?.satuan ?? 'kotak';
+    const unit = lang === 'id' ? unitRaw : enUnit(unitRaw);
+    const needsFix = quote.status === 'needs_attention' && !quoteChanged;
+    // Usulan perbaikan hanya dari data server aktual: jumlah minimum diminta
+    // (atau jumlah diminta bila sudah memenuhi minimum) harus muat di hari itu.
+    const neededQty = quote.meetsMinimum ? quote.qty : quote.minOrder;
+    const altDays = needsFix
+      ? state.production
+        .filter(p => p.day !== quote.day && p.remaining >= neededQty)
+        .sort((a, b) => b.remaining - a.remaining || state.production.indexOf(a) - state.production.indexOf(b))
+      : [];
+    const proposalDay = needsFix ? (quote.remaining >= neededQty ? quote.day : altDays[0]?.day ?? null) : null;
+    const proposal = proposalDay ? { qty: neededQty, day: proposalDay, total: quote.harga * neededQty } : null;
+    const issue = !needsFix ? null
+      : !quote.meetsMinimum
+        ? (proposal && proposal.day === quote.day
+          ? c.qTooSmall(quote.qty, unit, quote.minOrder, quote.minOrder - quote.qty)
+          : proposal
+            ? c.qTooSmallAlt(quote.day, quote.remaining, unit, quote.minOrder)
+            : c.qTooSmallNone(quote.qty, unit, quote.minOrder))
+        : (proposal
+          ? c.qNoFit(quote.day, quote.remaining, unit, quote.qty)
+          : c.qNoFitNone(quote.day, quote.remaining, unit, quote.qty));
+    const cancelButton = (
+      <button type="button" data-testid="cancel-quote-button" onClick={onCancelQuote} disabled={busy}
+        className="inline-flex items-center gap-1.5 rounded-full px-3 py-2.5 text-sm font-bold text-[#0f172a]/70 transition-colors hover:text-red-700 disabled:opacity-50">
+        <X size={15} aria-hidden="true" /> {c.cancel}
+      </button>
+    );
+    return (
+      <section ref={quoteCardRef} aria-labelledby="penawaran-title" className="scroll-mt-2 rounded-2xl border-2 border-[#d97706] bg-white p-4 shadow-[0_8px_24px_rgba(217,119,6,0.10)]" data-testid="quote-card">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 id="penawaran-title" className="text-base font-bold text-[#0f172a]">{c.quoteTitle}</h3>
+          {quote.status === 'approved' && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-teal-100 px-2.5 py-1 text-[11px] font-bold text-[#0f766e]">
+              <Check size={13} aria-hidden="true" /> {lang === 'id' ? 'Disetujui' : 'Approved'}
+            </span>
+          )}
+        </div>
+        {quote.status !== 'approved' && <p className="mt-1 text-sm text-[#0f172a]/70">{c.qProduct}: <strong className="text-[#0f172a]">{quote.nama}</strong></p>}
+        {issue && (
+          <p role="alert" data-testid="quote-issue" className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm leading-relaxed text-amber-950">
+            {issue}
+          </p>
+        )}
+        {proposal && (
+          <div className="mt-3" data-testid="quote-proposal">
+            <button type="button" data-testid="quote-proposal-button" onClick={() => onApplyProposal(proposal.qty, proposal.day)} disabled={busy}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#b45309] px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#92400e] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
+              <Check size={16} aria-hidden="true" />
+              {quote.meetsMinimum ? c.moveToDay(proposal.day) : proposal.day === quote.day ? c.changeToQty(proposal.qty, unit) : `${c.changeToQty(proposal.qty, unit)} · ${proposal.day}`}
+            </button>
+            <p className="mt-1.5 text-[13px] font-semibold text-[#92400e]">{c.proposalDetail(proposal.qty, unit, proposal.day, formatRupiah(proposal.total))}</p>
+          </div>
+        )}
+        {needsFix && <p className="mt-3 text-xs font-semibold text-slate-600">{c.manualEdit}</p>}
+        {quote.status !== 'approved' && <div className="mt-2 grid grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="quote-qty" className={labelCls}>{c.qQty}</label>
+            <input id="quote-qty" data-testid="quote-qty" inputMode="numeric" className={fieldCls} value={quoteQty} disabled={busy}
+              onChange={(e) => setQuoteQty(e.target.value)} />
+          </div>
+          <div>
+            <label htmlFor="quote-day" className={labelCls}>{c.qDay}</label>
+            <select id="quote-day" data-testid="quote-day" className={fieldCls} value={quoteDay} disabled={busy}
+              onChange={(e) => setQuoteDay(e.target.value)}>
+              {state.production.map((p) => <option key={p.day} value={p.day}>{p.day}</option>)}
+            </select>
+          </div>
+        </div>}
+        {quote.status !== 'approved' && <dl className="mt-3 space-y-1 text-sm text-[#0f172a]/80">
+          <div className="flex justify-between gap-3"><dt>{c.qUnitPrice}</dt><dd className="font-bold text-[#0f172a]">{formatRupiah(quote.harga)}</dd></div>
+          {!quoteChanged && <div className="flex justify-between gap-3"><dt>{c.qCapacity(quote.day, quote.remaining, quote.capacity)}</dt><dd className="whitespace-nowrap font-semibold">min. {quote.minOrder}</dd></div>}
+          {!quoteChanged && quote.status !== 'needs_attention' && (
+            <div className="flex items-baseline justify-between gap-3 border-t border-[#eef2f7] pt-2">
+              <dt className="font-bold text-[#0f172a]">{c.qTotal}</dt>
+              <dd className="text-lg font-bold text-[#0f766e]" data-testid="quote-total">{formatRupiah(quote.total)}</dd>
+            </div>
+          )}
+        </dl>}
+        {quote.status !== 'approved' && quoteChanged && (
+          <>
+            <p className="mt-2 text-[13px] text-[#0f172a]/65">{c.quoteReadyNote}</p>
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
+              <button type="button" data-testid="update-quote-button" onClick={onUpdateQuote} disabled={busy}
+                className="rounded-full border border-[#d97706] bg-white px-4 py-2.5 text-sm font-bold text-[#92400e] transition-colors hover:bg-amber-50 disabled:opacity-50">
+                {c.updateQuote}
+              </button>
+              {cancelButton}
+            </div>
+          </>
+        )}
+        {quote.status === 'ready' && !quoteChanged && (
+          <>
+            <p className="mt-3 text-[13px] leading-relaxed text-[#0f172a]/70">{c.approveHelper}</p>
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <button type="button" data-testid="approve-quote-button" onClick={onApproveQuote} disabled={busy}
+                className="inline-flex items-center gap-2 rounded-full bg-[#b45309] px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#92400e] disabled:cursor-not-allowed disabled:opacity-50">
+                <Check size={16} aria-hidden="true" /> {c.approveQuote}
+              </button>
+              {cancelButton}
+            </div>
+          </>
+        )}
+        {quote.status === 'needs_attention' && !quoteChanged && (
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">{cancelButton}</div>
+        )}
+        {quote.status === 'approved' && (
+          <div className="mt-3 rounded-xl border border-teal-200 bg-teal-50 p-3" data-testid="quote-downloads">
+            <p className="text-sm font-semibold text-teal-900">{c.waPreviewLabel}</p>
+            <pre data-testid="quote-wa-preview" className="mt-1.5 whitespace-pre-wrap break-words rounded-xl border border-teal-200 bg-white px-3 py-2.5 font-sans text-[13px] leading-relaxed text-[#0f172a]">{quote.waText}</pre>
+            <a href={quoteWaLink(quote.waText)} target="_blank" rel="noreferrer" data-testid="quote-wa-link"
+              className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-[#0f766e] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#115e59]">
+              <MessageCircle size={16} aria-hidden="true" /> {c.waOpen}
+            </a>
+            <p className="mt-1.5 text-xs leading-relaxed text-teal-950/80">{c.waOpenNote}</p>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              <a href={quoteDownloadUrl(state.sessionId, 'md')} data-testid="quote-download-md"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#0f766e] bg-white px-3 py-1.5 text-xs font-bold text-[#0f766e] hover:bg-teal-50">
+                <Download size={13} aria-hidden="true" /> {c.downloadMd}
+              </a>
+              <a href={quoteDownloadUrl(state.sessionId, 'csv')} data-testid="quote-download-csv"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#0f766e] bg-white px-3 py-1.5 text-xs font-bold text-[#0f766e] hover:bg-teal-50">
+                <Download size={13} aria-hidden="true" /> {c.downloadCsv}
+              </a>
+            </div>
+          </div>
+        )}
+      </section>
+    );
+  };
+
+  const renderCaseCards = () => (
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-4 sm:px-5 [@media(max-height:700px)]:py-2.5" data-testid="cases-panel">
+      <p className="text-sm leading-relaxed text-[#0f172a]/70 [@media(max-height:700px)]:hidden">
+        {lang === 'id'
+          ? 'Pilih kasus untuk mulai. Anda bisa pindah kapan saja dan melanjutkan draf saat kembali.'
+          : 'Pick a case to start. Switch anytime and continue your draft when you return.'}
+      </p>
+      <ul className="mt-3 grid gap-2.5 sm:grid-cols-2 [@media(max-height:700px)]:mt-2 [@media(max-height:700px)]:gap-2">
+        {(state?.cases ?? []).map((cs) => {
+          const Icon = CASE_ICONS[cs.id];
+          return (
+            <li key={cs.id}>
+              <button type="button" data-testid={`case-card-${cs.id}`} onClick={() => selectContext(cs.id)} disabled={busy}
+                className="flex w-full min-w-0 items-start gap-3 rounded-2xl border border-[#e7e2d9] bg-white p-3.5 text-left transition-colors hover:border-[#0f766e] hover:bg-teal-50/50 disabled:opacity-50 [@media(max-height:700px)]:p-2.5">
+                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#fdf3e3] text-[#b45309] [@media(max-height:700px)]:h-8 [@media(max-height:700px)]:w-8" aria-hidden="true"><Icon size={20} /></span>
+                <span className="min-w-0">
+                  <span className="block truncate text-[15px] font-bold text-[#0f172a]">{cs.title[lang]}</span>
+                  <span className="mt-0.5 block text-[13px] leading-snug text-[#0f172a]/65 [@media(max-height:700px)]:truncate">{cs.fact[lang]}</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-3 text-xs leading-relaxed text-[#0f172a]/55 [@media(max-height:700px)]:mt-2 [@media(max-height:700px)]:hidden">
+        {lang === 'id' ? 'Kuon menyesuaikan saran dengan data contoh dan pekerjaan yang sudah Anda selesaikan.' : 'Kuon bases suggestions on the sample data and the work you’ve completed.'}
+      </p>
+      <button type="button" onClick={onShowOtherCases}
+        className="mx-auto mt-2 block text-sm font-semibold text-[#0f766e] underline underline-offset-2">
+        {lang === 'id' ? 'Pakai data sendiri & kasus lanjutan ↓' : 'Use your own data & advanced cases ↓'}
+      </button>
+    </div>
+  );
+
+  // Strip berkas hanya dirender sekali di kolom chat — mudah ditemukan setelah persetujuan di semua ukuran layar.
+  const renderArtifactStrip = () => {
+    const art = state?.lastArtifact;
+    if (!art || !state) return null;
+    const copied = copiedKey === `artifact-${art.kind}`;
+    const copyArtifact = async () => {
+      const text = art.text && art.text.trim() !== '' ? art.text : await fetch(chatArtifactUrl(state.sessionId, art.kind)).then((r) => r.text()).catch(() => '');
+      if (text) void copyText(text, `artifact-${art.kind}`);
+    };
+    return (
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50 px-3.5 py-2.5" data-testid="chat-artifact-strip">
+        <p className="min-w-0 text-sm font-semibold text-teal-950">{art.label}</p>
+        <span className="flex shrink-0 items-center gap-1.5">
+          <button type="button" data-testid="chat-artifact-copy" onClick={() => void copyArtifact()} disabled={busy}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#0f766e] bg-white px-3 py-1.5 text-xs font-bold text-[#0f766e] hover:bg-teal-50 disabled:opacity-50">
+            {copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
+            {copied ? (lang === 'id' ? 'Tersalin' : 'Copied') : (lang === 'id' ? 'Salin' : 'Copy')}
+          </button>
+          <a href={chatArtifactUrl(state.sessionId, art.kind)} data-testid="chat-artifact-download"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#0f766e] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#115e59]">
+            <Download size={13} aria-hidden="true" /> {lang === 'id' ? 'Unduh' : 'Download'}
+          </a>
+        </span>
+      </div>
+    );
+  };
+
+  const renderDetailPanel = () => {
+    const p = state?.panels;
+    const head = (
+      <div className="border-b border-[#e7e2d9] px-4 py-3.5 sm:px-5">
+        <h2 className="text-lg font-bold text-[#0f172a]">{state?.contextMeta?.title[lang] ?? c.assistantName}</h2>
+        <p className="mt-0.5 text-[13px] text-[#0f172a]/65">{state?.contextMeta?.greeting[lang]}</p>
+      </div>
+    );
+    const scrollCls = 'min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5';
+    if (context === 'keluhan-toko-online' && p?.toko) {
+      const t = p.toko;
+      return (<>
+        {head}
+        <div className={scrollCls} data-testid="panel-toko">
+          <div className="flex flex-wrap gap-1.5" data-testid="toko-metrics">
+            <span className="rounded-full bg-[#f4f1ea] px-2.5 py-1 text-xs font-bold text-[#0f172a]/80">{t.total} order</span>
+            <span className="rounded-full bg-red-50 px-2.5 py-1 text-xs font-bold text-red-800">{t.lateCount} {lang === 'id' ? 'terlambat' : 'late'}</span>
+            <span className="rounded-full bg-teal-50 px-2.5 py-1 text-xs font-bold text-[#0f766e]">{t.deliveredCount} {lang === 'id' ? 'terkirim' : 'delivered'}</span>
+            <span className="rounded-full bg-[#f4f1ea] px-2.5 py-1 text-xs font-bold text-[#0f172a]/80">{lang === 'id' ? 'per' : 'as of'} {t.asOf}</span>
+          </div>
+          <h3 className="mt-4 text-sm font-bold text-[#0f172a]">{lang === 'id' ? 'Pilih pesanan yang terlambat' : 'Select a late order'}</h3>
+          <ul className="mt-2 space-y-2">
+            {t.lateOrders.map((o) => (
+              <li key={o.orderId} data-testid="toko-late-row">
+                <button type="button" disabled={busy} onClick={() => sendText(`${lang === 'id' ? 'Cek pesanan' : 'Check order'} #${o.orderId}`)} className="w-full rounded-xl border border-[#e7e2d9] bg-white px-3 py-2.5 text-left hover:border-teal-700 hover:bg-teal-50">
+                <p className="text-sm font-bold text-[#0f172a]">#{o.orderId} · {o.pelanggan} {o.checked && <span className="ml-1 rounded-full bg-teal-100 px-1.5 py-0.5 text-[10px] font-bold text-[#0f766e]">{lang === 'id' ? 'SUDAH DICEK' : 'CHECKED'}</span>}</p>
+                <p className="mt-0.5 text-[13px] text-[#0f172a]/65">{o.barang} · {o.kurir} · {o.kota} · {o.lateDays} {lang === 'id' ? 'hari lewat janji' : 'day(s) past promise'}</p>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </>);
+    }
+    if (context === 'reservasi-salon' && p?.salon) {
+      const s2 = p.salon;
+      return (<>
+        {head}
+        <div className={scrollCls} data-testid="panel-salon">
+          <div className="flex flex-wrap gap-1.5">
+            <span className="rounded-full bg-[#f4f1ea] px-2.5 py-1 text-xs font-bold text-[#0f172a]/80">{s2.requests} {lang === 'id' ? 'permintaan' : 'requests'}</span>
+            <span className="rounded-full bg-red-50 px-2.5 py-1 text-xs font-bold text-red-800">{s2.conflicts} {lang === 'id' ? 'bentrok' : 'conflicts'}</span>
+          </div>
+          {s2.bookings.length > 0 && (<>
+            <h3 className="mt-4 text-sm font-bold text-[#0f172a]">{lang === 'id' ? 'Janji sesi ini' : 'This session’s appointments'}</h3>
+            <ul className="mt-2 space-y-2">
+              {s2.bookings.map((b) => (
+                <li key={b.bookingId} className="rounded-xl border border-teal-200 bg-teal-50 px-3 py-2.5" data-testid="salon-booking-row">
+                  <p className="text-sm font-bold text-teal-950">{b.slotLabel} · {b.staff}</p>
+                  <p className="mt-0.5 text-[13px] text-teal-950/75">{b.bookingId} · {b.customer} · {b.service}</p>
+                </li>
+              ))}
+            </ul>
+          </>)}
+          <h3 className="mt-4 text-sm font-bold text-[#0f172a]">{lang === 'id' ? 'Permintaan bentrok' : 'Conflicting requests'}</h3>
+          <ul className="mt-2 space-y-2">
+            {s2.conflictRequests.map((r2, i) => (
+              <li key={i}>
+                <button type="button" disabled={busy} onClick={() => sendText(`${lang === 'id' ? 'Cek jadwal' : 'Check schedule'} ${r2.staf} ${r2.hari} ${r2.jam}`)} className="w-full rounded-xl border border-[#e7e2d9] bg-white px-3 py-2.5 text-left hover:border-teal-700 hover:bg-teal-50">
+                <p className="text-sm font-bold text-[#0f172a]">{r2.nama} · {r2.layanan}</p>
+                <p className="mt-0.5 text-[13px] text-[#0f172a]/65">{r2.staf} · {r2.hari} {r2.jam}</p>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <h3 className="mt-4 text-sm font-bold text-[#0f172a]">{s2.focusStaff} · {s2.focusDay}</h3>
+          <p className="mt-1 text-[13px] text-[#0f172a]/65">{lang === 'id' ? 'Slot kosong:' : 'Free slots:'} {s2.freeSlots.map((f) => f.label).join(', ') || '—'}</p>
+        </div>
+      </>);
+    }
+    if (context === 'pengadaan-restoran' && p?.pengadaan) {
+      const g = p.pengadaan;
+      return (<>
+        {head}
+        <div className={scrollCls} data-testid="panel-pengadaan">
+          <dl className="space-y-2 text-sm">
+            <div className="flex justify-between gap-3"><dt className="text-[#0f172a]/65">PO</dt><dd className="font-bold">{g.poId}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-[#0f172a]/65">{lang === 'id' ? 'Surat jalan' : 'Delivery note'}</dt><dd className="font-bold">{g.sjId}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-[#0f172a]/65">Invoice</dt><dd className="font-bold">{g.invoiceId}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-[#0f172a]/65">{lang === 'id' ? 'Diterima' : 'Received'}</dt><dd className="font-bold">{g.receivedQty} / {g.orderedQty}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-[#0f172a]/65">{lang === 'id' ? 'Nilai benar' : 'Correct value'}</dt><dd className="font-bold">{g.correctLabel}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-[#0f172a]/65">{lang === 'id' ? 'Tertagih' : 'Billed'}</dt><dd className="font-bold">{g.billedLabel}</dd></div>
+          </dl>
+          {g.hasGap ? (
+            <p className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm font-semibold text-amber-950" data-testid="pengadaan-gap">
+              {lang === 'id' ? `Selisih ${g.gapLabel} (variansi harga ${g.priceVariancePct}%, toleransi 2%)` : `Gap ${g.gapLabel} (price variance ${g.priceVariancePct}%, 2% tolerance)`}
+            </p>
+          ) : (
+            <p className="mt-3 rounded-xl border border-teal-200 bg-teal-50 px-3 py-2.5 text-sm font-semibold text-teal-950">{lang === 'id' ? 'Semua dokumen cocok.' : 'All documents match.'}</p>
+          )}
+          <p className="mt-2 text-[13px] text-[#0f172a]/65">{g.item} · {g.supplier}</p>
+        </div>
+      </>);
+    }
+    if (context === 'ulasan-kedai-kopi' && p?.ulasan) {
+      const u = p.ulasan;
+      const maxCount = Math.max(1, ...u.branches.map((b) => b.count));
+      return (<>
+        {head}
+        <div className={scrollCls} data-testid="panel-ulasan">
+          <p className="text-sm font-bold text-[#0f172a]">
+            {u.branch ? `${u.branch} · ` : ''}{u.total} {lang === 'id' ? 'ulasan' : 'reviews'} · {lang === 'id' ? 'rata-rata' : 'average'} {u.avg.toFixed(1)} · {u.lowCount} {lang === 'id' ? 'bintang 1–2' : 'rated 1–2'}
+          </p>
+          {u.topThemeLabel && <p className="mt-1 text-[13px] text-[#0f172a]/65">{lang === 'id' ? 'Tema terbanyak' : 'Top theme'}: {u.topThemeLabel}</p>}
+          <ul className="mt-3 space-y-2.5">
+            {u.branches.map((b) => (
+              <li key={b.name} data-testid="ulasan-branch-row">
+                <button type="button" disabled={busy} onClick={() => sendText(b.name)} className="w-full text-left hover:text-teal-700">
+                <div className="flex justify-between gap-2 text-[13px]"><span className="font-bold text-[#0f172a]">{b.name}</span><span className="text-[#0f172a]/65">{b.count} · {b.low} {lang === 'id' ? 'rendah' : 'low'} · ★{b.avg.toFixed(1)}</span></div>
+                <div className="mt-1 h-2 overflow-hidden rounded-full bg-[#f0ece3]"><div className="h-full rounded-full bg-[#b45309]" style={{ width: `${Math.round((b.count / maxCount) * 100)}%` }} /></div>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {u.samples.length > 0 && (<>
+            <h3 className="mt-4 text-sm font-bold text-[#0f172a]">{lang === 'id' ? 'Contoh bintang rendah' : 'Low-rating examples'}</h3>
+            <ul className="mt-2 space-y-2">
+              {u.samples.map((sm, i) => (
+                <li key={i} className="rounded-xl border border-[#e7e2d9] bg-white px-3 py-2.5 text-[13px] leading-relaxed text-[#0f172a]/80">★{sm.rating} · “{sm.teks}” <span className="text-[#0f172a]/50">({sm.cabang})</span></li>
+              ))}
+            </ul>
+          </>)}
+        </div>
+      </>);
+    }
+    if (context === 'tanya-sdm' && p?.sdm) {
+      const d = p.sdm;
+      return (<>
+        {head}
+        <div className={scrollCls} data-testid="panel-sdm">
+          <h3 className="text-sm font-bold text-[#0f172a]">{lang === 'id' ? 'Bab panduan' : 'Guide chapters'}</h3>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {d.sections.map((sec) => <span key={sec.id} className="rounded-full bg-[#f4f1ea] px-2.5 py-1 text-xs font-bold text-[#0f172a]/80">{sec.title}</span>)}
+          </div>
+          <h3 className="mt-4 text-sm font-bold text-[#0f172a]">{lang === 'id' ? 'Pertanyaan staf' : 'Staff questions'}</h3>
+          <ul className="mt-2 space-y-2">
+            {d.questions.map((qq) => (
+              <li key={qq.index}>
+                <button type="button" disabled={busy} onClick={() => sendText(qq.text)} className="w-full rounded-xl border border-[#e7e2d9] bg-white px-3 py-2.5 text-left hover:border-teal-700 hover:bg-teal-50">
+                <p className="text-[13px] leading-relaxed text-[#0f172a]/85">{qq.text}</p>
+                <p className="mt-1 text-xs font-semibold">{qq.answered
+                  ? <span className="text-[#0f766e]">{qq.sectionTitle}</span>
+                  : <span className="text-amber-800">{lang === 'id' ? 'Belum diatur di panduan' : 'Not covered in the guide'}</span>}</p>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </>);
+    }
+    return (<>{head}<div className={scrollCls}><p className="text-sm text-[#0f172a]/65">{lang === 'id' ? 'Data contoh belum terbaca.' : 'Sample data is not loaded yet.'}</p></div></>);
+  };
+
+  const renderPanel = () => {
+    if (context === 'all') return renderCaseCards();
+    if (context === 'chat-katering') return renderKateringPanel();
+    return renderDetailPanel();
+  };
+
+
+  const renderKateringPanel = () => (
+    <>
+          <div className="border-b border-[#e7e2d9] px-4 py-3.5 sm:px-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#fdf3e3] font-display text-lg font-bold text-[#b45309]" aria-hidden="true">
+                  <ChefHat size={25} />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="truncate text-lg font-bold text-[#0f172a]">
+                    {state?.shop.name ?? 'Dapur Nusantara'}
+                    <span className="ml-2 hidden rounded-full bg-amber-100 px-2 py-0.5 align-middle text-[11px] font-bold text-amber-900 sm:inline">{c.demoLabel}</span>
+                  </h2>
+                  <p className="text-[13px] text-[#0f172a]/65">{state ? state.shop.tagline[lang] : ''}</p>
+                  <p className="text-xs font-semibold text-[#0f766e]" data-testid="catalog-count">
+                    {c.itemsCount(catalog.length)}{newCount > 0 ? ` · ${c.newInSession(newCount)}` : ''}
+                  </p>
+                </div>
+              </div>
+              <div className="relative w-full max-w-[240px]">
+                <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#0f172a]/45" aria-hidden="true" />
+                <label htmlFor="catalog-search" className="sr-only">{c.searchLabel}</label>
+                <input id="catalog-search" data-testid="catalog-search" type="search" value={query} placeholder={c.catalogSearch}
+                  onChange={(e) => setQuery(e.target.value)}
+                  className="w-full rounded-full border border-[#d8dee9] bg-[#fbfaf7] py-2 pl-9 pr-3 text-sm text-[#0f172a] placeholder:text-[#64748b]" />
+              </div>
+            </div>
+          </div>
+
+          <div ref={catalogPanelRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5" data-testid="catalog-panel">
+            {visibleCatalog.length === 0 ? (
+              <p className="py-10 text-center text-sm text-[#0f172a]/65">
+                {lang === 'id' ? 'Tidak ada menu yang cocok dengan pencarianmu.' : 'No item matches your search.'}
+              </p>
+            ) : (
+              <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {visibleCatalog.map((item) => (
+                  <li
+                    key={item.id}
+                    id={`catalog-item-${item.id}`}
+                    data-testid="catalog-item"
+                    data-item-id={item.id}
+                    className={`flex min-w-0 overflow-hidden rounded-2xl border bg-white transition-shadow sm:flex-col ${item.isNew ? 'border-[#0f766e] shadow-[0_0_0_2px_#0f766e33,0_10px_28px_rgba(15,118,110,0.14)]' : 'border-[#e7e2d9] hover:shadow-[0_8px_24px_rgba(15,23,42,0.07)]'}`}
+                  >
+                    <div className="h-auto w-24 shrink-0 sm:h-36 sm:w-full">
+                      <FoodArt nama={item.nama} kategori={item.kategori} isNew={item.isNew} />
+                    </div>
+                    <div className="flex min-w-0 flex-1 flex-col px-3.5 py-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <h3 className="min-w-0 break-words text-[15px] font-bold leading-snug text-[#0f172a]">{item.nama}</h3>
+                        {item.isNew && (
+                          <span className="shrink-0 rounded-full bg-[#0f766e] px-2 py-0.5 text-[10px] font-bold text-white">{c.newBadge}</span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 text-xs font-semibold text-[#0f172a]/55">
+                        {item.kategori || '—'} · {c.minLabel(item.minOrder, item.satuan)}
+                      </p>
+                      {item.deskripsi && <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-[#0f172a]/70">{item.deskripsi}</p>}
+                      <div className="mt-auto flex flex-wrap items-center justify-between gap-1 pt-2">
+                        <p className="text-[15px] font-bold text-[#0f766e]" data-testid="catalog-price">{formatRupiah(item.harga)}</p>
+                        <button type="button" disabled={busy} className="rounded-full bg-teal-50 px-2.5 py-1.5 text-xs font-bold text-teal-800 hover:bg-teal-100"
+                          onClick={() => sendText(`${lang === 'id' ? 'Buat penawaran' : 'Quote'} “${item.nama}”`)}>
+                          {lang === 'id' ? 'Buat penawaran' : 'Get quote'}
+                        </button>
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="mt-4 text-center text-xs text-[#0f172a]/50">
+              {lang === 'id'
+                ? 'Menu baru hasil simpan hanya tampil di sesi browser ini sampai direset atau server restart.'
+                : 'Newly saved items appear only in this browser session until reset or server restart.'}
+            </p>
+            <button type="button" onClick={onShowOtherCases}
+              className="mx-auto mt-2 block text-sm font-semibold text-[#0f766e] underline underline-offset-2">
+              {lang === 'id' ? 'Pakai data sendiri & kasus lanjutan ↓' : 'Use your own data & advanced cases ↓'}
+            </button>
+          </div>
+    </>
+  );
+
+  if (loading && !state) {
+    return (
+      <div className="flex h-full min-h-[320px] items-center justify-center rounded-3xl border border-[#e7e2d9] bg-white" role="status">
+        <p className="inline-flex items-center gap-2 text-sm font-semibold text-[#0f172a]/70">
+          <Loader2 size={18} className="animate-spin" aria-hidden="true" /> {c.loading}
+        </p>
+      </div>
+    );
+  }
+
+  if (serverOff && !state) {
+    return (
+      <div className="flex h-full min-h-[320px] items-center justify-center rounded-3xl border border-amber-300 bg-amber-50 p-6" role="alert">
+        <div className="max-w-md text-center">
+          <AlertTriangle size={28} className="mx-auto text-amber-700" aria-hidden="true" />
+          <h2 className="mt-3 text-lg font-bold text-amber-950">{c.serverOffTitle}</h2>
+          <p className="mt-1.5 text-sm leading-relaxed text-amber-950/85">{c.serverOffBody}</p>
+          <code className="mt-3 block overflow-x-auto whitespace-nowrap rounded-lg bg-white px-3 py-2 font-mono text-[13px] text-[#0f172a]">{SERVER_CMD}</code>
+          <button type="button" onClick={() => void init(true)} className="mt-4 rounded-full bg-[#0f766e] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#115e59]">
+            {c.retry}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-3xl border border-[#e7e2d9] bg-white shadow-[0_16px_48px_rgba(15,23,42,0.08)]" data-testid="chat-workspace">
+      {/* Tab mobile: chat dulu, katalog jelas */}
+      <div className="grid grid-cols-2 border-b border-[#e7e2d9] bg-[#fbfaf7] lg:hidden" role="tablist" aria-label={`${c.chatTab} / ${c.catalogTab}`}>
+        <button type="button" role="tab" aria-selected={mobileTab === 'chat'} data-testid="mobile-tab-chat"
+          onClick={() => setMobileTab('chat')}
+          className={`px-4 py-2.5 text-sm font-bold [@media(max-height:700px)]:py-2 ${mobileTab === 'chat' ? 'bg-white text-[#0f766e] shadow-[inset_0_-2px_0_#0f766e]' : 'text-[#0f172a]/65'}`}>
+          {c.chatTab}
+        </button>
+        <button type="button" role="tab" aria-selected={mobileTab === 'catalog'} data-testid="mobile-tab-catalog"
+          onClick={() => setMobileTab('catalog')}
+          className={`px-4 py-2.5 text-sm font-bold [@media(max-height:700px)]:py-2 ${mobileTab === 'catalog' ? 'bg-white text-[#0f766e] shadow-[inset_0_-2px_0_#0f766e]' : 'text-[#0f172a]/65'}`}>
+          {panelTabLabel}
+        </button>
+      </div>
+
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] lg:grid-cols-[430px_minmax(0,1fr)] xl:grid-cols-[470px_minmax(0,1fr)]">
+        {/* Kolom chat */}
+        <section aria-label={c.assistantName} className={`min-h-0 min-w-0 flex-col border-[#e7e2d9] bg-[#fbfaf7] lg:flex lg:border-r ${mobileTab === 'chat' ? 'flex' : 'hidden'}`}>
+          <div className="flex items-center justify-between gap-2 border-b border-[#e7e2d9] bg-white px-4 py-3 [@media(max-height:700px)]:py-2">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0f766e] text-white" aria-hidden="true">
+                <Bot size={18} />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-[15px] font-bold text-[#0f172a]">{state?.contextMeta?.title[lang] ?? c.assistantName}</p>
+                <p className="truncate text-xs text-[#0f172a]/70">{context === 'all' ? state?.contextMeta?.greeting[lang] : state?.cases?.find(cs => cs.id === context)?.fact[lang]}</p>
+              </div>
+            </div>
+            {confirmReset ? (
+              <span className="flex shrink-0 items-center gap-1.5 text-xs font-bold">
+                <span className="hidden max-w-[150px] text-[#0f172a]/70 sm:block">{c.resetConfirm}</span>
+                <button type="button" data-testid="reset-confirm-button" onClick={onReset} disabled={busy} className="rounded-full bg-red-700 px-2.5 py-1.5 text-white disabled:opacity-50">{c.yes}</button>
+                <button type="button" onClick={() => setConfirmReset(false)} className="rounded-full border border-[#cbd5e1] bg-white px-2.5 py-1.5 text-[#0f172a]">{c.no}</button>
+              </span>
+            ) : (
+              <button type="button" aria-label={c.reset} data-testid="chat-reset-button" onClick={() => setConfirmReset(true)} disabled={busy}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#d8dee9] bg-white px-3 py-1.5 text-xs font-bold text-[#0f172a]/75 transition-colors hover:border-[#0f766e] hover:text-[#0f766e] disabled:opacity-50">
+                <RotateCcw size={13} aria-hidden="true" /> <span className="hidden sm:inline">{c.reset}</span>
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap gap-1.5 border-b border-[#e7e2d9] bg-white px-3 py-2 sm:px-4 [@media(max-height:700px)]:py-1.5" data-testid="context-chips" aria-label={lang === 'id' ? 'Pilih pekerjaan' : 'Choose a job'}>
+            <button type="button" data-testid="context-chip-all" aria-pressed={context === 'all'} onClick={() => selectContext('all')} disabled={busy}
+              className={`rounded-full px-2 py-1.5 text-xs font-bold transition-colors disabled:opacity-50 sm:px-3 [@media(max-height:700px)]:py-1 ${context === 'all' ? 'bg-[#0f766e] text-white' : 'border border-teal-700/30 bg-white text-teal-800 hover:bg-teal-50'}`}>
+              {lang === 'id' ? 'Semua' : 'All'}
+            </button>
+            {(state?.cases ?? []).map((cs) => (
+              <button key={cs.id} type="button" data-testid={`context-chip-${cs.id}`} aria-pressed={context === cs.id} onClick={() => selectContext(cs.id)} disabled={busy}
+                aria-label={cs.title[lang]}
+                className={`rounded-full px-2 py-1.5 text-xs font-bold transition-colors disabled:opacity-50 sm:px-3 [@media(max-height:700px)]:py-1 ${context === cs.id ? 'bg-[#0f766e] text-white' : 'border border-teal-700/30 bg-white text-teal-800 hover:bg-teal-50'}`}>
+                {cs.id === 'pengadaan-restoran' ? (lang === 'id' ? 'Pengadaan' : 'Procurement') : cs.id === 'ulasan-kedai-kopi' ? (lang === 'id' ? 'Ulasan' : 'Reviews') : cs.title[lang]}
+              </button>
+            ))}
+          </div>
+
+          <div ref={messagesRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3.5 py-4 sm:px-4 [@media(max-height:700px)]:space-y-2 [@media(max-height:700px)]:py-2.5" data-testid="chat-messages" aria-live="polite">
+            {messages.map(msg => (
+              <Fragment key={msg.id}>
+                {renderMessage(msg)}
+                {context === 'chat-katering' && quote?.messageId === msg.id && renderQuoteCard()}
+              </Fragment>
+            ))}
+            {renderPendingCard()}
+            {context === 'chat-katering' && renderDraftCard()}
+            {context === 'chat-katering' && quote && !messages.some(msg => msg.id === quote.messageId) && renderQuoteCard()}
+            {state?.lastArtifact && !state.pendingApproval && renderArtifactStrip()}
+            {busy && (
+              <p className="inline-flex items-center gap-2 text-sm font-semibold text-[#0f172a]/60" role="status">
+                <Loader2 size={15} className="animate-spin" aria-hidden="true" /> {lang === 'id' ? 'Kuon memeriksa…' : 'Kuon is checking…'}
+              </p>
+            )}
+          </div>
+
+          {notice && (
+            <p role="status" className="mx-3.5 mb-2 break-words rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] text-amber-950 sm:mx-4">
+              {notice}
+            </p>
+          )}
+
+          {state && (state.recommendations?.length ?? 0) > 0 && (
+            <div className="flex max-h-[31%] flex-col gap-1.5 overflow-y-auto px-3.5 pb-2 sm:px-4 [@media(max-height:700px)]:gap-1 [@media(max-height:700px)]:pb-1.5" data-testid="chat-recommendations" aria-label={lang === 'id' ? 'Rekomendasi dari data contoh' : 'Recommendations from sample data'}>
+              <p className="text-xs font-bold text-slate-600">
+                {lang === 'id'
+                  ? (messages.length === 1 ? 'Saran dari data contoh' : 'Langkah berikutnya')
+                  : (messages.length === 1 ? 'Suggestions from sample data' : 'Next steps')}
+              </p>
+              {(state.recommendations ?? []).map((r2, i) => (
+                <button key={r2.id} type="button" data-testid="chat-recommendation" onClick={() => onRecommendation(r2.actionId)} disabled={busy}
+                  className={`w-full min-w-0 rounded-xl border px-3 py-2 text-left transition-colors disabled:opacity-50 ${i === 0 && messages.length === 1 ? 'border-teal-700 bg-teal-700 text-white hover:bg-teal-800' : 'border-teal-700/30 bg-white text-teal-800 hover:bg-teal-50'}`}>
+                  <span className="flex items-center gap-1.5 text-[13px] font-bold"><Sparkles size={13} className="shrink-0" aria-hidden="true" /><span className="min-w-0 break-words">{r2.label}</span></span>
+                  {r2.detail && <span className={`mt-0.5 pl-[19px] text-xs leading-snug ${i === 0 && messages.length === 1 ? 'block text-teal-50 [@media(max-height:700px)]:hidden' : 'hidden text-slate-600 [@media(min-height:850px)]:block'}`}>{r2.detail}</span>}
+                </button>
+              ))}
+            </div>
+          )}
+          {state && (state.recommendations?.length ?? 0) === 0 && suggestions.length > 0 && (
+            <div className="flex max-h-[36%] flex-wrap gap-1.5 overflow-y-auto px-3.5 pb-3 sm:px-4" data-testid="chat-suggestions" aria-label={lang === 'id' ? 'Pilihan berikutnya' : 'Next choices'}>
+              {suggestions.map((sug) => (
+                <button key={sug} type="button" data-testid="chat-suggestion" onClick={() => sendText(sug)} disabled={busy}
+                  className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-2xl border border-teal-700/30 bg-white px-3 py-2 text-left text-[13px] font-semibold text-teal-800 transition-colors hover:bg-teal-50 disabled:opacity-50">
+                  <Sparkles size={13} className="shrink-0" aria-hidden="true" /> <span className="min-w-0 break-words">{sug}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          <form onSubmit={onSubmit} className="border-t border-[#e7e2d9] bg-white px-3.5 py-3 sm:px-4" data-testid="chat-composer">
+            <div className="flex items-center gap-2">
+              <label htmlFor="chat-input" className="sr-only">{c.composerLabel}</label>
+              <input
+                id="chat-input"
+                ref={composerRef}
+                data-testid="chat-input"
+                className="min-w-0 flex-1 rounded-full border border-[#d8dee9] bg-[#fbfaf7] px-4 py-2.5 text-[15px] text-[#0f172a] placeholder:text-[#64748b]"
+                value={input}
+                disabled={busy}
+                placeholder={c.composerPlaceholder}
+                onChange={(e) => setInput(e.target.value)}
+              />
+              <button type="submit" data-testid="chat-send-button" disabled={busy || input.trim() === ''}
+                aria-label={c.send}
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0f766e] text-white transition-colors hover:bg-[#115e59] disabled:cursor-not-allowed disabled:opacity-40">
+                {busy ? <Loader2 size={17} className="animate-spin" aria-hidden="true" /> : <ArrowUp size={18} aria-hidden="true" />}
+              </button>
+            </div>
+            <p className="mt-1.5 text-[11px] leading-relaxed text-slate-600 [@media(max-height:700px)]:hidden">{c.sessionNote}</p>
+          </form>
+        </section>
+
+        {/* Kolom katalog */}
+        <section aria-label={panelTabLabel} className={`min-h-0 min-w-0 flex-col bg-white lg:flex ${mobileTab === 'catalog' ? 'flex' : 'hidden'}`} data-testid="side-panel">
+          {renderPanel()}
+        </section>
+      </div>
+    </div>
+  );
+};
+
+export default AgenticChatWorkspace;
+
+

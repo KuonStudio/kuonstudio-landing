@@ -34,8 +34,10 @@ bun install
 bun run dev
 ```
 
-Local live-chat testing needs `KUON_API_KEY` (see `.dev.vars` handling in
-`vite.config.ts`); the dev server proxies `/api/kuon/*` to the upstream API.
+Local live chat uses the public `https://kuonstudio.com/api/kuon` Worker by
+default. For a direct connection, set `KUON_API_KEY` and optionally
+`KUON_API_URL` in `.dev.vars` or the process environment. The dev server
+does not read the old machine-wide staging file.
 
 ## Build
 

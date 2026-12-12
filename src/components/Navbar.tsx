@@ -6,6 +6,8 @@ const COPY = {
     cta: 'Kontak',
     cases: 'Riset kasus',
     casesShort: 'Kasus',
+    demo: 'Case by Case',
+    demoShort: 'Case by Case',
     langLabel: 'Bahasa',
     links: [
       { label: 'Cara kerja', href: '#contoh' },
@@ -17,6 +19,8 @@ const COPY = {
     cta: 'Contact',
     cases: 'Cases',
     casesShort: 'Cases',
+    demo: 'Case by Case',
+    demoShort: 'Case by Case',
     langLabel: 'Language',
     links: [
       { label: 'How it works', href: '#contoh' },
@@ -57,6 +61,7 @@ const Navbar = () => {
   const c = useCopy(COPY);
   const isHome = location.pathname === '/';
   const isCases = location.pathname === '/kasus' || location.pathname.startsWith('/kasus/');
+  const isDemo = location.pathname === '/case-by-case' || location.pathname === '/demo-agentic';
   const contactTo = isHome ? '#contact' : '/#contact';
   const anchor = (href: string) => (isHome ? href : `/${href}`);
   const linkCls =
@@ -92,6 +97,15 @@ const Navbar = () => {
           >
             {c.cases}
           </Link>
+          <Link
+            to="/case-by-case"
+            aria-current={isDemo ? 'page' : undefined}
+            className={`hidden font-display text-sm font-semibold transition-colors sm:inline ${
+              isDemo ? 'text-[#0f766e]' : 'text-[#0f172a]/80 hover:text-[#0f766e]'
+            }`}
+          >
+            {c.demo}
+          </Link>
           <LangSwitch />
           <a href={contactTo} className="btn-primary !px-4 !py-2 !text-sm">
             {c.cta}
@@ -100,7 +114,7 @@ const Navbar = () => {
       </div>
 
       <nav className="border-t border-[#e2e8f0] sm:hidden" aria-label="Primary">
-        <div className="wrap flex items-center justify-center gap-5 py-2">
+        <div className="wrap flex flex-wrap items-center justify-center gap-x-5 gap-y-1 py-2">
           {c.links.map((link) => (
             <a key={link.href} href={anchor(link.href)} className="font-display text-[13px] font-semibold text-[#0f172a]/80">
               {link.label}
@@ -112,6 +126,13 @@ const Navbar = () => {
             className={`font-display text-[13px] font-semibold ${isCases ? 'text-[#0f766e]' : 'text-[#0f172a]/80'}`}
           >
             {c.casesShort}
+          </Link>
+          <Link
+            to="/case-by-case"
+            aria-current={isDemo ? 'page' : undefined}
+            className={`font-display text-[13px] font-semibold ${isDemo ? 'text-[#0f766e]' : 'text-[#0f172a]/80'}`}
+          >
+            {c.demoShort}
           </Link>
         </div>
       </nav>

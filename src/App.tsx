@@ -8,6 +8,7 @@ import Index from "./pages/Index";
 import Cases from "./pages/Cases";
 import CaseDetail from "./pages/CaseDetail";
 import StartGuide from "./pages/StartGuide";
+import DemoAgentic from "./pages/DemoAgentic";
 import NotFound from "./pages/NotFound";
 import { LangProvider } from "@/lib/i18n";
 
@@ -57,6 +58,9 @@ const App = () => (
             <Route path="/panduan" element={<Navigate to="/mulai" replace />} />
             <Route path="/kasus" element={<Cases />} />
             <Route path="/kasus/:slug" element={<CaseDetail />} />
+            <Route path="/case-by-case" element={<DemoAgentic />} />
+            <Route path="/demo-agentic" element={<Navigate to="/case-by-case" replace />} />
+            <Route path="/demo" element={<Navigate to="/case-by-case" replace />} />
             <Route path="/cases" element={<Navigate to="/kasus" replace />} />
             <Route path="/cases/:slug" element={<LegacyCaseRedirect />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
