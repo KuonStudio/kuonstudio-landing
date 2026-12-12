@@ -4,16 +4,16 @@ import { EMAIL, waLink } from '@/lib/contact';
 const COPY = {
   id: {
     eyebrow: 'Kontak',
-    body: 'Kuon Studio membangun agen AI privat — deployment lokal/self-hosted dan workflow khusus untuk operasional perusahaan.',
+    body: 'Ceritakan satu pekerjaan berulang di kantormu — dokumen, rekap, atau pencocokan yang makan waktu. Kita sepakati pilot kecil, ukur jam yang dihemat, baru lanjut.',
     wa: 'Chat lewat WhatsApp',
-    waText: 'Halo Kuon Studio, saya ingin diskusi soal pasang AI di operasional perusahaan kami.',
+    waText: 'Halo Kuon Studio, saya ingin membahas satu pekerjaan berulang di perusahaan kami untuk diotomasi dengan AI privat.',
     email: 'Email',
   },
   en: {
     eyebrow: 'Contact',
-    body: 'Kuon Studio builds private AI agents — local/self-hosted deployment and custom workflows for company operations.',
+    body: 'Tell us about one repetitive job at your office — documents, recaps, or matching that eats time. We agree on a small pilot, measure the hours saved, then continue.',
     wa: 'Chat on WhatsApp',
-    waText: 'Hi Kuon Studio, I would like to discuss building AI for our company operations.',
+    waText: 'Hi Kuon Studio, I would like to discuss one repetitive job at our company to automate with private AI.',
     email: 'Email',
   },
 };

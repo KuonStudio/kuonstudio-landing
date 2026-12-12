@@ -9,7 +9,9 @@ const COPY = {
     langLabel: 'Bahasa',
     links: [
       { label: 'Layanan', href: '#layanan' },
-      { label: 'Cara mulai', href: '#mulai' },
+      { label: 'Contoh alur', href: '#contoh' },
+      { label: 'Kalkulator', href: '#kalkulator-roi' },
+      { label: 'Paket', href: '#paket' },
       { label: 'Karya', href: '#work' },
     ],
   },
@@ -20,7 +22,9 @@ const COPY = {
     langLabel: 'Language',
     links: [
       { label: 'Services', href: '#layanan' },
-      { label: 'How it starts', href: '#mulai' },
+      { label: 'Example flow', href: '#contoh' },
+      { label: 'Calculator', href: '#kalkulator-roi' },
+      { label: 'Packages', href: '#paket' },
       { label: 'Work', href: '#work' },
     ],
   },
@@ -73,7 +77,7 @@ const Navbar = () => {
         )}
 
         <nav className="flex items-center gap-3 sm:gap-5" aria-label="Primary">
-          <span className="hidden items-center gap-5 lg:flex">
+          <span className="hidden items-center gap-4 xl:gap-5 lg:flex">
             {c.links.map((link) => (
               <a
                 key={link.href}

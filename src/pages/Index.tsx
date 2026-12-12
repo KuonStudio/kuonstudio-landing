@@ -1,6 +1,8 @@
 import Navbar from '@/components/Navbar';
 import HeroSection from '@/components/HeroSection';
-import { ServicesSection, ProcessSection } from '@/components/StudioSections';
+import { ServicesSection, PackagesSection, ProcessSection } from '@/components/StudioSections';
+import ProcurementAgentDemo from '@/components/ProcurementAgentDemo';
+import RoiCalculator from '@/components/RoiCalculator';
 import CasesPreviewSection from '@/components/CasesPreviewSection';
 import WorkSection from '@/components/WorkSection';
 import ContactSection from '@/components/ContactSection';
@@ -25,6 +27,9 @@ const Index = () => {
       <main id="main" tabIndex={-1} className="[&>section[id]]:scroll-mt-20">
         <HeroSection />
         <ServicesSection />
+        <ProcurementAgentDemo />
+        <RoiCalculator />
+        <PackagesSection />
         <ProcessSection />
         <CasesPreviewSection />
         <WorkSection />

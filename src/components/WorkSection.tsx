@@ -14,13 +14,13 @@ const COPY: Record<'id' | 'en', { eyebrow: string; rows: WorkRow[] }> = {
     rows: [
       {
         name: 'Kuon 1',
-        desc: 'Mesin AI privat dengan harness agen dan verifikasi jawaban.',
+        desc: 'Mesin AI kami yang bisa kamu coba di halaman ini, dengan verifikasi hitungan.',
         url: '#top',
         internal: true,
       },
       {
         name: 'Selisik',
-        desc: 'Pipeline audit dokumen & kepatuhan otomatis untuk perusahaan.',
+        desc: 'Produk Kuon Studio untuk pemeriksaan dokumen — detail kemampuan dibahas sesuai kebutuhanmu.',
         url: 'https://selisik.kuonstudio.com',
       },
     ],
@@ -30,13 +30,13 @@ const COPY: Record<'id' | 'en', { eyebrow: string; rows: WorkRow[] }> = {
     rows: [
       {
         name: 'Kuon 1',
-        desc: 'Private AI engine with agentic harness and answer verification.',
+        desc: 'Our AI engine you can try on this page, with verified calculations.',
         url: '#top',
         internal: true,
       },
       {
         name: 'Selisik',
-        desc: 'Automated document & compliance audit pipeline.',
+        desc: 'A Kuon Studio product for document checking — capabilities are scoped to your needs.',
         url: 'https://selisik.kuonstudio.com',
       },
     ],

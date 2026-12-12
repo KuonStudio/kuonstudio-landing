@@ -3,8 +3,8 @@ import { useCopy } from '@/lib/i18n';
 import { EMAIL } from '@/lib/contact';
 
 const COPY = {
-  id: { base: '© 2026 Kuon Studio · Jakarta', cases: 'Riset Kasus', start: 'Panduan Mulai' },
-  en: { base: '© 2026 Kuon Studio · Jakarta', cases: 'Cases', start: 'Get Started' },
+  id: { base: '© 2026 Kuon Studio · Jakarta', cases: 'Riset Kasus', start: 'Panduan Mulai', roi: 'Kalkulator ROI' },
+  en: { base: '© 2026 Kuon Studio · Jakarta', cases: 'Cases', start: 'Get Started', roi: 'ROI Calculator' },
 };
 
 const Footer = () => {
@@ -17,6 +17,7 @@ const Footer = () => {
         <p className="text-[#0f172a]/60">{c.base}</p>
         <nav className="flex flex-wrap justify-center gap-x-5 gap-y-1" aria-label="Footer">
           <a href={isHome ? '#top' : '/#top'} className={link}>Kuon 1</a>
+          <a href={isHome ? '#kalkulator-roi' : '/#kalkulator-roi'} className={link}>{c.roi}</a>
           <Link to="/kasus" className={link}>{c.cases}</Link>
           <Link to="/mulai" className={link}>{c.start}</Link>
           <a href="https://selisik.kuonstudio.com" target="_blank" rel="noopener noreferrer" className={link}>Selisik</a>
