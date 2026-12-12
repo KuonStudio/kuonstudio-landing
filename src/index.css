@@ -111,6 +111,28 @@
     color: #0f766e;
   }
 
+  .agent-map {
+    background:
+      radial-gradient(circle, rgb(153 246 228 / 12%) 1px, transparent 1px) center / 18px 18px,
+      radial-gradient(ellipse at center, #115e59, #0b3536 80%);
+  }
+
+  .agent-steps > li:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    inset: 2.25rem auto 0 1.125rem;
+    border-left: 1px dashed #5ba79c;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .agent-steps > li {
+      animation: rise 0.3s ease-out both;
+    }
+    .agent-steps > li:nth-child(2) { animation-delay: 0.1s; }
+    .agent-steps > li:nth-child(3) { animation-delay: 0.2s; }
+    .agent-steps > li:nth-child(4) { animation-delay: 0.3s; }
+  }
+
   .btn-primary {
     @apply inline-flex items-center justify-center px-6 py-3.5 text-base font-semibold transition-colors duration-200;
     font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
@@ -199,7 +221,7 @@
   }
 }
 
-/* One entrance moment for the hero only */
+/* Entrance for the hero and the selected simulation. */
 @keyframes rise {
   from {
     opacity: 0;

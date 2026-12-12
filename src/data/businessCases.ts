@@ -560,8 +560,8 @@ export const BUSINESS_CASES: BusinessCase[] = [
     sector: 'legal-kepatuhan',
     id: {
       sectorLabel: 'Legal & Kepatuhan',
-      title: 'Review kontrak vendor mengikuti playbook internal',
-      subtitle: 'Draf kontrak dari vendor menunggu di inbox legal berminggu-minggu, dan klausul risikonya baru ketahuan setelah tanda tangan.',
+      title: 'Periksa kontrak pemasok sesuai aturan perusahaan',
+      subtitle: 'Tim hukum perlu menemukan pasal yang menyimpang dari aturan perusahaan sebelum menandatangani kontrak.',
       localAiTag: 'Tanpa kebocoran kontrak',
       summaryStats: [
         { label: 'Target uji 2 minggu', value: '20 draf kontrak vendor dari 6 kategori berbeda' },
@@ -619,7 +619,7 @@ export const BUSINESS_CASES: BusinessCase[] = [
     },
     en: {
       sectorLabel: 'Legal & Compliance',
-      title: 'Vendor contract review against your internal playbook',
+      title: 'Check supplier contracts against company policy',
       subtitle: 'Vendor drafts sit in the legal inbox for weeks, and their risk clauses are only discovered after signature.',
       localAiTag: 'No contract leakage',
       summaryStats: [
@@ -1421,8 +1421,8 @@ export const BUSINESS_CASES: BusinessCase[] = [
     sector: 'kesehatan-sdm',
     id: {
       sectorLabel: 'Kesehatan & SDM',
-      title: 'Pengetahuan operasional tidak ikut resign bersama staf',
-      subtitle: 'Di industri dengan turnover tinggi, SOP hidup di kepala staf senior — ketika mereka keluar, kesalahan lama kembali dari awal.',
+      title: 'Bantu karyawan baru menemukan panduan kerja',
+      subtitle: 'Staf senior sering menjawab pertanyaan yang sama. Karyawan baru perlu rujukan yang sesuai dengan tugas mereka.',
       localAiTag: 'Akses per peran (RBAC)',
       summaryStats: [
         { label: 'Target uji 2 minggu', value: '3 departemen, 40 pertanyaan staf baru paling umum' },
@@ -1480,8 +1480,8 @@ export const BUSINESS_CASES: BusinessCase[] = [
     },
     en: {
       sectorLabel: 'Healthcare & HR',
-      title: 'Operational knowledge that stays when staff leave',
-      subtitle: 'In high-turnover industries, living SOPs sit in senior staff’s heads — when they resign, old mistakes return from the start.',
+      title: 'Help new hires find the right instructions',
+      subtitle: 'Experienced staff keep answering the same questions. New hires need reliable guidance specific to their roles.',
       localAiTag: 'Role-based access (RBAC)',
       summaryStats: [
         { label: '2-week pilot target', value: '3 departments, 40 most common new-staff questions' },
@@ -1542,9 +1542,9 @@ export const BUSINESS_CASES: BusinessCase[] = [
 
 /** Slugs shown in the homepage preview strip (spec: 4 featured dossiers). */
 export const FEATURED_CASE_SLUGS = [
-  'rekonsiliasi-invoice-ap',
-  'kontrol-food-cost-stok-fnb',
-  'triase-komplain-whatsapp-order',
+  'onboarding-pengetahuan-turnover-hr',
+  'audit-kepatuhan-kontrak-vendor',
+  'verifikasi-surat-jalan-logistik',
   'ringkasan-rekam-medis-klaim-klinik',
 ] as const;
 

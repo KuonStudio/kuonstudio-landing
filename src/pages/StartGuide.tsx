@@ -31,7 +31,7 @@ const COPY = {
       },
       {
         title: 'Pasang di server privat & sambungkan read-only',
-        desc: 'Kuon 1 dipasang di servermu sendiri dan disambungkan read-only ke POS, ERP, atau folder dokumen — tanpa mengganti software lama.',
+        desc: 'Kami memasang Kuon 1 di server privat. Untuk uji coba, agen hanya bisa membaca sumber pilihanmu, seperti kalender, email, atau folder dokumen.',
       },
       {
         title: 'Uji harian 2 minggu dengan ACC staf',
@@ -50,7 +50,7 @@ const COPY = {
       },
       {
         title: 'Akses read-only atau export berkala',
-        desc: 'CSV, Excel, atau API read-only dari POS, ERP, atau folder dokumen yang sudah ada.',
+        desc: 'Siapkan data contoh dari kalender, daftar pelanggan, atau aplikasi kasir dalam bentuk CSV, Excel, atau akses baca saja.',
       },
       {
         title: '1 PIC operasional senior',
@@ -105,7 +105,7 @@ const COPY = {
     ] satisfies TierRow[],
     s4: 'Yang TIDAK Perlu Kamu Siapkan',
     notNeeded: [
-      'Tidak perlu mengganti ERP/POS lama — Kuon 1 menempel sebagai lapisan di atas sistem yang sudah berjalan.',
+      'Kamu bisa tetap memakai aplikasi yang ada, termasuk kalender, aplikasi kasir, atau ERP.',
       'Tidak perlu merekrut tim data scientist — 1 PIC operasional senior saja cukup selama uji 2 minggu.',
       'Tidak perlu mengirim data rahasia ke layanan AI publik luar negeri — semua diproses di server privatmu.',
     ],
@@ -123,7 +123,7 @@ const COPY = {
       },
       {
         title: 'Deploy on your private server & connect read-only',
-        desc: 'Kuon 1 runs on your own server and connects read-only to your POS, ERP, or document folders — without replacing legacy software.',
+        desc: 'We install Kuon 1 on a private server. During the pilot the agent has read-only access to sources you choose, such as calendars, email or document folders.',
       },
       {
         title: 'Run a daily 2-week pilot with staff approval',
@@ -142,7 +142,7 @@ const COPY = {
       },
       {
         title: 'Read-only access or periodic exports',
-        desc: 'CSV, Excel, or a read-only API from your POS, ERP, or existing document folders.',
+        desc: 'Provide sample data from your calendar, customer list or point of sale as CSV, Excel or read-only access.',
       },
       {
         title: '1 senior operations PIC',
@@ -197,7 +197,7 @@ const COPY = {
     ] satisfies TierRow[],
     s4: 'What You Do NOT Need to Prepare',
     notNeeded: [
-      'No need to replace your legacy ERP/POS — Kuon 1 layers on top of the systems already running.',
+      'Keep the apps you use today, including your calendar, point of sale or ERP.',
       'No need to hire a data-scientist team — one senior operations PIC is enough for the 2-week pilot.',
       'No need to send confidential data to overseas public AI services — everything processes on your private server.',
     ],

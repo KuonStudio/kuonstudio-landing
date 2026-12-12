@@ -1,7 +1,7 @@
 import Navbar from '@/components/Navbar';
 import HeroSection from '@/components/HeroSection';
 import { ServicesSection, PackagesSection, ProcessSection } from '@/components/StudioSections';
-import ProcurementAgentDemo from '@/components/ProcurementAgentDemo';
+import AgentFlowDemo from '@/components/AgentFlowDemo';
 import RoiCalculator from '@/components/RoiCalculator';
 import CasesPreviewSection from '@/components/CasesPreviewSection';
 import ProdukSection from '@/components/WorkSection';
@@ -26,8 +26,8 @@ const Index = () => {
 
       <main id="main" tabIndex={-1}>
         <HeroSection />
+        <AgentFlowDemo />
         <ServicesSection />
-        <ProcurementAgentDemo />
         <PackagesSection />
         <RoiCalculator />
         <ProcessSection />

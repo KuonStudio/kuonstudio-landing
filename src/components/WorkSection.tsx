@@ -4,14 +4,14 @@ import KuonHeroChat from '@/components/KuonHeroChat';
 const COPY = {
   id: {
     title: 'Coba Kuon 1 langsung',
-    lead: 'Tanya hitungan, tempel tabel, atau lampirkan file — tanpa daftar. Untuk data perusahaan, Kuon 1 dipasang di server Anda sendiri.',
+    lead: 'Minta Kuon 1 menyusun balasan, merangkum ulasan, atau menghitung penawaran. Gunakan data contoh untuk demo publik ini.',
     selisikName: 'Selisik',
     selisikDesc:
       'Produk Kuon Studio untuk pemeriksaan dokumen dan pencocokan. Detail kemampuannya dibahas sesuai kebutuhan Anda.',
   },
   en: {
     title: 'Try Kuon 1 live',
-    lead: 'Ask a calculation, paste a table, or attach a file — no sign-up. For company data, Kuon 1 runs on your own server.',
+    lead: 'Ask Kuon 1 to draft a reply, summarize reviews or calculate a quote. Use sample data for this public demo.',
     selisikName: 'Selisik',
     selisikDesc:
       'A Kuon Studio product for document checking and matching. Detailed capabilities are discussed against your needs.',

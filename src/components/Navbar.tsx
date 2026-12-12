@@ -4,12 +4,12 @@ import { useLang, useCopy } from '@/lib/i18n';
 const COPY = {
   id: {
     cta: 'Kontak',
-    cases: 'Riset Kasus',
+    cases: 'Riset kasus',
     casesShort: 'Kasus',
     langLabel: 'Bahasa',
     links: [
+      { label: 'Cara kerja', href: '#contoh' },
       { label: 'Layanan', href: '#layanan' },
-      { label: 'Contoh', href: '#contoh' },
       { label: 'Harga', href: '#paket' },
     ],
   },
@@ -19,8 +19,8 @@ const COPY = {
     casesShort: 'Cases',
     langLabel: 'Language',
     links: [
+      { label: 'How it works', href: '#contoh' },
       { label: 'Services', href: '#layanan' },
-      { label: 'Example', href: '#contoh' },
       { label: 'Pricing', href: '#paket' },
     ],
   },

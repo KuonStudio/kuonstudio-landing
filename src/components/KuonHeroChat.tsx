@@ -62,9 +62,9 @@ const COPY = {
     contextLimitMsg: 'Percakapan terlalu panjang. Klik Reset untuk mulai baru.',
     genericErrorMsg: 'Kuon 1 belum bisa menjawab sekarang. Silakan coba lagi.',
     presetsGeneral: [
-      { label: 'Presiden Indonesia sekarang', prompt: 'Siapa presiden Indonesia sekarang?' },
-      { label: 'Kamu model AI apa?', prompt: 'Kamu model AI apa?' },
-      { label: 'Tren AI lokal 2026', prompt: 'Ringkas tren AI lokal 2026' },
+      { label: 'Balas keluhan', prompt: 'Pelanggan menulis, “Paket saya terlambat dua hari.” Buat balasan singkat yang meminta nomor pesanan tanpa menjanjikan tanggal tiba.' },
+      { label: 'Rangkum ulasan', prompt: 'Ulasan kedai: “Kopinya enak, tapi antre lama”, “Kasirnya ramah”, “Menunggu 25 menit untuk satu latte”. Ringkas keluhan yang berulang dan sarankan satu tindakan.' },
+      { label: 'Hitung penawaran', prompt: 'Pelanggan memesan 40 nasi kotak seharga Rp45.000 per kotak. Hitung totalnya dan buat penawaran singkat. Ongkir belum termasuk.' },
     ],
     presetsBusiness: [
       {
@@ -122,9 +122,9 @@ const COPY = {
     contextLimitMsg: 'Conversation too long. Click Clear to start fresh.',
     genericErrorMsg: 'Kuon 1 could not answer right now. Please try again.',
     presetsGeneral: [
-      { label: 'Current Indonesian president', prompt: 'Who is the current president of Indonesia?' },
-      { label: 'What model are you?', prompt: 'What model are you?' },
-      { label: 'Local AI trends 2026', prompt: 'Summarize local AI trends in 2026' },
+      { label: 'Reply to a complaint', prompt: 'A customer says, “My parcel is two days late.” Draft a short reply asking for the order number without promising a delivery date.' },
+      { label: 'Summarize reviews', prompt: 'Café reviews: “Great coffee but a long queue”, “Friendly cashier”, “Waited 25 minutes for one latte”. Summarize the recurring complaint and suggest one action.' },
+      { label: 'Calculate a quote', prompt: 'A customer wants 40 boxed lunches at Rp45,000 each. Calculate the total and draft a short quote. Delivery is not included.' },
     ],
     presetsBusiness: [
       {

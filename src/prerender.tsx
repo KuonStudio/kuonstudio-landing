@@ -26,7 +26,7 @@ export const PRERENDER_ROUTES: PrerenderRoute[] = [
     path: "/kasus",
     title: "Riset Kasus — Kuon Studio",
     description:
-      "Dua belas dossier riset AI lokal untuk operasional bisnis: rekonsiliasi faktur, tutup buku, food cost, kontrak vendor, triase WhatsApp, logistik, rekam medis, dan pengetahuan staf — dengan ACC staf dan server internal.",
+      "Pelajari 12 contoh penggunaan agen AI untuk layanan pelanggan, ritel, SDM, klinik, logistik, keuangan, dan pemeriksaan kontrak.",
   },
   { path: "/mulai", title: START_META.id.title, description: START_META.id.description },
   ...BUSINESS_CASES.map((item) => ({

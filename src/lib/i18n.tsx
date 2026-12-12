@@ -8,12 +8,12 @@ export const HOME_META: Record<Lang, { title: string; description: string }> = {
   id: {
     title: 'Kuon Studio — Agentic AI Engineering & Integration Studio',
     description:
-      'Studio AI engineering di Jakarta: Document Intelligence, Business Agents, dan Private AI terintegrasi ERP/POS. Staf tetap menyetujui, hasil diukur dari jam yang dihemat.',
+      'Kuon Studio membangun agen AI untuk penjualan, layanan pelanggan, reservasi, dan SDM. Coba enam simulasi dan lihat kapan tim Anda mengambil keputusan.',
   },
   en: {
     title: 'Kuon Studio — Agentic AI Engineering & Integration Studio',
     description:
-      'AI engineering studio in Jakarta: Document Intelligence, Business Agents, and Private AI integrated with your ERP/POS. Staff hold approval; results are measured in hours saved.',
+      'Kuon Studio builds AI agents for sales, customer support, bookings and HR. Try six simulations and see when your team makes the call.',
   },
 };
 

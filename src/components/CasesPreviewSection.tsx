@@ -4,14 +4,13 @@ import { getFeaturedCases, sectorLabelFor } from '@/data/businessCases';
 
 const COPY = {
   id: {
-    title: 'Masalah nyata yang bisa kami bantu selesaikan',
-    intro:
-      'Dua belas riset kasus dari pekerjaan sehari-hari — faktur, stok, komplain, sampai rekam medis.',
-    seeAll: 'Lihat semua 12 riset →',
+    title: 'Contoh lain dari berbagai bidang usaha',
+    intro: 'Lihat data yang dibutuhkan, langkah kerja agen, dan keputusan yang tetap di tangan tim Anda.',
+    seeAll: 'Lihat 12 contoh kasus →',
   },
   en: {
-    title: 'Real problems we can help you solve',
-    intro: 'Twelve researched cases from everyday work — invoices, stock, complaints, medical records.',
+    title: 'More examples across industries',
+    intro: 'Explore the data each workflow needs, the steps the agent takes and what your team decides.',
     seeAll: 'See all 12 cases →',
   },
 };

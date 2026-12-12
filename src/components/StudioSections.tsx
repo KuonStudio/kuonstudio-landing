@@ -28,38 +28,38 @@ const SERVICES_COPY: Record<'id' | 'en', {
   note: string;
 }> = {
   id: {
-    title: 'Apa yang ingin Anda permudah?',
-    intro: 'Pilih layanan sesuai kebutuhan tim Anda. Harga berikut adalah perkiraan untuk proyek penuh.',
+    title: 'Layanan untuk tim Anda',
+    intro: 'Kami menyesuaikan alur kerja dengan aplikasi dan aturan tim Anda. Berikut perkiraan biaya untuk proyek penuh.',
     examplesSummary: 'Contoh pekerjaan',
     rows: [
       {
-        name: 'Kuon Document Intelligence',
-        price: 'Rp5–20 juta / proyek',
-        desc: 'Temukan selisih harga atau jumlah barang tanpa memeriksa setiap baris tagihan secara manual.',
+        name: 'Kuon Business Agents',
+        price: 'Rp10–40 juta / proyek',
+        desc: 'Hubungkan WhatsApp, email, dan kalender agar setiap permintaan punya tindak lanjut.',
         examples: [
-          'Invoice vs PO vs surat jalan',
-          'Ekstraksi kontrak dan penawaran vendor',
-          'Cek kelengkapan formulir dan berkas',
+          'Penawaran dan pengingat untuk tim penjualan',
+          'Jadwal kunjungan pelanggan',
+          'Laporan keluhan per cabang',
         ],
       },
       {
-        name: 'Kuon Business Agents',
-        price: 'Rp10–40 juta / proyek',
-        desc: 'Ubah percakapan dan email menjadi rekap harian atau draf balasan yang siap diperiksa tim Anda.',
+        name: 'Kuon Document Intelligence',
+        price: 'Rp5–20 juta / proyek',
+        desc: 'Temukan berkas yang kurang, tenggat kontrak, atau selisih tagihan tanpa membaca setiap halaman.',
         examples: [
-          'Rekap harian dari chat dan email',
-          'Tanya-jawab SOP dan katalog, dengan sumber',
-          'Draf balasan dan ringkasan data',
+          'Cek kelengkapan formulir pendaftaran',
+          'Ringkasan kontrak dan tanggal perpanjangan',
+          'Pencocokan tagihan, pesanan, dan surat jalan',
         ],
       },
       {
         name: 'Kuon Private AI',
         price: 'Rp25–100 juta+ / proyek',
-        desc: 'Jalankan AI di server Anda. Atur dokumen yang boleh diakses setiap tim atau cabang.',
+        desc: 'Jalankan AI di server Anda. Setiap tim bisa mencari jawaban dari dokumen yang boleh mereka baca.',
         examples: [
           'Pasang di server kantor atau VPS privat Anda',
-          'Hak akses per tim dan gateway API',
-          'Pemantauan dan log berkala',
+          'Pencarian panduan kerja dengan rujukan sumber',
+          'Pengaturan akses dan riwayat penggunaan',
         ],
       },
     ],
@@ -67,38 +67,38 @@ const SERVICES_COPY: Record<'id' | 'en', {
     note: 'Lingkup disepakati dulu sebelum dikerjakan. Perangkat keras server di luar harga Private AI.',
   },
   en: {
-    title: 'What would you like to simplify?',
-    intro: 'Choose a service for your team. These prices are estimates for a full project.',
+    title: 'Services for your team',
+    intro: 'We build around your existing apps and business rules. These estimates cover a full project.',
     examplesSummary: 'Example jobs',
     rows: [
       {
-        name: 'Kuon Document Intelligence',
-        price: 'Rp5–20M / project',
-        desc: 'Spot price and quantity discrepancies without checking every invoice line by hand.',
+        name: 'Kuon Business Agents',
+        price: 'Rp10–40M / project',
+        desc: 'Connect WhatsApp, email and calendars so your team can follow up on every request.',
         examples: [
-          'Invoice vs PO vs delivery note',
-          'Contract and vendor-quote extraction',
-          'Form and file completeness checks',
+          'Sales quotes and follow-up reminders',
+          'Customer appointment scheduling',
+          'Complaint reports by location',
         ],
       },
       {
-        name: 'Kuon Business Agents',
-        price: 'Rp10–40M / project',
-        desc: 'Turn chats and emails into daily reports or draft replies for your team to review.',
+        name: 'Kuon Document Intelligence',
+        price: 'Rp5–20M / project',
+        desc: 'Spot missing files, contract deadlines or invoice discrepancies without reading every page.',
         examples: [
-          'Daily recaps from chat and email',
-          'SOP and catalog Q&A, with sources',
-          'Reply drafts and data summaries',
+          'Registration completeness checks',
+          'Contract summaries and renewal dates',
+          'Invoice, order and delivery note matching',
         ],
       },
       {
         name: 'Kuon Private AI',
         price: 'Rp25–100M+ / project',
-        desc: 'Run AI on your own server. Choose which documents each team or branch can access.',
+        desc: 'Run AI on your own server. Each team can find answers in the documents they have permission to read.',
         examples: [
           'Install on your office server or private VPS',
-          'Per-team access rights and API gateway',
-          'Monitoring and periodic logs',
+          'Handbook search with source references',
+          'Access controls and usage history',
         ],
       },
     ],
@@ -129,12 +129,12 @@ const PACKAGES_COPY: Record<'id' | 'en', {
       {
         name: 'AI Business Automation',
         price: 'Rp8–20 juta / proyek',
-        desc: 'Satu alur kerja utuh: API, basis pengetahuan, persetujuan staf, dokumentasi.',
+        desc: 'Satu alur kerja lengkap, dari permintaan masuk hingga persetujuan staf, beserta panduan penggunaan.',
       },
       {
         name: 'Custom Agentic AI System',
         price: 'Rp25–75 juta+ / proyek',
-        desc: 'Sistem khusus ERP/POS dan aplikasi internal Anda, di server privat.',
+        desc: 'Agen AI di server privat menghubungkan pekerjaan lintas tim, dari penjualan hingga layanan pelanggan.',
       },
       {
         name: 'AI Managed Services',
@@ -159,12 +159,12 @@ const PACKAGES_COPY: Record<'id' | 'en', {
       {
         name: 'AI Business Automation',
         price: 'Rp8–20M / project',
-        desc: 'One complete workflow: API, knowledge base, staff approval, documentation.',
+        desc: 'One complete workflow from incoming request to staff approval, with a user guide.',
       },
       {
         name: 'Custom Agentic AI System',
         price: 'Rp25–75M+ / project',
-        desc: 'A custom system for your ERP/POS and internal apps, on a private server.',
+        desc: 'AI agents on a private server coordinate work across teams, from sales to customer support.',
       },
       {
         name: 'AI Managed Services',

@@ -11,19 +11,19 @@ const COPY = {
       'Satu contoh tanpa data rahasia',
     ],
     wa: 'Chat lewat WhatsApp',
-    waText: 'Halo Kuon Studio, saya ingin membahas satu pekerjaan berulang di perusahaan kami untuk diotomasi dengan AI privat.',
+    waText: 'Halo Kuon Studio, saya ingin membahas pekerjaan rutin yang bisa dibantu agen AI.',
     email: 'Email',
   },
   en: {
     title: 'Which task takes up too much of your time?',
     body: 'Share these three things, and we will reply with the first pilot steps:',
     points: [
-      'What the job is — documents, recaps, or matching',
+      'Which task you want to simplify',
       'How often it happens — times per day or week',
       'One example — just an example, no confidential data',
     ],
     wa: 'Chat on WhatsApp',
-    waText: 'Hi Kuon Studio, I would like to discuss one repetitive job at our company to automate with private AI.',
+    waText: 'Hi Kuon Studio, I’d like to discuss a routine task an AI agent could help my team with.',
     email: 'Email',
   },
 };
