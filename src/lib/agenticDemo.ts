@@ -190,6 +190,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
   const payload = (await res.json().catch(() => null)) as (T & { error?: { code?: string; message?: string } }) | null;
   if (!payload) throw new DemoServerUnavailableError();
+  if (payload.error?.code === 'demo_unavailable') throw new DemoServerUnavailableError();
   if (!res.ok) {
     throw new Error(payload.error?.message ?? `HTTP ${res.status}`);
   }

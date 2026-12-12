@@ -190,6 +190,7 @@ async function chatRequest<T extends ChatStateView>(path: string, init?: Request
     return payload;
   }
   if (payload.error?.code === 'chat_session_not_found') throw new ChatSessionExpiredError();
+  if (payload.error?.code === 'demo_unavailable') throw new ChatServerUnavailableError();
   throw new Error(payload.error?.message ?? `HTTP ${res.status}`);
 }
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle, Bot, Check, Cog, Download, FlaskConical, Loader2, Mail, MessageCircle, Play,
-  RotateCcw, Sparkles, Upload, User, Wrench, X,
+  RotateCcw, Sparkles, Upload, User, X,
 } from 'lucide-react';
 import { useCopy, useLang } from '@/lib/i18n';
 import {
@@ -22,17 +22,18 @@ const COPY = {
     retry: 'Periksa lagi',
     serverOffTitle: 'Server demo belum menyala',
     serverOffBody: 'Case by Case butuh sandbox lokal. Jalankan perintah ini di terminal, lalu tekan “Periksa lagi”:',
+    serverOffBodyProd: 'Server demo Case by Case sedang tidak tersedia. Silakan coba lagi nanti — atau hubungi Kuon Studio bila Anda ingin melihat demo ini untuk bisnis Anda.',
     run: 'Jalankan agen',
     running: 'Agen berjalan…',
     reset: 'Sesi baru',
     traceTitle: '2. Jejak langkah agen',
     emptyTrace: 'Belum ada run. Pilih issue di atas, lalu tekan “Jalankan agen”. Agen akan berhenti di draf untuk menunggu keputusan Anda.',
-    detailTitle: 'Sumber data dan hasil tool',
+    detailTitle: 'Detail teknis langkah ini',
     noStep: 'Pilih langkah pada jejak untuk melihat argumen dan hasil tool-nya.',
     argsLabel: 'Argumen tool',
     resultLabel: 'Hasil tool',
     noteLabel: 'Catatan langkah',
-    draftTitle: '3. Draf aksi dari agen',
+    draftTitle: '3. Periksa draf & putuskan',
     draftHint: 'Anda boleh mengedit teks di bawah ini sebelum menyetujui. Setelah disetujui, teks inilah yang “terkirim” sebagai simulasi.',
     draftEmpty: 'Draf akan muncul di sini setelah agen selesai memeriksa data.',
     awaitingBadge: 'Menunggu keputusan Anda',
@@ -89,6 +90,22 @@ const COPY = {
       awaiting_approval: 'Menunggu keputusan', executing: 'Mengeksekusi simulasi',
       done: 'Selesai', escalated: 'Di-eskalasikan', failed: 'Gagal',
     } as Record<RunState, string>,
+    tools: {
+      cek_status_order: 'Memeriksa status pesanan',
+      cek_resi: 'Melacak pengiriman',
+      cari_katalog: 'Mencari menu di katalog',
+      hitung_penawaran: 'Menghitung penawaran',
+      cek_slot_produksi: 'Memeriksa kapasitas dapur',
+      cek_kalender: 'Memeriksa jadwal',
+      cari_slot_kosong: 'Mencari slot kosong',
+      cari_panduan: 'Mencari jawaban di panduan',
+      cocokkan_dokumen: 'Mencocokkan dokumen',
+      simpan_draf: 'Menyusun draf',
+      buat_tiket: 'Membuat tiket kurir (simulasi)',
+      kirim_pesan_simulasi: 'Mengirim balasan (simulasi)',
+      buat_booking_simulasi: 'Mencatat janji (simulasi)',
+      catat_penerimaan_simulasi: 'Mencatat penerimaan (simulasi)',
+    } as Record<string, string>,
   },
   en: {
     simBadge: 'Real data · internal effects simulated',
@@ -101,17 +118,18 @@ const COPY = {
     retry: 'Check again',
     serverOffTitle: 'Demo server is not on yet',
     serverOffBody: 'Case by Case needs the local sandbox. Run this command in a terminal, then press “Check again”:',
+    serverOffBodyProd: 'The Case by Case demo server is unavailable right now. Please try again later — or contact Kuon Studio if you would like a walkthrough for your business.',
     run: 'Run the agent',
     running: 'Agent is running…',
     reset: 'New session',
     traceTitle: '2. Agent step trace',
     emptyTrace: 'No run yet. Pick an issue above, then press “Run the agent”. The agent will stop at a draft and wait for your decision.',
-    detailTitle: 'Data source and tool result',
+    detailTitle: 'Technical details for this step',
     noStep: 'Select a step in the trace to see its arguments and tool result.',
     argsLabel: 'Tool arguments',
     resultLabel: 'Tool result',
     noteLabel: 'Step note',
-    draftTitle: '3. Action draft from the agent',
+    draftTitle: '3. Review the draft & decide',
     draftHint: 'You can edit the text below before approving. Once approved, this text is what gets “sent” as a simulation.',
     draftEmpty: 'The draft will appear here once the agent finishes checking the data.',
     awaitingBadge: 'Waiting for your decision',
@@ -168,10 +186,27 @@ const COPY = {
       awaiting_approval: 'Waiting for decision', executing: 'Executing simulation',
       done: 'Done', escalated: 'Escalated', failed: 'Failed',
     } as Record<RunState, string>,
+    tools: {
+      cek_status_order: 'Checking order status',
+      cek_resi: 'Tracking the parcel',
+      cari_katalog: 'Searching the catalog',
+      hitung_penawaran: 'Calculating the quote',
+      cek_slot_produksi: 'Checking kitchen capacity',
+      cek_kalender: 'Checking the schedule',
+      cari_slot_kosong: 'Finding free slots',
+      cari_panduan: 'Searching the guide',
+      cocokkan_dokumen: 'Matching documents',
+      simpan_draf: 'Drafting the reply',
+      buat_tiket: 'Creating courier ticket (simulated)',
+      kirim_pesan_simulasi: 'Sending reply (simulated)',
+      buat_booking_simulasi: 'Recording appointment (simulated)',
+      catat_penerimaan_simulasi: 'Recording receipt (simulated)',
+    } as Record<string, string>,
   },
 };
 
 const SERVER_CMD = 'cd /home/esb/project/kuon-agent-demo && npm run dev';
+const IS_PROD = import.meta.env.PROD;
 
 function fmtTime(ts: string, lang: 'id' | 'en'): string {
   return new Date(ts).toLocaleTimeString(lang === 'id' ? 'id-ID' : 'en-US', {
@@ -529,10 +564,12 @@ const AgenticWorkbench = () => {
         {serverOnline === false && (
           <div role="status" className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
             <p className="font-bold">{c.serverOffTitle}</p>
-            <p className="mt-1 max-w-none">{c.serverOffBody}</p>
-            <code className="mt-2 block overflow-x-auto whitespace-nowrap rounded-lg bg-white px-3 py-2 font-mono text-[13px] text-[#0f172a]">
-              {SERVER_CMD}
-            </code>
+            <p className="mt-1 max-w-none">{IS_PROD ? c.serverOffBodyProd : c.serverOffBody}</p>
+            {!IS_PROD && (
+              <code className="mt-2 block overflow-x-auto whitespace-nowrap rounded-lg bg-white px-3 py-2 font-mono text-[13px] text-[#0f172a]">
+                {SERVER_CMD}
+              </code>
+            )}
           </div>
         )}
 
@@ -703,53 +740,54 @@ const AgenticWorkbench = () => {
           {visibleSteps.length === 0 ? (
             <p className="mt-3 max-w-none text-sm leading-relaxed text-[#0f172a]/70">{c.emptyTrace}</p>
           ) : (
-            <ol className="mt-4 space-y-2.5" data-testid="trace-list">
+            <ol className="relative mt-5" data-testid="trace-list">
               {visibleSteps.map((step, idx) => {
                 const inFlight = step.status === 'running';
                 const isSelected = idx === effectiveStepIdx;
+                const isLast = idx === visibleSteps.length - 1;
+                const title = step.tool ? (c.tools[step.tool] ?? c.phases[step.phase]) : c.phases[step.phase];
                 return (
-                  <li key={step.seq}>
+                  <li key={step.seq} className="relative flex gap-3 pb-5 last:pb-0">
+                    {!isLast && (
+                      <span aria-hidden="true" className="absolute left-[15px] top-9 h-[calc(100%-28px)] w-0.5 rounded bg-[#e2e8f0]" />
+                    )}
+                    <span
+                      className={`relative z-10 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ring-4 ring-white ${
+                        step.status === 'error'
+                          ? 'bg-red-100 text-red-700'
+                          : inFlight
+                            ? 'bg-amber-100 text-amber-700'
+                            : 'bg-teal-700 text-white'
+                      }`}
+                      aria-hidden="true"
+                    >
+                      {inFlight ? (
+                        <Loader2 size={15} className="animate-spin" />
+                      ) : step.status === 'error' ? (
+                        <AlertTriangle size={15} />
+                      ) : step.tool ? (
+                        <Check size={15} />
+                      ) : (
+                        <ActorIcon actor={step.actor} />
+                      )}
+                    </span>
                     <button
                       type="button"
                       onClick={() => setSelectedStep(idx)}
                       aria-pressed={isSelected}
-                      className={`flex w-full min-w-0 items-start gap-3 rounded-xl border p-3 text-left transition-colors ${
-                        isSelected ? 'border-[#0f766e] bg-teal-50' : 'border-[#e2e8f0] bg-white hover:border-[#0f766e]/40'
+                      className={`min-w-0 flex-1 rounded-xl px-2 py-1 text-left transition-colors ${
+                        isSelected ? 'bg-teal-50' : 'hover:bg-slate-50'
                       }`}
                     >
-                      <span
-                        className={`mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${
-                          step.status === 'error' ? 'bg-red-100 text-red-700' : 'bg-teal-100 text-[#0f766e]'
-                        }`}
-                        aria-hidden="true"
-                      >
-                        {inFlight ? (
-                          <Loader2 size={14} className="animate-spin" />
-                        ) : step.status === 'error' ? (
-                          <AlertTriangle size={14} />
-                        ) : step.tool ? (
-                          <Wrench size={13} />
-                        ) : (
-                          <ActorIcon actor={step.actor} />
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="text-[15px] font-bold text-[#0f172a]">{title}</span>
+                        {step.actor !== 'agen' && (
+                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600">
+                            {c.actors[step.actor]}
+                          </span>
                         )}
                       </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex flex-wrap items-center gap-1.5">
-                          {step.tool && (
-                            <code className="rounded bg-[#0f172a] px-1.5 py-0.5 font-mono text-[11px] font-bold text-white">
-                              {step.tool}
-                            </code>
-                          )}
-                          <span className="text-[11px] font-bold uppercase tracking-wide text-[#0f172a]/50">
-                            {c.phases[step.phase]}
-                          </span>
-                          <span className="font-mono text-[11px] text-[#0f172a]/45">{fmtTime(step.ts, lang)}</span>
-                        </span>
-                        <span className="mt-1 block break-words text-sm leading-relaxed text-[#0f172a]/85">{step.summary}</span>
-                      </span>
-                      {!inFlight && step.status === 'done' && (
-                        <Check size={16} className="mt-1 shrink-0 text-[#0f766e]" aria-hidden="true" />
-                      )}
+                      <span className="mt-0.5 block break-words text-sm leading-relaxed text-[#0f172a]/70">{step.summary}</span>
                     </button>
                   </li>
                 );
@@ -757,10 +795,15 @@ const AgenticWorkbench = () => {
             </ol>
           )}
 
-          <div className="mt-5 border-t border-[#e2e8f0] pt-4">
-            <h3 className="text-sm font-bold text-[#0f172a]">{c.detailTitle}</h3>
+          <details className="mt-5 border-t border-[#e2e8f0] pt-4">
+            <summary className="flex cursor-pointer flex-wrap items-center gap-2 text-sm font-bold text-[#0f172a]">
+              {c.detailTitle}
+              {selected?.tool && (
+                <code className="rounded bg-[#0f172a] px-1.5 py-0.5 font-mono text-[11px] font-bold text-white">{selected.tool}</code>
+              )}
+            </summary>
             {selected ? (
-              <div className="mt-2 min-w-0">
+              <div className="mt-3 min-w-0">
                 {selected.tool ? (
                   <>
                     <p className="text-xs font-bold uppercase tracking-wide text-[#0f172a]/50">{c.argsLabel}</p>
@@ -780,9 +823,9 @@ const AgenticWorkbench = () => {
                 )}
               </div>
             ) : (
-              <p className="mt-2 text-sm text-[#0f172a]/70">{c.noStep}</p>
+              <p className="mt-3 text-sm text-[#0f172a]/70">{c.noStep}</p>
             )}
-          </div>
+          </details>
         </section>
 
         <section aria-labelledby="demo-draft-title" className="card-studio min-w-0 !p-5 md:!p-6">

@@ -6,6 +6,7 @@ interface Env {
   ASSETS: AssetsFetcher;
   KUON_API_URL?: string;
   KUON_API_KEY?: string;
+  DEMO_API_URL?: string;
 }
 
 interface ChatMessage {
@@ -357,6 +358,36 @@ async function handleChat(request: Request, env: Env): Promise<Response> {
   });
 }
 
+async function handleDemoProxy(request: Request, env: Env, url: URL): Promise<Response> {
+  const base = (env.DEMO_API_URL ?? "").replace(/\/+$/, "");
+  if (!base) {
+    return jsonResponse(
+      { error: { code: "demo_unavailable", message: "Case by Case demo server is not configured." } },
+      503
+    );
+  }
+  const target = `${base}${url.pathname}${url.search}`;
+  const headers = new Headers();
+  const contentType = request.headers.get("Content-Type");
+  if (contentType) headers.set("Content-Type", contentType);
+  const init: RequestInit = { method: request.method, headers, redirect: "manual" };
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    init.body = await request.arrayBuffer();
+  }
+  try {
+    const upstream = await fetch(target, init);
+    return new Response(upstream.body, {
+      status: upstream.status,
+      headers: new Headers(upstream.headers),
+    });
+  } catch {
+    return jsonResponse(
+      { error: { code: "demo_unavailable", message: "Case by Case demo server is unreachable." } },
+      503
+    );
+  }
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -373,6 +404,10 @@ export default {
         return jsonResponse({ error: { code: "method_not_allowed", message: "Use POST." } }, 405);
       }
       return handleChat(request, env);
+    }
+
+    if (url.pathname.startsWith("/api/demo")) {
+      return handleDemoProxy(request, env, url);
     }
 
     return env.ASSETS.fetch(request);

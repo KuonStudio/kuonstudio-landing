@@ -79,6 +79,7 @@ const COPY = {
     waOpenNote: 'Pilih penerima di WhatsApp, lalu tekan Kirim untuk mengirim pesan.',
     serverOffTitle: 'Server demo belum menyala',
     serverOffBody: 'Ruang kerja ini membaca katalog langsung dari server sandbox lokal. Jalankan perintah ini di terminal, lalu tekan “Coba lagi”:',
+    serverOffBodyProd: 'Server demo Case by Case sedang tidak tersedia. Silakan coba lagi nanti — atau hubungi Kuon Studio bila Anda ingin melihat demo ini untuk bisnis Anda.',
     retry: 'Coba lagi',
     loading: 'Memuat ruang kerja…',
     sessionNote: 'Data contoh · Perubahan hanya berlaku di sesi ini.',
@@ -148,6 +149,7 @@ const COPY = {
     waOpenNote: 'Choose a recipient in WhatsApp, then tap Send to share the message.',
     serverOffTitle: 'Demo server is not on',
     serverOffBody: 'This workspace reads the catalog live from the local sandbox server. Run this command in a terminal, then press “Try again”:',
+    serverOffBodyProd: 'The Case by Case demo server is unavailable right now. Please try again later — or contact Kuon Studio if you would like a walkthrough for your business.',
     retry: 'Try again',
     loading: 'Loading workspace…',
     sessionNote: 'Sample data · Changes only apply to this session.',
@@ -158,6 +160,7 @@ const SESSION_KEY = 'kuon_demo_chat_session';
 const UNITS = ['kotak', 'box', 'porsi', 'paket', 'pax', 'cup', 'orang'];
 const CATEGORIES = ['Nasi kotak', 'Snack box', 'Prasmanan', 'Tumpeng', 'Paket meeting', 'Bento anak', 'Salad & buah', 'Bubur & sarapan', 'Paket nasi'];
 const SERVER_CMD = 'cd /home/esb/project/kuon-agent-demo && PORT=8790 npm run dev';
+const IS_PROD = import.meta.env.PROD;
 
 const CASE_ICONS: Record<CaseId, LucideIcon> = {
   'chat-katering': ChefHat,
@@ -1086,8 +1089,8 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
         <div className="max-w-md text-center">
           <AlertTriangle size={28} className="mx-auto text-amber-700" aria-hidden="true" />
           <h2 className="mt-3 text-lg font-bold text-amber-950">{c.serverOffTitle}</h2>
-          <p className="mt-1.5 text-sm leading-relaxed text-amber-950/85">{c.serverOffBody}</p>
-          <code className="mt-3 block overflow-x-auto whitespace-nowrap rounded-lg bg-white px-3 py-2 font-mono text-[13px] text-[#0f172a]">{SERVER_CMD}</code>
+          <p className="mt-1.5 text-sm leading-relaxed text-amber-950/85">{IS_PROD ? c.serverOffBodyProd : c.serverOffBody}</p>
+          {!IS_PROD && <code className="mt-3 block overflow-x-auto whitespace-nowrap rounded-lg bg-white px-3 py-2 font-mono text-[13px] text-[#0f172a]">{SERVER_CMD}</code>}
           <button type="button" onClick={() => void init(true)} className="mt-4 rounded-full bg-[#0f766e] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#115e59]">
             {c.retry}
           </button>
