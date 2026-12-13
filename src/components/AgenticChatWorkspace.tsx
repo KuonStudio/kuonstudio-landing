@@ -1144,13 +1144,13 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
 
           <div className="flex flex-wrap gap-1.5 border-b border-[#e7e2d9] bg-white px-3 py-2 sm:px-4 [@media(max-height:700px)]:py-1.5" data-testid="context-chips" aria-label={lang === 'id' ? 'Pilih pekerjaan' : 'Choose a job'}>
             <button type="button" data-testid="context-chip-all" aria-pressed={context === 'all'} onClick={() => selectContext('all')} disabled={busy}
-              className={`rounded-full px-2 py-1.5 text-xs font-bold transition-colors disabled:opacity-50 sm:px-3 [@media(max-height:700px)]:py-1 ${context === 'all' ? 'bg-[#0f766e] text-white' : 'border border-teal-700/30 bg-white text-teal-800 hover:bg-teal-50'}`}>
+              className={`shrink-0 whitespace-nowrap rounded-full px-2 py-1.5 text-xs font-bold transition-colors disabled:opacity-50 sm:px-3 [@media(max-height:700px)]:py-1 ${context === 'all' ? 'bg-[#0f766e] text-white' : 'border border-teal-700/30 bg-white text-teal-800 hover:bg-teal-50'}`}>
               {lang === 'id' ? 'Semua' : 'All'}
             </button>
             {(state?.cases ?? []).map((cs) => (
               <button key={cs.id} type="button" data-testid={`context-chip-${cs.id}`} aria-pressed={context === cs.id} onClick={() => selectContext(cs.id)} disabled={busy}
                 aria-label={cs.title[lang]}
-                className={`rounded-full px-2 py-1.5 text-xs font-bold transition-colors disabled:opacity-50 sm:px-3 [@media(max-height:700px)]:py-1 ${context === cs.id ? 'bg-[#0f766e] text-white' : 'border border-teal-700/30 bg-white text-teal-800 hover:bg-teal-50'}`}>
+                className={`shrink-0 whitespace-nowrap rounded-full px-2 py-1.5 text-xs font-bold transition-colors disabled:opacity-50 sm:px-3 [@media(max-height:700px)]:py-1 ${context === cs.id ? 'bg-[#0f766e] text-white' : 'border border-teal-700/30 bg-white text-teal-800 hover:bg-teal-50'}`}>
                 {cs.id === 'pengadaan-restoran' ? (lang === 'id' ? 'Pengadaan' : 'Procurement') : cs.id === 'ulasan-kedai-kopi' ? (lang === 'id' ? 'Ulasan' : 'Reviews') : cs.title[lang]}
               </button>
             ))}
@@ -1181,17 +1181,17 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
           )}
 
           {state && (state.recommendations?.length ?? 0) > 0 && (
-            <div className="flex max-h-[31%] flex-col gap-1.5 overflow-y-auto px-3.5 pb-2 sm:px-4 [@media(max-height:700px)]:gap-1 [@media(max-height:700px)]:pb-1.5" data-testid="chat-recommendations" aria-label={lang === 'id' ? 'Rekomendasi dari data contoh' : 'Recommendations from sample data'}>
+            <div className={`flex ${messages.length === 1 ? 'max-h-[48%]' : 'max-h-[31%]'} flex-col gap-1.5 overflow-y-auto px-3.5 pb-2 sm:px-4 [@media(max-height:700px)]:gap-1 [@media(max-height:700px)]:pb-1.5`} data-testid="chat-recommendations" aria-label={lang === 'id' ? 'Rekomendasi dari data contoh' : 'Recommendations from sample data'}>
               <p className="text-xs font-bold text-slate-600">
                 {lang === 'id'
-                  ? (messages.length === 1 ? 'Saran dari data contoh' : 'Langkah berikutnya')
-                  : (messages.length === 1 ? 'Suggestions from sample data' : 'Next steps')}
+                  ? (messages.length === 1 ? 'Mulai dari sini · data contoh' : 'Langkah berikutnya')
+                  : (messages.length === 1 ? 'Start here · sample data' : 'Next steps')}
               </p>
               {(state.recommendations ?? []).map((r2, i) => (
                 <button key={r2.id} type="button" data-testid="chat-recommendation" onClick={() => onRecommendation(r2.actionId)} disabled={busy}
-                  className={`w-full min-w-0 rounded-xl border px-3 py-2 text-left transition-colors disabled:opacity-50 ${i === 0 && messages.length === 1 ? 'border-teal-700 bg-teal-700 text-white hover:bg-teal-800' : 'border-teal-700/30 bg-white text-teal-800 hover:bg-teal-50'}`}>
+                  className={`min-h-11 w-full min-w-0 rounded-xl border px-3 py-2 text-left transition-colors disabled:opacity-50 ${i === 0 && messages.length === 1 ? 'border-teal-700 bg-teal-700 text-white hover:bg-teal-800' : 'border-teal-700/30 bg-white text-teal-800 hover:bg-teal-50'}`}>
                   <span className="flex items-center gap-1.5 text-[13px] font-bold"><Sparkles size={13} className="shrink-0" aria-hidden="true" /><span className="min-w-0 break-words">{r2.label}</span></span>
-                  {r2.detail && <span className={`mt-0.5 pl-[19px] text-xs leading-snug ${i === 0 && messages.length === 1 ? 'block text-teal-50 [@media(max-height:700px)]:hidden' : 'hidden text-slate-600 [@media(min-height:850px)]:block'}`}>{r2.detail}</span>}
+                  {r2.detail && <span className={`mt-0.5 pl-[19px] text-xs leading-snug ${i === 0 || messages.length === 1 ? 'block [@media(max-height:700px)]:hidden' : 'hidden [@media(min-height:850px)]:block'} ${i === 0 && messages.length === 1 ? 'text-teal-50' : 'text-slate-600'}`}>{r2.detail}</span>}
                 </button>
               ))}
             </div>

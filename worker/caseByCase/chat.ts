@@ -435,8 +435,8 @@ function baseProductionFromPack(): Record<string, { capacity: number; booked: nu
 
 function welcomeText(lang: Lang): string {
   return lang === 'id'
-    ? 'Halo, saya Kuon. Mau kerjakan apa? Pilih saran di bawah atau tulis pesan Anda.'
-    : 'Hi, I’m Kuon. What would you like to do? Pick a suggestion below or type a message.';
+    ? 'Halo, saya Kuon. Semua ini data contoh dan tidak ada yang terkirim otomatis. Ketuk satu pemeriksaan di bawah, atau tulis pesan Anda — langkah berikutnya menunggu persetujuan Anda.'
+    : 'Hi, I’m Kuon. This is all sample data and nothing is sent automatically. Tap a check below, or type a message — the next step waits for your approval.';
 }
 
 export const CONTEXT_META: Record<ChatContext, { title: Record<Lang, string>; greeting: Record<Lang, string> }> = {
@@ -965,11 +965,21 @@ export function computeRecommendations(session: ChatSession, lang: Lang): Recomm
           ll(`Buat tiket kurir #${locked}`, `Create courier ticket #${locked}`),
           ll('Pesanan ini terlambat — tiket simulasi setelah Anda setujui', 'This order is late — simulated ticket after your approval')));
       }
-      const nextLate = check.findings.rows.length ? kel.orders.find((o) => isLateOrder(o, check.asOf) && !session.tokoChecked.includes(o.orderId) && o.orderId !== locked) : undefined;
+      // Prioritaskan pesanan dari komplain pelanggan yang pertama (primary) bila terlambat:
+      // itulah kasus nyata yang terlihat pelanggan, bukan baris CSV pertama yang kebetulan lewat janji.
+      const primary = check.primary && isLateOrder(check.primary, check.asOf) && !session.tokoChecked.includes(check.primary.orderId) && check.primary.orderId !== locked
+        ? check.primary
+        : null;
+      const nextLate = primary ?? (check.findings.rows.length ? kel.orders.find((o) => isLateOrder(o, check.asOf) && !session.tokoChecked.includes(o.orderId) && o.orderId !== locked) : undefined);
       if (nextLate) {
+        const firstName = nextLate.pelanggan.trim().split(/\s+/)[0] ?? '';
+        const isPrimary = check.primary?.orderId === nextLate.orderId;
         out.push(rec(`toko-cek-${nextLate.orderId}`, caseId, `toko:check:${nextLate.orderId}`,
-          ll(`Cek pesanan #${nextLate.orderId}`, `Check order #${nextLate.orderId}`),
-          ll(`${check.lateCount} dari ${kel.orders.length} pesanan terlambat · ${nextLate.kurir}`, `${check.lateCount} late out of ${kel.orders.length} sample orders · ${nextLate.kurir}`)));
+          isPrimary
+            ? ll(`Cek pesanan #${nextLate.orderId} Bu ${firstName}`, `Check Bu ${firstName}'s order #${nextLate.orderId}`)
+            : ll(`Cek pesanan #${nextLate.orderId}`, `Check order #${nextLate.orderId}`),
+          ll(`Terlambat · ${nextLate.kurir}, ${nextLate.kota}. Draf balasan (belum terkirim) + opsi tiket kurir setelah Anda setujui.`,
+            `Late · ${nextLate.kurir}, ${nextLate.kota}. Reply draft (not sent) + courier-ticket option after your approval.`)));
       }
       if (check.lateCount > 0 && !session.lateListViewed) {
         out.push(rec('toko-late-list', caseId, 'toko:late-list',
@@ -987,7 +997,8 @@ export function computeRecommendations(session: ChatSession, lang: Lang): Recomm
         if (session.salonCheckedKeys.includes(key)) continue;
         const label = ll(`Cek jadwal ${r.staf} ${r.hari || ''} ${formatTimeMin(r.jamMin)}`.trim(), `Check ${r.staf}'s ${r.hari || ''} ${formatTimeMin(r.jamMin)} schedule`.trim());
         out.push(rec(`salon-${key}`, caseId, `salon:check:${encodeURIComponent(key)}`, label,
-          ll(`${r.nama || 'Pelanggan'} · ${r.layanan || 'layanan'} — bentrok di data jadwal`, `${r.nama || 'Customer'} · ${r.layanan || 'service'} — clashes in the schedule data`)));
+          ll(`${r.nama || 'Pelanggan'} · bentrok. Slot kosong ${r.staf} dicari; janji dicatat setelah Anda pilih & setujui.`,
+            `${r.nama || 'Customer'} · clash. Free ${r.staf} slots next; recorded only after you pick & approve.`)));
         if (out.length >= 2) break;
       }
       return out.slice(0, 3);
@@ -1067,6 +1078,22 @@ export function computeRecommendations(session: ChatSession, lang: Lang): Recomm
       break;
     }
     if (quoteRec) out.push(quoteRec);
+    // Contoh konkret pertama (input, bukan hasil): permintaan penawaran di bawah minimum
+    // katalog. Item & hari wajib ada di katalog/produksi sesi; minimum dan total baru
+    // muncul dari buildQuote setelah pengguna memilihnya.
+    if (!session.lastCreatedId) {
+      const starterItem = session.catalog.find((c) => normalizeMenuName(c.nama).includes('rendang mini') && normalizeMenuName(c.nama).includes('hemat'));
+      const starterDay = 'Selasa';
+      const starterQty = 20;
+      const prod = session.production[starterDay] ? session.production[starterDay].capacity - session.production[starterDay].booked : 0;
+      if (starterItem && prod >= starterQty) {
+        const chatText = `Buat penawaran ${starterQty} ${starterItem.satuan} ${starterItem.nama} untuk ${starterDay}`;
+        out.unshift(rec('katering-rendang-selasa', 'chat-katering', `katering:quote-chat:${encodeURIComponent(chatText)}`,
+          ll(chatText, `Quote ${starterQty} ${starterItem.satuan} of ${starterItem.nama} for ${starterDay}`),
+          ll(`Harga, minimum, dan sisa ${starterDay} diperiksa. Belum terkirim — berlaku setelah Anda setujui.`,
+            `Price, minimum & remaining ${starterDay} production checked. Not sent — after your approval.`)));
+      }
+    }
     if (session.lastCreatedId) {
       const item = session.catalog.find((c) => c.id === session.lastCreatedId);
       if (item) {
@@ -1086,7 +1113,7 @@ export function computeRecommendations(session: ChatSession, lang: Lang): Recomm
     return out.slice(0, 3);
   };
   if (session.activeContext !== 'all') return perCase(session.activeContext);
-  const order: CaseId[] = ['keluhan-toko-online', 'ulasan-kedai-kopi', 'reservasi-salon', 'pengadaan-restoran', 'chat-katering', 'tanya-sdm'];
+  const order: CaseId[] = ['keluhan-toko-online', 'reservasi-salon', 'chat-katering', 'ulasan-kedai-kopi', 'pengadaan-restoran', 'tanya-sdm'];
   const merged: RecommendationView[] = [];
   for (const c of order) {
     const first = perCase(c)[0];
