@@ -102,8 +102,8 @@ export function keluhanCheck(ds: KeluhanDs, lang: Lang, opts: { orderId?: string
     if (isLateOrder(o, asOf)) {
       const days = Math.max(1, daysBetween(o.tglJanjiKirim, asOf));
       return lang === 'id'
-        ? `Halo ${o.pelanggan}, maaf pesanan #${o.orderId} (${o.barang}) terlambat ${days} hari dari janji kirim ${o.tglJanjiKirim} (kurir ${o.kurir}, ${o.kota}). Kami membuka laporan ke kurir dan mengabari hari ini.`
-        : `Hi ${o.pelanggan}, sorry — order #${o.orderId} (${o.barang}) is ${days} day(s) past its ${o.tglJanjiKirim} promise (via ${o.kurir}, ${o.kota}). We are opening a courier ticket and will update you today.`;
+        ? `Halo ${o.pelanggan}, maaf pesanan #${o.orderId} (${o.barang}) terlambat ${days} hari dari janji kirim ${o.tglJanjiKirim} (kurir ${o.kurir}, ${o.kota}). Kami cek dulu catatan pengirimannya, lalu kabari Anda lagi hari ini.`
+        : `Hi ${o.pelanggan}, sorry — order #${o.orderId} (${o.barang}) is ${days} day(s) past its ${o.tglJanjiKirim} promise (via ${o.kurir}, ${o.kota}). We will check the delivery notes first, then update you again today.`;
     }
     return lang === 'id'
       ? `Halo ${o.pelanggan}, pesanan #${o.orderId} (${o.barang}) berstatus ${o.statusTerakhir} (janji kirim ${o.tglJanjiKirim || '-'}). Kami kabari lagi begitu ada perubahan.`
@@ -242,7 +242,7 @@ export function kateringCheck(ds: KateringDs, lang: Lang, rowIndex = 0): Katerin
       hari: p.day ?? '-',
       harga: p.item ? formatRupiah(p.item.harga) : '-',
       total: total === null ? '-' : formatRupiah(total),
-      status: issues.length ? issues.join('; ') : (lang === 'id' ? 'Siap ditawarkan' : 'Ready to quote'),
+      status: issues.length ? issues.join('; ') : (lang === 'id' ? 'Siap dihitung rinciannya' : 'Ready to price'),
     };
   });
   const primary = parsed[rowIndex] ?? { text: '', qty: null, day: null, item: null };

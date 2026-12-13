@@ -262,7 +262,7 @@ export async function handleDemoRequest(state: DemoState, req: Request): Promise
 
     if (method === 'GET' && action === 'quote/download') {
       if (!session.quote || session.quote.status !== 'approved') {
-        return errorResponse(403, 'approval_required', 'Berkas penawaran baru bisa diunduh setelah pemilik menyetujui penawarannya lewat tombol Setujui.');
+        return errorResponse(403, 'approval_required', 'Berkas rincian harga baru bisa diunduh setelah pemilik menyetujuinya lewat tombol setuju pada kartu.');
       }
       const kind = url.searchParams.get('kind') === 'csv' ? 'csv' : 'md';
       const content = buildQuoteDownload(session, kind);
@@ -271,7 +271,7 @@ export async function handleDemoRequest(state: DemoState, req: Request): Promise
         headers: {
           ...CORS_HEADERS,
           'Content-Type': kind === 'csv' ? 'text/csv; charset=utf-8' : 'text/markdown; charset=utf-8',
-          'Content-Disposition': `attachment; filename="penawaran-dapur-nusantara.${kind}"`,
+          'Content-Disposition': `attachment; filename="rincian-harga-dapur-nusantara.${kind}"`,
           'Cache-Control': 'no-store',
         },
       });
@@ -322,17 +322,17 @@ export async function handleDemoRequest(state: DemoState, req: Request): Promise
 
     if (method === 'POST' && action === 'quote') {
       if (session.activeContext !== 'chat-katering') {
-        return jsonResponse(409, { ok: false, message: 'Penawaran hanya bisa diubah dari konteks Katering. Pindah ke Katering dulu.', ...view() });
+        return jsonResponse(409, { ok: false, message: 'Rincian harga hanya bisa diubah dari konteks Katering. Pindah ke Katering dulu.', ...view() });
       }
       try {
         const body = await readJsonBody(req);
         const quoteAction = body.action;
         const quoteId = typeof body.quoteId === 'string' ? body.quoteId : '';
         if (quoteAction === 'approve') {
-          const result = approveQuote(session, quoteId);
+          const result = approveQuote(session, store, quoteId);
           return jsonResponse(result.status, { ok: result.ok, message: result.message, ...view() });
         } else if (quoteAction === 'revise') {
-          const result = reviseQuote(session, store, quoteId, body.qty, body.day);
+          const result = reviseQuote(session, store, quoteId, body.qty, body.day, body.itemId);
           return jsonResponse(result.status, { ok: result.ok, message: result.message, ...view() });
         } else if (quoteAction === 'cancel') {
           cancelQuote(session);
@@ -348,7 +348,7 @@ export async function handleDemoRequest(state: DemoState, req: Request): Promise
 
     if (method === 'GET' && action === 'artifact') {
       const kind = url.searchParams.get('kind') ?? '';
-      if (!['toko', 'toko-reply', 'salon', 'pengadaan', 'ulasan', 'sdm'].includes(kind) || !session.artifacts.includes(kind)) {
+      if (!['toko', 'toko-reply', 'salon', 'pengadaan', 'ulasan', 'sdm', 'katering'].includes(kind) || !session.artifacts.includes(kind)) {
         return errorResponse(403, 'approval_required', 'Berkas hasil baru tersedia setelah kartunya disetujui.');
       }
       return new Response(buildChatArtifact(session, kind), {

@@ -51,38 +51,46 @@ const COPY = {
     saving: 'Menyimpan…',
     checksTitle: 'Hasil pemeriksaan katalog',
     duplicateWarn: (d: string) => `Nama ini sudah ada: ${d}. Ganti nama sebelum bisa disimpan.`,
-    quoteTitle: 'Penawaran',
-    quoteReadyNote: 'Perbarui penawaran untuk memeriksa perubahan ini.',
-    qTooSmall: (qty: number, u: string, min: number, added: number) => `Anda memilih ${qty} ${u}. Tambah ${added} ${u} lagi agar mencapai minimum ${min} ${u}.`,
-    qTooSmallAlt: (day: string, left: number, u: string, min: number) => `${day} tersisa ${left} ${u}, belum cukup untuk minimum ${min} ${u}.`,
-    qTooSmallNone: (qty: number, u: string, min: number) => `Belum cukup: ${qty} ${u}. Minimal ${min} ${u}, tapi tidak ada hari dengan sisa produksi sebesar itu.`,
+    quoteTitle: 'Rincian harga untuk pelanggan',
+    quoteReadyNote: 'Tekan “Perbarui rincian” untuk memeriksa perubahan ini.',
+    qTooSmall: (qty: number, u: string, min: number, added: number) => `Minimum menu ini ${min} ${u} — pelanggan minta ${qty} ${u}.`,
+    qTooSmallAlt: (day: string, left: number, u: string, min: number) => `${day} tersisa ${left} ${u}, belum cukup untuk minimum ${min} ${u} hari itu.`,
+    qTooSmallNone: (qty: number, u: string, min: number) => `Belum cukup: ${qty} ${u}. Minimum menu ini ${min} ${u}, dan tidak ada hari dengan sisa dapur sebesar itu.`,
     qNoFit: (day: string, left: number, u: string, qty: number) => `${day} tersisa ${left} ${u} — ${qty} ${u} tidak muat hari itu.`,
     qNoFitNone: (day: string, left: number, u: string, qty: number) => `${day} tersisa ${left} ${u} — ${qty} ${u} tidak muat hari itu. Belum ada hari lain yang cukup.`,
+    qStockShort: (qty: number, u: string, nama: string) => `Stok bahan di database demo kurang untuk ${qty} ${u} ${nama}. Menu ini tidak dijanjikan tersedia — pilih menu lain atau tanya pelanggan dulu.`,
     changeToQty: (qty: number, u: string) => `Ubah ke ${qty} ${u}`,
     moveToDay: (day: string) => `Pindah ke ${day}`,
     proposalDetail: (qty: number, u: string, day: string, total: string) => `${qty} ${u} untuk ${day} · Total ${total}`,
     manualEdit: 'Atau pilih jumlah dan hari lain',
-    approveHelper: 'Setujui untuk melihat draf pesan dan mengunduh penawaran. Kuon tidak mengirim pesan otomatis.',
-    qProduct: 'Produk',
+    approveHelper: 'Satu persetujuan memfinalkan draf WA ini. Bukan pesanan jadi, belum terkirim — admin yang mengirim.',
+    approveOfferHelper: 'Satu persetujuan memfinalkan draf balasan ini. Bukan pesanan jadi, belum terkirim — admin yang mengirim.',
+    stockLine: (label: string, avail: string, unit: string, required: number, enough: boolean) => `${label}: tersedia ${avail} ${unit}, butuh ${required} — ${enough ? 'cukup' : 'kurang'}.`,
+    qProduct: 'Menu',
     qQty: 'Jumlah',
     qDay: 'Hari',
     qUnitPrice: 'Harga satuan',
     qTotal: 'Total',
-    qCapacity: (day: string, left: number, cap: number) => `${day} · tersisa ${left} dari ${cap}`,
-    updateQuote: 'Perbarui penawaran',
-    approveQuote: 'Setujui penawaran',
-    cancelQuote: 'Batalkan penawaran',
-    downloadMd: 'Unduh teks',
+    qCapacity: (day: string, left: number, cap: number) => `${day} · sisa dapur ${left} dari ${cap} kotak`,
+    updateQuote: 'Perbarui rincian',
+    approveQuote: 'Setujui & siapkan draf WA',
+    approveOffer: 'Setujui draf balasan',
+    draftPreviewLabel: 'Pratinjau draf balasan untuk pelanggan',
+    editDisclosureTitle: 'Ubah jumlah, menu, atau hari dulu',
+    altMenuButton: (qty: number, u: string) => `Tetap ${qty} ${u} — pakai menu lain`,
+    askCustomerButton: 'Tanya pelanggan dulu',
+    cancelQuote: 'Batalkan rincian',
+    downloadMd: 'Unduh rincian (teks)',
     downloadCsv: 'Unduh CSV',
     waPreviewLabel: 'Draf pesan untuk pelanggan',
     waOpen: 'Buka draf di WhatsApp',
-    waOpenNote: 'Pilih penerima di WhatsApp, lalu tekan Kirim untuk mengirim pesan.',
+    waOpenNote: 'Admin pilih penerima di WhatsApp, lalu tekan Kirim. Draf ini belum terkirim dan bukan pesanan jadi.',
     serverOffTitle: 'Server demo belum menyala',
     serverOffBody: 'Ruang kerja ini membaca katalog langsung dari server sandbox lokal. Jalankan perintah ini di terminal, lalu tekan “Coba lagi”:',
     serverOffBodyProd: 'Server demo Agentic Flow sedang tidak tersedia. Silakan coba lagi nanti — atau hubungi Kuon Studio bila Anda ingin melihat demo ini untuk bisnis Anda.',
     retry: 'Coba lagi',
     loading: 'Memuat ruang kerja…',
-    sessionNote: 'Data contoh · Perubahan hanya berlaku di sesi ini.',
+    sessionNote: 'Semua data contoh demo · hasil hanya di sesi ini.',
   },
   en: {
     assistantName: 'Kuon · Business assistant',
@@ -121,38 +129,46 @@ const COPY = {
     saving: 'Saving…',
     checksTitle: 'Server check results',
     duplicateWarn: (d: string) => `This name already exists: ${d}. Rename it before saving.`,
-    quoteTitle: 'Quote',
-    quoteReadyNote: 'Update the quote to check your changes.',
-    qTooSmall: (qty: number, u: string, min: number, added: number) => `Not enough yet: ${qty} ${u}. Minimum is ${min} ${u} — add ${added} more ${u}.`,
-    qTooSmallAlt: (day: string, left: number, u: string, min: number) => `${day} has ${left} ${u} left — not enough for the ${min} ${u} minimum.`,
-    qTooSmallNone: (qty: number, u: string, min: number) => `Not enough yet: ${qty} ${u}. Minimum is ${min} ${u}, but no day has that much production capacity left.`,
+    quoteTitle: 'Price breakdown for the customer',
+    quoteReadyNote: 'Press “Update breakdown” to check your changes.',
+    qTooSmall: (qty: number, u: string, min: number, added: number) => `This menu's minimum is ${min} ${u} — the customer asked for ${qty} ${u}.`,
+    qTooSmallAlt: (day: string, left: number, u: string, min: number) => `${day} has ${left} ${u} left — not enough for the ${min} ${u} minimum that day.`,
+    qTooSmallNone: (qty: number, u: string, min: number) => `Not enough yet: ${qty} ${u}. This menu's minimum is ${min} ${u}, and no day has that much kitchen capacity left.`,
     qNoFit: (day: string, left: number, u: string, qty: number) => `${day} has ${left} ${u} left — ${qty} ${u} does not fit that day.`,
     qNoFitNone: (day: string, left: number, u: string, qty: number) => `${day} has ${left} ${u} left — ${qty} ${u} does not fit that day. No other day fits either.`,
+    qStockShort: (qty: number, u: string, nama: string) => `Demo-database ingredient stock is short for ${qty} ${u} of ${nama}. This menu is not promised as available — pick another menu or ask the customer first.`,
     changeToQty: (qty: number, u: string) => `Change to ${qty} ${u}`,
     moveToDay: (day: string) => `Move to ${day}`,
     proposalDetail: (qty: number, u: string, day: string, total: string) => `${qty} ${u} for ${day} · Total ${total}`,
     manualEdit: 'Or change the quantity or day yourself',
-    approveHelper: 'Approving prepares this quote for your customer. No message or order has been sent yet.',
-    qProduct: 'Product',
+    approveHelper: 'One approval finalizes this WhatsApp draft. Not a confirmed order, not sent yet — the admin sends it.',
+    approveOfferHelper: 'One approval finalizes this reply draft. Not a confirmed order, not sent yet — the admin sends it.',
+    stockLine: (label: string, avail: string, unit: string, required: number, enough: boolean) => `${label}: ${avail} ${unit} available, ${required} needed — ${enough ? 'enough' : 'short'}.`,
+    qProduct: 'Item',
     qQty: 'Quantity',
     qDay: 'Day',
     qUnitPrice: 'Unit price',
     qTotal: 'Total',
     qCapacity: (day: string, left: number, cap: number) => `Remaining ${day} capacity: ${left} of ${cap} boxes`,
-    updateQuote: 'Update quote',
-    approveQuote: 'Approve quote',
-    cancelQuote: 'Cancel quote',
-    downloadMd: 'Download text',
+    updateQuote: 'Update breakdown',
+    approveQuote: 'Approve & prepare WhatsApp draft',
+    approveOffer: 'Approve the reply draft',
+    draftPreviewLabel: 'Preview of the reply draft for the customer',
+    editDisclosureTitle: 'Change quantity, menu, or day first',
+    altMenuButton: (qty: number, u: string) => `Stay at ${qty} ${u} — use another menu`,
+    askCustomerButton: 'Ask the customer first',
+    cancelQuote: 'Cancel breakdown',
+    downloadMd: 'Download breakdown (text)',
     downloadCsv: 'Download CSV',
     waPreviewLabel: 'Message preview for your customer',
     waOpen: 'Open draft in WhatsApp',
-    waOpenNote: 'Choose a recipient in WhatsApp, then tap Send to share the message.',
+    waOpenNote: 'The admin picks a recipient in WhatsApp, then taps Send. This draft is not sent yet and is not a confirmed order.',
     serverOffTitle: 'Demo server is not on',
     serverOffBody: 'This workspace reads the catalog live from the local sandbox server. Run this command in a terminal, then press “Try again”:',
     serverOffBodyProd: 'The Agentic Flow demo server is unavailable right now. Please try again later — or contact Kuon Studio if you would like a walkthrough for your business.',
     retry: 'Try again',
     loading: 'Loading workspace…',
-    sessionNote: 'Sample data · Changes only apply to this session.',
+    sessionNote: 'All demo sample data · results stay in this session.',
   },
 };
 
@@ -174,6 +190,16 @@ const CASE_ICONS: Record<CaseId, LucideIcon> = {
 function enUnit(u: string): string {
   const map: Record<string, string> = { kotak: 'boxes', box: 'boxes', porsi: 'portions', paket: 'packages', pax: 'pax', cup: 'cups', orang: 'people' };
   return map[u] ?? u;
+}
+
+const DAY_EN_FE: Record<string, string> = {
+  Senin: 'Monday', Selasa: 'Tuesday', Rabu: 'Wednesday', Kamis: 'Thursday',
+  Jumat: 'Friday', Sabtu: 'Saturday', Minggu: 'Sunday',
+};
+/** Betulkan nama hari ID → EN hanya untuk tampilan; nilai data tetap ID. */
+function locDayText(lang: string, text: string): string {
+  if (lang === 'id') return text;
+  return text.replace(/\b(Senin|Selasa|Rabu|Kamis|Jumat|Sabtu|Minggu)\b/g, (m) => DAY_EN_FE[m] ?? m);
 }
 
 function formatIdNumber(value: string): string {
@@ -302,7 +328,8 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
     // false): sebelum itu kartu masih ter-render dalam layout "berubah" yang
     // lebih pendek, sehingga pengukuran gulirnya meleset.
     if (busy || quoteChanged || !quote || quote.messageId !== lastMessageId) return;
-    scrollCardInContainer(quoteCardRef.current, quote.status === 'needs_attention' ? 'start' : 'end');
+    // Urutan kartu: ringkasan cek → pratinjau draf → tombol setuju utama. Mulai dari atas agar ketiganya terlihat.
+    scrollCardInContainer(quoteCardRef.current, quote.status === 'approved' ? 'end' : 'start');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quoteKey, busy, quoteQty, quoteDay, lastMessageId, mobileTab]);
 
@@ -377,7 +404,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
     if (!state || !quote || busy) return;
     const qty = Number(quoteQty);
     if (!/^\d{1,6}$/.test(quoteQty) || qty < 1) {
-      setNotice(lang === 'id' ? 'Jumlah penawaran wajib angka bulat positif.' : 'Quote quantity must be a positive whole number.');
+      setNotice(lang === 'id' ? 'Jumlah rincian wajib angka bulat positif.' : 'Breakdown quantity must be a positive whole number.');
       return;
     }
     void runChat(() => reviseChatQuote(state.sessionId, quote.id, qty, quoteDay));
@@ -385,9 +412,16 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
 
   // Usulan perbaikan dari kartu: revisi draf yang sama di server, tidak menyetujui,
   // dan tidak menambah pesan perintah buatan ke riwayat chat.
-  const onApplyProposal = (qty: number, day: string) => {
+  const onApplyProposal = (qty: number, day: string, itemId?: string) => {
     if (!state || !quote || busy || quoteChanged || quote.status === 'approved') return;
-    void runChat(() => reviseChatQuote(state.sessionId, quote.id, qty, day));
+    void runChat(() => reviseChatQuote(state.sessionId, quote.id, qty, day, itemId));
+  };
+
+  const onAskCustomer = () => {
+    if (!state || !quote || busy || quote.status === 'approved') return;
+    sendText(lang === 'id'
+      ? `Siapkan pesan untuk tanya pelanggan soal ${quote.qty} ${quote.satuan ?? 'kotak'} ${quote.nama}`
+      : `Prepare a message asking the customer about ${quote.qty} ${enUnit(quote.satuan ?? 'kotak')} of ${quote.nama}`);
   };
 
   const onApproveQuote = () => {
@@ -583,7 +617,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
             <label htmlFor="draft-satuan" className={labelCls}>{c.fUnit}</label>
             <select id="draft-satuan" data-testid="draft-satuan" className={fieldCls} value={draftForm.satuan} disabled={busy}
               onChange={(e) => setDraftForm({ ...draftForm, satuan: e.target.value })}>
-              {UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
+              {UNITS.map((u) => <option key={u} value={u}>{lang === 'id' ? u : enUnit(u)}</option>)}
             </select>
           </div>
           <div>
@@ -649,17 +683,36 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
         .sort((a, b) => b.remaining - a.remaining || state.production.indexOf(a) - state.production.indexOf(b))
       : [];
     const proposalDay = needsFix ? (quote.remaining >= neededQty ? quote.day : altDays[0]?.day ?? null) : null;
-    const proposal = proposalDay ? { qty: neededQty, day: proposalDay, total: quote.harga * neededQty } : null;
+    const stockOkForProposal = neededQty === quote.qty ? quote.stockOk !== false : quote.minQtyStockOk !== false;
+    const proposal = proposalDay && stockOkForProposal ? { qty: neededQty, day: proposalDay, total: quote.harga * neededQty } : null;
+    const stockShort = needsFix && quote.meetsMinimum && quote.fits && quote.stockOk === false;
     const issue = !needsFix ? null
       : !quote.meetsMinimum
         ? (proposal && proposal.day === quote.day
           ? c.qTooSmall(quote.qty, unit, quote.minOrder, quote.minOrder - quote.qty)
           : proposal
-            ? c.qTooSmallAlt(quote.day, quote.remaining, unit, quote.minOrder)
+            ? c.qTooSmallAlt(locDayText(lang, quote.day), quote.remaining, unit, quote.minOrder)
             : c.qTooSmallNone(quote.qty, unit, quote.minOrder))
-        : (proposal
-          ? c.qNoFit(quote.day, quote.remaining, unit, quote.qty)
-          : c.qNoFitNone(quote.day, quote.remaining, unit, quote.qty));
+        : stockShort
+          ? c.qStockShort(quote.qty, unit, quote.nama)
+          : (proposal
+            ? c.qNoFit(locDayText(lang, quote.day), quote.remaining, unit, quote.qty)
+            : c.qNoFitNone(locDayText(lang, quote.day), quote.remaining, unit, quote.qty));
+    const altMenu = needsFix && quote.altItemId && quote.altNama && quote.altTotal !== null
+      ? { itemId: quote.altItemId, nama: quote.altNama, total: quote.altTotal }
+      : null;
+    // Tombol setuju draf hanya bila ada opsi valid di draf (naik minimum / menu lain / pindah hari).
+    const canApproveOffer = Boolean(proposal || altMenu || altDays.length > 0);
+    const stockRow = (() => {
+      const rows = quote.stockRows ?? [];
+      let best: (typeof rows)[number] | null = null;
+      let bestRatio = Infinity;
+      for (const r of rows) {
+        const ratio = r.available === null ? -1 : r.required > 0 ? r.available / r.required : Infinity;
+        if (ratio < bestRatio) { bestRatio = ratio; best = r; }
+      }
+      return best;
+    })();
     const cancelButton = (
       <button type="button" data-testid="cancel-quote-button" onClick={onCancelQuote} disabled={busy}
         className="inline-flex items-center gap-1.5 rounded-full px-3 py-2.5 text-sm font-bold text-[#0f172a]/70 transition-colors hover:text-red-700 disabled:opacity-50">
@@ -672,28 +725,109 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
           <h3 id="penawaran-title" className="text-base font-bold text-[#0f172a]">{c.quoteTitle}</h3>
           {quote.status === 'approved' && (
             <span className="inline-flex items-center gap-1 rounded-full bg-teal-100 px-2.5 py-1 text-[11px] font-bold text-[#0f766e]">
-              <Check size={13} aria-hidden="true" /> {lang === 'id' ? 'Disetujui' : 'Approved'}
+              <Check size={13} aria-hidden="true" /> {lang === 'id' ? 'Draf disetujui admin' : 'Draft approved by admin'}
             </span>
           )}
         </div>
-        {quote.status !== 'approved' && <p className="mt-1 text-sm text-[#0f172a]/70">{c.qProduct}: <strong className="text-[#0f172a]">{quote.nama}</strong></p>}
         {issue && (
           <p role="alert" data-testid="quote-issue" className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm leading-relaxed text-amber-950">
             {issue}
           </p>
         )}
+        {quote.status !== 'approved' && <p className="mt-1 text-sm text-[#0f172a]/70">{c.qProduct}: <strong className="text-[#0f172a]">{quote.nama}</strong></p>}
+        {quote.status !== 'approved' && <dl className="mt-2 space-y-1 text-sm text-[#0f172a]/80">
+          <div className="flex justify-between gap-3"><dt>{c.qUnitPrice}</dt><dd className="font-bold text-[#0f172a]">{formatRupiah(quote.harga)}</dd></div>
+          {!quoteChanged && <div className="flex justify-between gap-3"><dt>{c.qCapacity(locDayText(lang, quote.day), quote.remaining, quote.capacity)}</dt><dd className="whitespace-nowrap font-semibold">min. {quote.minOrder}</dd></div>}
+          {!quoteChanged && quote.status === 'ready' && (
+            <div className="flex items-baseline justify-between gap-3 border-t border-[#eef2f7] pt-2">
+              <dt className="font-bold text-[#0f172a]">{c.qTotal}</dt>
+              <dd className="text-lg font-bold text-[#0f766e]" data-testid="quote-total">{formatRupiah(quote.total)}</dd>
+            </div>
+          )}
+        </dl>}
+        {stockRow && !quoteChanged && quote.status !== 'approved' && (
+          <p className="mt-1.5 text-[12px] font-semibold text-slate-600" data-testid="quote-stock-line">
+            {c.stockLine(stockRow.label.replace(/\s—\s.*?(?=\s*\()/, ' ').replace(/\s*\([^)]*\)\s*$/, '').replace(/\s+/g, ' ').trim(), stockRow.available === null ? '?' : stockRow.available.toLocaleString(lang === 'id' ? 'id-ID' : 'en-US'), stockRow.unit, stockRow.required, stockRow.enough)}
+          </p>
+        )}
+        {quote.status !== 'approved' && !quoteChanged && (
+          <div className="mt-2" data-testid="quote-draft-preview-wrap">
+            <p className="text-sm font-semibold text-[#0f172a]">{c.draftPreviewLabel}</p>
+            <pre data-testid="quote-draft-preview" className="mt-1.5 max-h-[80px] overflow-y-auto whitespace-pre-wrap break-words rounded-xl border border-[#e7e2d9] bg-[#fbfaf7] px-3 py-2.5 font-sans text-[13px] leading-relaxed text-[#0f172a] sm:max-h-[154px]">{quote.waText}</pre>
+          </div>
+        )}
+        {quote.status !== 'approved' && quoteChanged && (
+          <p className="mt-3 text-[13px] text-[#0f172a]/65">{c.quoteReadyNote}</p>
+        )}
+        {quote.status === 'ready' && !quoteChanged && (
+          <>
+            <p className="mt-3 hidden text-[13px] leading-relaxed text-[#0f172a]/70 sm:block">{c.approveHelper}</p>
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <button type="button" data-testid="approve-quote-button" onClick={onApproveQuote} disabled={busy}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#b45309] px-5 py-3 text-base font-bold text-white transition-colors hover:bg-[#92400e] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
+                <Check size={18} aria-hidden="true" /> {c.approveQuote}
+              </button>
+              {cancelButton}
+            </div>
+          </>
+        )}
+        {quote.status === 'needs_attention' && !quoteChanged && !quote.meetsMinimum && canApproveOffer && (
+          <>
+            <p className="mt-3 hidden text-[13px] leading-relaxed text-[#0f172a]/70 sm:block">{c.approveOfferHelper}</p>
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <button type="button" data-testid="approve-quote-button" onClick={onApproveQuote} disabled={busy}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#b45309] px-5 py-3 text-base font-bold text-white transition-colors hover:bg-[#92400e] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
+                <Check size={18} aria-hidden="true" /> {c.approveOffer}
+              </button>
+              {cancelButton}
+            </div>
+          </>
+        )}
+        {quote.status === 'needs_attention' && !quoteChanged && (quote.meetsMinimum || !canApproveOffer) && (
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">{cancelButton}</div>
+        )}
+        {quote.status !== 'approved' && quoteChanged && (
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <button type="button" data-testid="update-quote-button" onClick={onUpdateQuote} disabled={busy}
+              className="rounded-full border border-[#d97706] bg-white px-4 py-2.5 text-sm font-bold text-[#92400e] transition-colors hover:bg-amber-50 disabled:opacity-50">
+              {c.updateQuote}
+            </button>
+            {cancelButton}
+          </div>
+        )}
+        {quote.status !== 'approved' && (
+          <details className="mt-3 border-t border-[#eef2f7] pt-2" data-testid="quote-edit-details">
+            <summary className="cursor-pointer text-[13px] font-bold text-[#92400e]">{c.editDisclosureTitle}</summary>
         {proposal && (
           <div className="mt-3" data-testid="quote-proposal">
             <button type="button" data-testid="quote-proposal-button" onClick={() => onApplyProposal(proposal.qty, proposal.day)} disabled={busy}
               className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#b45309] px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#92400e] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
               <Check size={16} aria-hidden="true" />
-              {quote.meetsMinimum ? c.moveToDay(proposal.day) : proposal.day === quote.day ? c.changeToQty(proposal.qty, unit) : `${c.changeToQty(proposal.qty, unit)} · ${proposal.day}`}
+              {quote.meetsMinimum ? c.moveToDay(locDayText(lang, proposal.day)) : proposal.day === quote.day ? `${c.changeToQty(proposal.qty, unit)} — ${lang === 'id' ? 'bila pelanggan setuju' : 'only if the customer agrees'}` : `${c.changeToQty(proposal.qty, unit)} · ${locDayText(lang, proposal.day)}`}
             </button>
-            <p className="mt-1.5 text-[13px] font-semibold text-[#92400e]">{c.proposalDetail(proposal.qty, unit, proposal.day, formatRupiah(proposal.total))}</p>
+            <p className="mt-1.5 text-[13px] font-semibold text-[#92400e]">{c.proposalDetail(proposal.qty, unit, locDayText(lang, proposal.day), formatRupiah(proposal.total))}</p>
+          </div>
+        )}
+        {altMenu && (
+          <div className="mt-2" data-testid="quote-alt">
+            <button type="button" data-testid="quote-alt-button" onClick={() => onApplyProposal(quote.qty, quote.day, altMenu.itemId)} disabled={busy}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-[#0f766e] bg-white px-5 py-2.5 text-sm font-bold text-[#0f766e] transition-colors hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
+              <Check size={16} aria-hidden="true" />
+              {c.altMenuButton(quote.qty, unit)}: {altMenu.nama}
+            </button>
+            <p className="mt-1.5 text-[13px] font-semibold text-[#0f766e]">{c.proposalDetail(quote.qty, unit, locDayText(lang, quote.day), formatRupiah(altMenu.total))}</p>
+          </div>
+        )}
+        {needsFix && (
+          <div className="mt-2">
+            <button type="button" data-testid="quote-ask-button" onClick={onAskCustomer} disabled={busy}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#d8dee9] bg-white px-4 py-2 text-sm font-bold text-[#0f172a]/80 transition-colors hover:border-[#0f766e] hover:text-[#0f766e] disabled:opacity-50">
+              <MessageCircle size={15} aria-hidden="true" /> {c.askCustomerButton}
+            </button>
           </div>
         )}
         {needsFix && <p className="mt-3 text-xs font-semibold text-slate-600">{c.manualEdit}</p>}
-        {quote.status !== 'approved' && <div className="mt-2 grid grid-cols-2 gap-3">
+        <div className="mt-2 grid grid-cols-2 gap-3">
           <div>
             <label htmlFor="quote-qty" className={labelCls}>{c.qQty}</label>
             <input id="quote-qty" data-testid="quote-qty" inputMode="numeric" className={fieldCls} value={quoteQty} disabled={busy}
@@ -703,46 +837,11 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
             <label htmlFor="quote-day" className={labelCls}>{c.qDay}</label>
             <select id="quote-day" data-testid="quote-day" className={fieldCls} value={quoteDay} disabled={busy}
               onChange={(e) => setQuoteDay(e.target.value)}>
-              {state.production.map((p) => <option key={p.day} value={p.day}>{p.day}</option>)}
+              {state.production.map((p) => <option key={p.day} value={p.day}>{locDayText(lang, p.day)}</option>)}
             </select>
           </div>
-        </div>}
-        {quote.status !== 'approved' && <dl className="mt-3 space-y-1 text-sm text-[#0f172a]/80">
-          <div className="flex justify-between gap-3"><dt>{c.qUnitPrice}</dt><dd className="font-bold text-[#0f172a]">{formatRupiah(quote.harga)}</dd></div>
-          {!quoteChanged && <div className="flex justify-between gap-3"><dt>{c.qCapacity(quote.day, quote.remaining, quote.capacity)}</dt><dd className="whitespace-nowrap font-semibold">min. {quote.minOrder}</dd></div>}
-          {!quoteChanged && quote.status !== 'needs_attention' && (
-            <div className="flex items-baseline justify-between gap-3 border-t border-[#eef2f7] pt-2">
-              <dt className="font-bold text-[#0f172a]">{c.qTotal}</dt>
-              <dd className="text-lg font-bold text-[#0f766e]" data-testid="quote-total">{formatRupiah(quote.total)}</dd>
-            </div>
-          )}
-        </dl>}
-        {quote.status !== 'approved' && quoteChanged && (
-          <>
-            <p className="mt-2 text-[13px] text-[#0f172a]/65">{c.quoteReadyNote}</p>
-            <div className="mt-3 flex flex-wrap items-center gap-1.5">
-              <button type="button" data-testid="update-quote-button" onClick={onUpdateQuote} disabled={busy}
-                className="rounded-full border border-[#d97706] bg-white px-4 py-2.5 text-sm font-bold text-[#92400e] transition-colors hover:bg-amber-50 disabled:opacity-50">
-                {c.updateQuote}
-              </button>
-              {cancelButton}
-            </div>
-          </>
-        )}
-        {quote.status === 'ready' && !quoteChanged && (
-          <>
-            <p className="mt-3 text-[13px] leading-relaxed text-[#0f172a]/70">{c.approveHelper}</p>
-            <div className="mt-2 flex flex-wrap items-center gap-1.5">
-              <button type="button" data-testid="approve-quote-button" onClick={onApproveQuote} disabled={busy}
-                className="inline-flex items-center gap-2 rounded-full bg-[#b45309] px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#92400e] disabled:cursor-not-allowed disabled:opacity-50">
-                <Check size={16} aria-hidden="true" /> {c.approveQuote}
-              </button>
-              {cancelButton}
-            </div>
-          </>
-        )}
-        {quote.status === 'needs_attention' && !quoteChanged && (
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">{cancelButton}</div>
+        </div>
+          </details>
         )}
         {quote.status === 'approved' && (
           <div className="mt-3 rounded-xl border border-teal-200 bg-teal-50 p-3" data-testid="quote-downloads">
@@ -773,8 +872,8 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-4 sm:px-5 [@media(max-height:700px)]:py-2.5" data-testid="cases-panel">
       <p className="text-sm leading-relaxed text-[#0f172a]/70 [@media(max-height:700px)]:hidden">
         {lang === 'id'
-          ? 'Pilih kasus untuk mulai. Anda bisa pindah kapan saja dan melanjutkan draf saat kembali.'
-          : 'Pick a case to start. Switch anytime and continue your draft when you return.'}
+          ? 'Pilih pekerjaan untuk mulai. Ketuk satu kartu, lalu ikuti draf yang disiapkan Kuon di chat. Anda bisa pindah kapan saja dan melanjutkan draf saat kembali.'
+          : 'Pick a job to start. Tap a card, then follow the draft Kuon prepares in chat. Switch anytime and continue your draft when you return.'}
       </p>
       <ul className="mt-3 grid gap-2.5 sm:grid-cols-2 [@media(max-height:700px)]:mt-2 [@media(max-height:700px)]:gap-2">
         {(state?.cases ?? []).map((cs) => {
@@ -794,7 +893,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
         })}
       </ul>
       <p className="mt-3 text-xs leading-relaxed text-[#0f172a]/55 [@media(max-height:700px)]:mt-2 [@media(max-height:700px)]:hidden">
-        {lang === 'id' ? 'Kuon menyesuaikan saran dengan data contoh dan pekerjaan yang sudah Anda selesaikan.' : 'Kuon bases suggestions on the sample data and the work you’ve completed.'}
+        {lang === 'id' ? 'Setiap kartu membuka contoh pesan pelanggan atau staf. Kuon mengecek data contoh dan menyiapkan draf; admin yang memeriksa, menyetujui, dan mengirim.' : 'Each card opens a sample customer or staff message. Kuon checks the sample data and prepares a draft; the admin reviews, approves, and sends.'}
       </p>
       <button type="button" onClick={onShowOtherCases}
         className="mx-auto mt-2 block text-sm font-semibold text-[#0f766e] underline underline-offset-2">
@@ -878,25 +977,25 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
             <ul className="mt-2 space-y-2">
               {s2.bookings.map((b) => (
                 <li key={b.bookingId} className="rounded-xl border border-teal-200 bg-teal-50 px-3 py-2.5" data-testid="salon-booking-row">
-                  <p className="text-sm font-bold text-teal-950">{b.slotLabel} · {b.staff}</p>
+                  <p className="text-sm font-bold text-teal-950">{locDayText(lang, b.slotLabel)} · {b.staff}</p>
                   <p className="mt-0.5 text-[13px] text-teal-950/75">{b.bookingId} · {b.customer} · {b.service}</p>
                 </li>
               ))}
             </ul>
           </>)}
-          <h3 className="mt-4 text-sm font-bold text-[#0f172a]">{lang === 'id' ? 'Permintaan bentrok' : 'Conflicting requests'}</h3>
+          <h3 className="mt-4 text-sm font-bold text-[#0f172a]">{lang === 'id' ? 'Permintaan yang jamnya sudah terisi' : 'Requests for filled times'}</h3>
           <ul className="mt-2 space-y-2">
             {s2.conflictRequests.map((r2, i) => (
               <li key={i}>
                 <button type="button" disabled={busy} onClick={() => sendText(`${lang === 'id' ? 'Cek jadwal' : 'Check schedule'} ${r2.staf} ${r2.hari} ${r2.jam}`)} className="w-full rounded-xl border border-[#e7e2d9] bg-white px-3 py-2.5 text-left hover:border-teal-700 hover:bg-teal-50">
                 <p className="text-sm font-bold text-[#0f172a]">{r2.nama} · {r2.layanan}</p>
-                <p className="mt-0.5 text-[13px] text-[#0f172a]/65">{r2.staf} · {r2.hari} {r2.jam}</p>
+                <p className="mt-0.5 text-[13px] text-[#0f172a]/65">{r2.staf} · {locDayText(lang, r2.hari)} {r2.jam}</p>
                 </button>
               </li>
             ))}
           </ul>
-          <h3 className="mt-4 text-sm font-bold text-[#0f172a]">{s2.focusStaff} · {s2.focusDay}</h3>
-          <p className="mt-1 text-[13px] text-[#0f172a]/65">{lang === 'id' ? 'Slot kosong:' : 'Free slots:'} {s2.freeSlots.map((f) => f.label).join(', ') || '—'}</p>
+          <h3 className="mt-4 text-sm font-bold text-[#0f172a]">{s2.focusStaff} · {locDayText(lang, s2.focusDay)}</h3>
+          <p className="mt-1 text-[13px] text-[#0f172a]/65">{lang === 'id' ? 'Jam kosong:' : 'Free times:'} {s2.freeSlots.map((f) => locDayText(lang, f.label)).join(', ') || '—'}</p>
         </div>
       </>);
     }
@@ -906,19 +1005,19 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
         {head}
         <div className={scrollCls} data-testid="panel-pengadaan">
           <dl className="space-y-2 text-sm">
-            <div className="flex justify-between gap-3"><dt className="text-[#0f172a]/65">PO</dt><dd className="font-bold">{g.poId}</dd></div>
-            <div className="flex justify-between gap-3"><dt className="text-[#0f172a]/65">{lang === 'id' ? 'Surat jalan' : 'Delivery note'}</dt><dd className="font-bold">{g.sjId}</dd></div>
-            <div className="flex justify-between gap-3"><dt className="text-[#0f172a]/65">Invoice</dt><dd className="font-bold">{g.invoiceId}</dd></div>
-            <div className="flex justify-between gap-3"><dt className="text-[#0f172a]/65">{lang === 'id' ? 'Diterima' : 'Received'}</dt><dd className="font-bold">{g.receivedQty} / {g.orderedQty}</dd></div>
-            <div className="flex justify-between gap-3"><dt className="text-[#0f172a]/65">{lang === 'id' ? 'Nilai benar' : 'Correct value'}</dt><dd className="font-bold">{g.correctLabel}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-[#0f172a]/65">{lang === 'id' ? 'Pesanan (PO)' : 'Order (PO)'}</dt><dd className="font-bold">{g.poId}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-[#0f172a]/65">{lang === 'id' ? 'Bukti terima barang' : 'Delivery proof'}</dt><dd className="font-bold">{g.sjId}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-[#0f172a]/65">{lang === 'id' ? 'Tagihan pemasok' : 'Supplier invoice'}</dt><dd className="font-bold">{g.invoiceId}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-[#0f172a]/65">{lang === 'id' ? 'Diterima dari pesanan' : 'Received of ordered'}</dt><dd className="font-bold">{g.receivedQty} / {g.orderedQty}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-[#0f172a]/65">{lang === 'id' ? 'Seharusnya dibayar' : 'Amount that should be paid'}</dt><dd className="font-bold">{g.correctLabel}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-[#0f172a]/65">{lang === 'id' ? 'Tertagih' : 'Billed'}</dt><dd className="font-bold">{g.billedLabel}</dd></div>
           </dl>
           {g.hasGap ? (
             <p className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm font-semibold text-amber-950" data-testid="pengadaan-gap">
-              {lang === 'id' ? `Selisih ${g.gapLabel} (variansi harga ${g.priceVariancePct}%, toleransi 2%)` : `Gap ${g.gapLabel} (price variance ${g.priceVariancePct}%, 2% tolerance)`}
+              {lang === 'id' ? `Tagihan lebih ${g.gapLabel} dari seharusnya (harga naik ${g.priceVariancePct}% dari PO, batas 2%). Periksa sebelum dibayar.` : `The invoice is ${g.gapLabel} over the correct amount (price up ${g.priceVariancePct}% from the PO, limit 2%). Check before paying.`}
             </p>
           ) : (
-            <p className="mt-3 rounded-xl border border-teal-200 bg-teal-50 px-3 py-2.5 text-sm font-semibold text-teal-950">{lang === 'id' ? 'Semua dokumen cocok.' : 'All documents match.'}</p>
+            <p className="mt-3 rounded-xl border border-teal-200 bg-teal-50 px-3 py-2.5 text-sm font-semibold text-teal-950">{lang === 'id' ? 'Pesanan, bukti terima, dan tagihan cocok.' : 'Order, delivery proof, and invoice match.'}</p>
           )}
           <p className="mt-2 text-[13px] text-[#0f172a]/65">{g.item} · {g.supplier}</p>
         </div>
@@ -933,7 +1032,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
           <p className="text-sm font-bold text-[#0f172a]">
             {u.branch ? `${u.branch} · ` : ''}{u.total} {lang === 'id' ? 'ulasan' : 'reviews'} · {lang === 'id' ? 'rata-rata' : 'average'} {u.avg.toFixed(1)} · {u.lowCount} {lang === 'id' ? 'bintang 1–2' : 'rated 1–2'}
           </p>
-          {u.topThemeLabel && <p className="mt-1 text-[13px] text-[#0f172a]/65">{lang === 'id' ? 'Tema terbanyak' : 'Top theme'}: {u.topThemeLabel}</p>}
+          {u.topThemeLabel && <p className="mt-1 text-[13px] text-[#0f172a]/65">{lang === 'id' ? 'Keluhan yang paling sering disebut' : 'Most-mentioned complaint'}: {u.topThemeLabel}</p>}
           <ul className="mt-3 space-y-2.5">
             {u.branches.map((b) => (
               <li key={b.name} data-testid="ulasan-branch-row">
@@ -945,7 +1044,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
             ))}
           </ul>
           {u.samples.length > 0 && (<>
-            <h3 className="mt-4 text-sm font-bold text-[#0f172a]">{lang === 'id' ? 'Contoh bintang rendah' : 'Low-rating examples'}</h3>
+            <h3 className="mt-4 text-sm font-bold text-[#0f172a]">{lang === 'id' ? 'Contoh keluhan bintang 1–2' : 'Sample 1–2 star complaints'}</h3>
             <ul className="mt-2 space-y-2">
               {u.samples.map((sm, i) => (
                 <li key={i} className="rounded-xl border border-[#e7e2d9] bg-white px-3 py-2.5 text-[13px] leading-relaxed text-[#0f172a]/80">★{sm.rating} · “{sm.teks}” <span className="text-[#0f172a]/50">({sm.cabang})</span></li>
@@ -1045,14 +1144,14 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
                         )}
                       </div>
                       <p className="mt-0.5 text-xs font-semibold text-[#0f172a]/55">
-                        {item.kategori || '—'} · {c.minLabel(item.minOrder, item.satuan)}
+                        {item.kategori || '—'} · {c.minLabel(item.minOrder, lang === 'id' ? item.satuan : enUnit(item.satuan))}
                       </p>
                       {item.deskripsi && <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-[#0f172a]/70">{item.deskripsi}</p>}
                       <div className="mt-auto flex flex-wrap items-center justify-between gap-1 pt-2">
                         <p className="text-[15px] font-bold text-[#0f766e]" data-testid="catalog-price">{formatRupiah(item.harga)}</p>
                         <button type="button" disabled={busy} className="rounded-full bg-teal-50 px-2.5 py-1.5 text-xs font-bold text-teal-800 hover:bg-teal-100"
                           onClick={() => sendText(`${lang === 'id' ? 'Buat penawaran' : 'Quote'} “${item.nama}”`)}>
-                          {lang === 'id' ? 'Buat penawaran' : 'Get quote'}
+                          {lang === 'id' ? 'Hitung rincian harga' : 'Price breakdown'}
                         </button>
                       </div>
                     </div>
@@ -1184,8 +1283,8 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
             <div className={`flex ${messages.length === 1 ? 'max-h-[48%]' : 'max-h-[31%]'} flex-col gap-1.5 overflow-y-auto px-3.5 pb-2 sm:px-4 [@media(max-height:700px)]:gap-1 [@media(max-height:700px)]:pb-1.5`} data-testid="chat-recommendations" aria-label={lang === 'id' ? 'Rekomendasi dari data contoh' : 'Recommendations from sample data'}>
               <p className="text-xs font-bold text-slate-600">
                 {lang === 'id'
-                  ? (messages.length === 1 ? 'Mulai dari sini · data contoh' : 'Langkah berikutnya')
-                  : (messages.length === 1 ? 'Start here · sample data' : 'Next steps')}
+                  ? (messages.length === 1 ? 'Contoh pekerjaan — ketuk untuk mulai' : 'Langkah berikutnya')
+                  : (messages.length === 1 ? 'Sample jobs — tap to start' : 'Next steps')}
               </p>
               {(state.recommendations ?? []).map((r2, i) => (
                 <button key={r2.id} type="button" data-testid="chat-recommendation" onClick={() => onRecommendation(r2.actionId)} disabled={busy}

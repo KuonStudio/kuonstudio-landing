@@ -84,7 +84,104 @@ export interface Receipt {
   runId: string | null;
 }
 
+/**
+ * Satu baris stok bahan demo. Disimpan di store yang sama dengan data demo
+ * lain dan ikut tersimpan ke snapshot Durable Object (SQLite-backed
+ * storage) lewat state.ts — jadi nilai stok berubah bila fixture seed
+ * diubah, dan keputusan demo ikut berubah.
+ */
+export interface StockRow {
+  id: string;
+  label: string;
+  unit: string;
+  qty: number;
+}
+
+export interface StockNeed {
+  stockId: string;
+  label: string;
+  unit: string;
+  perUnit: number;
+  required: number;
+  /** Null bila bahan tidak ada di database stok demo. */
+  available: number | null;
+  enough: boolean;
+}
+
+export function seedStock(): StockRow[] {
+  return [
+    { id: 'kemasan-kotak', label: 'Kotak/box kemasan', unit: 'set', qty: 240 },
+    { id: 'nasi-porsi', label: 'Nasi (porsi per kotak)', unit: 'porsi', qty: 300 },
+    { id: 'rendang-mini-porsi', label: 'Daging rendang — Paket hemat rendang mini (porsi)', unit: 'porsi', qty: 42 },
+    { id: 'rendang-sapi-porsi', label: 'Rendang sapi — Paket B (porsi)', unit: 'porsi', qty: 58 },
+    { id: 'sayur-porsi', label: 'Sayur singkong (porsi)', unit: 'porsi', qty: 90 },
+    { id: 'sambal-cup', label: 'Sambal (cup)', unit: 'cup', qty: 180 },
+    { id: 'kerupuk-pack', label: 'Kerupuk (pack)', unit: 'pack', qty: 150 },
+    { id: 'buah-potong', label: 'Buah potong (porsi)', unit: 'porsi', qty: 130 },
+    { id: 'lauk-utama', label: 'Lauk utama (porsi)', unit: 'porsi', qty: 400 },
+  ];
+}
+
+/** Kebutuhan bahan per 1 unit menu (id katalog = slug nama menu pack). */
+const MENU_RECIPES: Record<string, Array<{ stockId: string; perUnit: number }>> = {
+  'paket-hemat-rendang-mini': [
+    { stockId: 'kemasan-kotak', perUnit: 1 },
+    { stockId: 'nasi-porsi', perUnit: 1 },
+    { stockId: 'rendang-mini-porsi', perUnit: 1 },
+    { stockId: 'sambal-cup', perUnit: 1 },
+    { stockId: 'kerupuk-pack', perUnit: 1 },
+    { stockId: 'buah-potong', perUnit: 1 },
+  ],
+  'paket-b-nasi-kotak-rendang-sapi': [
+    { stockId: 'kemasan-kotak', perUnit: 1 },
+    { stockId: 'nasi-porsi', perUnit: 1 },
+    { stockId: 'rendang-sapi-porsi', perUnit: 1 },
+    { stockId: 'sayur-porsi', perUnit: 1 },
+    { stockId: 'sambal-cup', perUnit: 1 },
+    { stockId: 'buah-potong', perUnit: 1 },
+  ],
+};
+
+const DEFAULT_RECIPE: Array<{ stockId: string; perUnit: number }> = [
+  { stockId: 'kemasan-kotak', perUnit: 1 },
+  { stockId: 'lauk-utama', perUnit: 1 },
+];
+
+/**
+ * Baca stok dari database demo (store.stock yang dipersistensikan DO)
+ * dan hitung kecukupan untuk satu menu × qty. Bahan yang tidak ada di
+ * database dianggap tidak cukup — tidak pernah dijanjikan tersedia.
+ */
+export function cekStokBahan(
+  store: Pick<Store, 'stock'>,
+  itemId: string,
+  qty: number,
+): { rows: StockNeed[]; enough: boolean; unknown: boolean } {
+  const table = new Map((store.stock ?? seedStock()).map((r) => [r.id, r]));
+  const recipe = MENU_RECIPES[itemId] ?? DEFAULT_RECIPE;
+  const rows: StockNeed[] = recipe.map((need) => {
+    const row = table.get(need.stockId);
+    const required = need.perUnit * qty;
+    const available = row && Number.isFinite(row.qty) ? row.qty : null;
+    return {
+      stockId: need.stockId,
+      label: row?.label ?? need.stockId,
+      unit: row?.unit ?? '',
+      perUnit: need.perUnit,
+      required,
+      available,
+      enough: available !== null && available >= required,
+    };
+  });
+  return {
+    rows,
+    enough: rows.every((r) => r.enough),
+    unknown: rows.some((r) => r.available === null),
+  };
+}
+
 export interface Store {
+  stock: StockRow[];
   orders: Record<string, Order>;
   catalog: CatalogItem[];
   /** Kapasitas produksi katering per label hari. */
@@ -103,6 +200,7 @@ export interface Store {
 
 export function createStore(): Store {
   return {
+    stock: seedStock(),
     orders: {
       '842': {
         orderId: '842',

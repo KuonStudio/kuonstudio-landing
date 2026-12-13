@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ApprovalRequiredError, SlotTakenError, type Run } from './types';
-import { formatRupiah, slotHolder, slotStatus, type Store } from './store';
+import { cekStokBahan, formatRupiah, slotHolder, slotStatus, type Store } from './store';
 import type { ScenarioDataset } from './datasets';
 import { formatTimeMin, parseTimeMin } from './datasets';
 import {
@@ -250,6 +250,33 @@ export const TOOLS: ToolDef[] = [
         capacityBoxes: prod.capacityBoxes,
         bookedBoxes: prod.bookedBoxes,
         remainingBoxes: prod.capacityBoxes - prod.bookedBoxes,
+      };
+    },
+  },
+  {
+    name: 'cek_stok_bahan',
+    description: 'Membaca stok bahan demo dari database sesi (store yang dipersistensikan Durable Object) dan menghitung kecukupan untuk satu menu × jumlah. Read-only; tidak pernah mengubah stok.',
+    inputShape: {
+      itemId: z.string().describe('ID katalog menu, misalnya "paket-hemat-rendang-mini"'),
+      qty: z.number().describe('Jumlah yang diminta pelanggan'),
+    },
+    write: false,
+    handler: (ctx, args) => {
+      const itemId = str(args, 'itemId');
+      const qty = num(args, 'qty');
+      const result = cekStokBahan(ctx.store, itemId, qty);
+      return {
+        itemId,
+        qty,
+        enough: result.enough,
+        unknown: result.unknown,
+        rows: result.rows.map((r) => ({
+          bahan: r.label,
+          tersedia: r.available,
+          butuh: r.required,
+          satuan: r.unit,
+          cukup: r.enough,
+        })),
       };
     },
   },

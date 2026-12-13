@@ -64,6 +64,14 @@ export interface QuoteView {
   booked: number;
   remaining: number;
   fits: boolean;
+  stockOk?: boolean;
+  stockUnknown?: boolean;
+  stockRows?: Array<{ stockId: string; label: string; unit: string; perUnit: number; required: number; available: number | null; enough: boolean }>;
+  minQtyStockOk?: boolean;
+  altItemId?: string | null;
+  altNama?: string | null;
+  altHarga?: number | null;
+  altTotal?: number | null;
   status: 'ready' | 'needs_attention' | 'approved';
   alternatives: Array<{ day: string; remaining: number }>;
   waText: string;
@@ -235,8 +243,8 @@ export function cancelChatDraft(sessionId: string): Promise<ChatStateView> {
   return chatRequest(`/api/demo/chat/sessions/${sessionId}/draft`, jsonInit({ action: 'cancel' }));
 }
 
-export function reviseChatQuote(sessionId: string, quoteId: string, qty: number, day: string): Promise<ChatStateView> {
-  return chatRequest(`/api/demo/chat/sessions/${sessionId}/quote`, jsonInit({ action: 'revise', quoteId, qty, day }));
+export function reviseChatQuote(sessionId: string, quoteId: string, qty: number, day: string, itemId?: string): Promise<ChatStateView> {
+  return chatRequest(`/api/demo/chat/sessions/${sessionId}/quote`, jsonInit(itemId ? { action: 'revise', quoteId, qty, day, itemId } : { action: 'revise', quoteId, qty, day }));
 }
 
 export function approveChatQuote(sessionId: string, quoteId: string): Promise<ChatStateView> {

@@ -1,4 +1,5 @@
 import { createDemoState, handleDemoRequest, type DemoState } from './handler';
+import { seedStock } from './store';
 import type { Run } from './types';
 
 interface Snapshot {
@@ -41,6 +42,8 @@ export class CaseByCaseDemo {
       const snap = await this.ctx.storage.get<Snapshot>('snapshot');
       if (snap) {
         this.state.store = snap.store;
+        // Snapshot lama (sebelum stok ada) dilengkapi seed agar cek stok tetap membaca database demo.
+        if (!Array.isArray(this.state.store.stock)) this.state.store.stock = seedStock();
         this.state.runs = new Map((snap.runs ?? []).map((r) => [r.id, r]));
         this.state.chatSessions.restoreSessions(snap.chatSessions ?? []);
       }

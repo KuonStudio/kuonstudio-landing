@@ -2,7 +2,7 @@ const randomUUID = (): string => crypto.randomUUID();
 import { z } from 'zod';
 import { getTool } from './tools';
 import type { Lang } from './types';
-import { formatRupiah, type Store } from './store';
+import { cekStokBahan, formatRupiah, type StockNeed, type Store } from './store';
 import { formatTimeMin, parseNumberId, slugify, type CatalogRow, type ScenarioDataset } from './datasets';
 import { tryLoadPackDataset } from './packs';
 import {
@@ -81,6 +81,17 @@ export interface QuoteDraft {
   booked: number;
   remaining: number;
   fits: boolean;
+  /** Hasil cek stok bahan di database demo untuk qty yang diminta. */
+  stockOk: boolean;
+  stockUnknown: boolean;
+  stockRows: StockNeed[];
+  /** Apakah stok cukup bila jumlah dinaikkan ke minimum menu ini. */
+  minQtyStockOk: boolean;
+  /** Menu alternatif katalog yang muat pada jumlah yang sama (minimum, kapasitas, stok), bila ada. */
+  altItemId: string | null;
+  altNama: string | null;
+  altHarga: number | null;
+  altTotal: number | null;
   status: 'ready' | 'needs_attention' | 'approved';
   alternatives: Array<{ day: string; remaining: number }>;
   waText: string;
@@ -182,7 +193,7 @@ export interface SalonBookingRec {
 
 export interface PendingApprovalState {
   id: string;
-  kind: 'toko-tiket' | 'salon-booking' | 'pengadaan-klarifikasi' | 'ulasan-response' | 'sdm-answer' | 'sdm-hr';
+  kind: 'toko-tiket' | 'salon-booking' | 'pengadaan-klarifikasi' | 'ulasan-response' | 'sdm-answer' | 'sdm-hr' | 'katering-tanya';
   scenarioId: CaseId;
   title: Record<Lang, string>;
   text: string;
@@ -260,6 +271,10 @@ const QUOTE_WORDS = new Set([
   'ganti', 'ubah', 'jadi', 'ke', 'saja', 'aja', 'tadi', 'baru', 'jumlah', 'jumlahnya', 'ya', 'kalau',
   'make', 'a', 'quote', 'quotation', 'for', 'on', 'the', 'of', 'please', 'change', 'to', 'item', 'new', 'instead',
   'portions', 'packages', 'people', 'cups',
+  // Kata wajar pesan pelanggan ("Kak, Selasa bisa pesan 20 nasi kotak rendang? Berapa totalnya?")
+  // tidak boleh ikut menjadi kata kunci nama menu.
+  'kak', 'bisa', 'berapa', 'totalnya', 'total', 'rincian', 'nasi', 'rice', 'how', 'much', 'in', 'hi', 'hello',
+  'can', 'i', 'want', 'have', 'get', 'some', 'me', 'would', 'like',
 ]);
 
 const L = (lang: Lang, id: string, en: string) => (lang === 'id' ? id : en);
@@ -413,8 +428,19 @@ function isCreateIntent(text: string): boolean {
 }
 
 function isQuoteIntent(text: string): boolean {
-  return /\b(penawaran|quote|quotation|estimasi\s*harga|hitung\s*harga)\b/i.test(text)
-    || /\bbuat(?:kan)?\s+penawaran\b/i.test(text);
+  return /\b(penawaran|quote|quotation|estimasi\s*harga|hitung\s*harga|rincian\s*harga|berapa\s*totalnya|berapa\s*total|price\s*breakdown)\b/i.test(text)
+    || /\bbuat(?:kan)?\s+penawaran\b/i.test(text)
+    || /\bhow\s+much\b/i.test(text);
+}
+
+/** Nama hari tampilan EN (nilai internal tetap nama hari ID). */
+const DAY_EN: Record<string, string> = {
+  Senin: 'Monday', Selasa: 'Tuesday', Rabu: 'Wednesday', Kamis: 'Thursday',
+  Jumat: 'Friday', Sabtu: 'Saturday', Minggu: 'Sunday',
+};
+export function locDay(lang: Lang, text: string): string {
+  if (lang === 'id') return text;
+  return text.replace(/\b(Senin|Selasa|Rabu|Kamis|Jumat|Sabtu|Minggu)\b/g, (m) => DAY_EN[m] ?? m);
 }
 
 export function baseCatalogFromPack(): SessionCatalogItem[] {
@@ -435,58 +461,58 @@ function baseProductionFromPack(): Record<string, { capacity: number; booked: nu
 
 function welcomeText(lang: Lang): string {
   return lang === 'id'
-    ? 'Halo, saya Kuon. Semua ini data contoh dan tidak ada yang terkirim otomatis. Ketuk satu pemeriksaan di bawah, atau tulis pesan Anda — langkah berikutnya menunggu persetujuan Anda.'
-    : 'Hi, I’m Kuon. This is all sample data and nothing is sent automatically. Tap a check below, or type a message — the next step waits for your approval.';
+    ? 'Halo, saya Kuon — asisten admin usaha. Semua di sini data contoh demo, bukan chat sungguhan. Ketuk satu contoh pesan di bawah: Kuon yang mengecek data dan menyiapkan drafnya, Anda cukup memeriksa lalu menyetujui sekali. Tidak ada yang terkirim otomatis.'
+    : 'Hi, I’m Kuon — a business admin assistant. Everything here is demo sample data, not a real inbox. Tap a sample message below: Kuon checks the data and prepares the draft, you just review it and approve once. Nothing is sent automatically.';
 }
 
 export const CONTEXT_META: Record<ChatContext, { title: Record<Lang, string>; greeting: Record<Lang, string> }> = {
   all: {
     title: { id: 'Kuon · Asisten bisnis', en: 'Kuon · Business assistant' },
     greeting: {
-      id: 'Enam kasus bisnis · Data contoh',
-      en: 'Six business cases · Sample data',
+      id: 'Enam contoh pekerjaan admin · semua data contoh',
+      en: 'Six sample admin jobs · all sample data',
     },
   },
   'chat-katering': {
     title: { id: 'Kuon · Dapur Nusantara', en: 'Kuon · Dapur Nusantara' },
     greeting: {
-      id: 'Katering — menu, kapasitas dapur, dan penawaran.',
-      en: 'Catering — menu, kitchen capacity, and quotes.',
+      id: 'Contoh chat pelanggan soal menu, jumlah, dan total harga.',
+      en: 'A sample customer chat about menu, quantity, and total price.',
     },
   },
   'keluhan-toko-online': {
     title: { id: 'Kuon · Toko online', en: 'Kuon · Online store' },
     greeting: {
-      id: 'Pesanan & pengiriman — cek status, resi, dan draf balasan.',
-      en: 'Orders & delivery — check status, tracking, and reply drafts.',
+      id: 'Contoh chat pelanggan soal paket yang belum sampai.',
+      en: 'A sample customer chat about a parcel that has not arrived.',
     },
   },
   'reservasi-salon': {
     title: { id: 'Kuon · Salon', en: 'Kuon · Salon' },
     greeting: {
-      id: 'Jadwal salon — cek bentrok dan tawarkan slot kosong.',
-      en: 'Salon schedule — spot clashes and offer free slots.',
+      id: 'Pelanggan minta jam dengan Rani hari Sabtu — cek jadwal contoh.',
+      en: 'A customer asks Rani for a Saturday slot — check the sample schedule.',
     },
   },
   'pengadaan-restoran': {
     title: { id: 'Kuon · Pengadaan', en: 'Kuon · Procurement' },
     greeting: {
-      id: 'Pengadaan — cocokkan PO, surat jalan, dan tagihan.',
-      en: 'Procurement — match PO, delivery note, and invoice.',
+      id: 'Tagihan beras pemasok tidak sama dengan pesanan dan bukti terima.',
+      en: 'A rice supplier invoice that differs from the order and delivery proof.',
     },
   },
   'ulasan-kedai-kopi': {
     title: { id: 'Kuon · Kedai kopi', en: 'Kuon · Coffee shops' },
     greeting: {
-      id: 'Ulasan — ringkasan per cabang dan draf balasan.',
-      en: 'Reviews — per-branch summary and reply drafts.',
+      id: 'Keluhan pelanggan per cabang — siapkan draf balasan.',
+      en: 'Customer complaints by branch — prepare a reply draft.',
     },
   },
   'tanya-sdm': {
     title: { id: 'Kuon · SDM', en: 'Kuon · HR' },
     greeting: {
-      id: 'Panduan karyawan — jawab dari bab SOP yang terbaca.',
-      en: 'Employee guide — answered from the readable SOP chapters.',
+      id: 'Pertanyaan staf — dijawab hanya dari panduan contoh.',
+      en: 'Staff questions — answered only from the sample guide.',
     },
   },
 };
@@ -816,48 +842,59 @@ export function computeCases(session: ChatSession): CaseFactView[] {
       id: 'chat-katering',
       title: { id: 'Katering', en: 'Catering' },
       fact: {
-        id: `${session.catalog.length} menu · ${chatCount} permintaan pelanggan`,
-        en: `${session.catalog.length} menu items · ${chatCount} customer requests`,
+        id: `Pelanggan tanya total 20 kotak rendang untuk Selasa · ${session.catalog.length} menu`,
+        en: `A customer asks the total for 20 rendang boxes for Tuesday · ${session.catalog.length} menu items`,
       },
     },
     {
       id: 'keluhan-toko-online',
       title: { id: 'Toko online', en: 'Online store' },
-      fact: {
-        id: kelCheck ? `${kelCheck.lateCount} pengiriman terlambat dari ${kelCheck.findings.metrics[0]?.value ?? '-'} order contoh` : 'Data contoh belum terbaca',
-        en: kelCheck ? `${kelCheck.lateCount} late deliveries out of ${kelCheck.findings.metrics[0]?.value ?? '-'} sample orders` : 'Sample data unavailable',
-      },
+      fact: (() => {
+        const p = kelCheck?.primary;
+        const first = p ? (p.pelanggan.trim().split(/\s+/)[0] ?? '') : '';
+        return {
+          id: kelCheck && p ? `Bu ${first} tanya paket #${p.orderId} yang belum sampai` : 'Data contoh belum terbaca',
+          en: kelCheck && p ? `Bu ${first} asks about parcel #${p.orderId} that has not arrived` : 'Sample data unavailable',
+        };
+      })(),
     },
     {
       id: 'reservasi-salon',
       title: { id: 'Salon', en: 'Salon' },
-      fact: {
-        id: sal ? `${salConflicts} permintaan bentrok · ${sal.schedule.length} slot jadwal` : 'Data contoh belum terbaca',
-        en: sal ? `${salConflicts} conflicting requests · ${sal.schedule.length} schedule slots` : 'Sample data unavailable',
-      },
+      fact: (() => {
+        const r = sal ? unresolvedSalonConflictRequests(session, sal)[0] : undefined;
+        const first = r?.nama ? r.nama.trim().split(/\s+/)[0] : '';
+        return {
+          id: sal && r ? `${first} minta ${r.layanan.toLowerCase()} dengan ${r.staf} ${r.hari} ${formatTimeMin(r.jamMin)} — jam itu sudah terisi` : 'Data contoh belum terbaca',
+          en: sal && r ? `${first} asked for ${r.layanan.toLowerCase()} with ${r.staf} on ${locDay('en', r.hari)} at ${formatTimeMin(r.jamMin)} — that time is taken` : 'Sample data unavailable',
+        };
+      })(),
     },
     {
       id: 'pengadaan-restoran',
       title: { id: 'Pengadaan restoran', en: 'Restaurant procurement' },
       fact: penCalc ? {
-        id: penCalc.hasGap ? `Selisih tagihan ${formatRupiah(penCalc.gap)} — perlu klarifikasi` : 'PO, surat jalan, dan tagihan cocok',
-        en: penCalc.hasGap ? `Invoice gap ${formatRupiah(penCalc.gap)} — needs clarification` : 'PO, delivery note, and invoice match',
+        id: penCalc.hasGap ? `Tagihan beras selisih ${formatRupiah(penCalc.gap)} — cek sebelum dibayar` : 'Pesanan, bukti terima, dan tagihan cocok',
+        en: penCalc.hasGap ? `Rice invoice is ${formatRupiah(penCalc.gap)} over — check before paying` : 'Order, delivery proof, and invoice match',
       } : { id: 'Data contoh belum terbaca', en: 'Sample data unavailable' },
     },
     {
       id: 'ulasan-kedai-kopi',
       title: { id: 'Ulasan kedai kopi', en: 'Coffee shop reviews' },
-      fact: ulaCheck ? {
-        id: `${ulaCheck.lowCount} ulasan bintang 1–2 dari ${ula?.reviews.length ?? 0} ulasan`,
-        en: `${ulaCheck.lowCount} reviews rated 1–2 out of ${ula?.reviews.length ?? 0} reviews`,
-      } : { id: 'Data contoh belum terbaca', en: 'Sample data unavailable' },
+      fact: ulaCheck ? (() => {
+        const top = ula ? branchStats(ula)[0] : undefined;
+        return {
+          id: top ? `Di ${top.name} ada ${top.low} ulasan bintang 1–2 — baca keluhannya, siapkan balasan` : `${ulaCheck.lowCount} ulasan bintang 1–2`,
+          en: top ? `${top.name} has ${top.low} reviews rated 1–2 — read the complaints, prepare a reply` : `${ulaCheck.lowCount} reviews rated 1–2`,
+        };
+      })() : { id: 'Data contoh belum terbaca', en: 'Sample data unavailable' },
     },
     {
       id: 'tanya-sdm',
       title: { id: 'SDM', en: 'HR' },
       fact: sdm ? {
-        id: `${sdmAnswered} dari ${sdm.questions.length} pertanyaan terjawab dari panduan`,
-        en: `${sdmAnswered} of ${sdm.questions.length} questions answered from the guide`,
+        id: `Staf tanya soal cuti sakit — ${sdmAnswered} dari ${sdm.questions.length} pertanyaan bisa dijawab dari panduan`,
+        en: `Staff ask about sick leave — ${sdmAnswered} of ${sdm.questions.length} questions can be answered from the guide`,
       } : { id: 'Data contoh belum terbaca', en: 'Sample data unavailable' },
     },
   ];
@@ -962,8 +999,8 @@ export function computeRecommendations(session: ChatSession, lang: Lang): Recomm
       const out: RecommendationView[] = [];
       if (locked && session.tokoLastDelayed && !lockedTicketed) {
         out.push(rec(`toko-tiket-${locked}`, caseId, `toko:ticket:${locked}`,
-          ll(`Buat tiket kurir #${locked}`, `Create courier ticket #${locked}`),
-          ll('Pesanan ini terlambat — tiket simulasi setelah Anda setujui', 'This order is late — simulated ticket after your approval')));
+          ll(`Siapkan catatan untuk kurir #${locked}`, `Prepare a note for the courier on #${locked}`),
+          ll('Catatan tindak lanjut internal — kurir belum dihubungi di demo ini', 'Internal follow-up note — the courier is not contacted in this demo')));
       }
       // Prioritaskan pesanan dari komplain pelanggan yang pertama (primary) bila terlambat:
       // itulah kasus nyata yang terlihat pelanggan, bukan baris CSV pertama yang kebetulan lewat janji.
@@ -976,15 +1013,15 @@ export function computeRecommendations(session: ChatSession, lang: Lang): Recomm
         const isPrimary = check.primary?.orderId === nextLate.orderId;
         out.push(rec(`toko-cek-${nextLate.orderId}`, caseId, `toko:check:${nextLate.orderId}`,
           isPrimary
-            ? ll(`Cek pesanan #${nextLate.orderId} Bu ${firstName}`, `Check Bu ${firstName}'s order #${nextLate.orderId}`)
-            : ll(`Cek pesanan #${nextLate.orderId}`, `Check order #${nextLate.orderId}`),
-          ll(`Terlambat · ${nextLate.kurir}, ${nextLate.kota}. Draf balasan (belum terkirim) + opsi tiket kurir setelah Anda setujui.`,
-            `Late · ${nextLate.kurir}, ${nextLate.kota}. Reply draft (not sent) + courier-ticket option after your approval.`)));
+            ? ll(`Contoh pesan Bu ${firstName}: “Kak, paket #${nextLate.orderId} belum sampai. Bisa dicek?”`, `Sample message from Bu ${firstName}: “Hi, parcel #${nextLate.orderId} has not arrived. Can you check?”`)
+            : ll(`Contoh pesan pelanggan: “Kak, paket #${nextLate.orderId} belum sampai. Bisa dicek?”`, `Sample customer message: “Hi, parcel #${nextLate.orderId} has not arrived. Can you check?”`),
+          ll(`Kuon cek catatan pesanan #${nextLate.orderId} (${nextLate.kurir}, ${nextLate.kota}), lalu siapkan draf balasan${isPrimary ? ` untuk Bu ${firstName}` : ''} dan catatan tindak lanjut kurir sekaligus.`,
+            `Kuon checks the notes for order #${nextLate.orderId} (${nextLate.kurir}, ${nextLate.kota}), then prepares a reply draft${isPrimary ? ` for Bu ${firstName}` : ''} and a courier follow-up note together.`)));
       }
       if (check.lateCount > 0 && !session.lateListViewed) {
         out.push(rec('toko-late-list', caseId, 'toko:late-list',
-          ll('Lihat yang terlambat', 'View late orders'),
-          ll(`${check.lateCount} order melewati janji kirim per ${check.asOf}`, `${check.lateCount} orders are past their promised date as of ${check.asOf}`)));
+          ll('Lihat pesanan yang lewat janji kirim', 'View orders past their promised date'),
+          ll(`${check.lateCount} pesanan lewat janji per ${check.asOf}. Pilih satu untuk dicek.`, `${check.lateCount} orders are past their promised date as of ${check.asOf}. Pick one to check.`)));
       }
       return out.slice(0, 3);
     }
@@ -995,10 +1032,15 @@ export function computeRecommendations(session: ChatSession, lang: Lang): Recomm
       for (const r of unresolvedSalonConflictRequests(session, sal)) {
         const key = `${r.staf}|${r.hari}|${r.jamMin}`;
         if (session.salonCheckedKeys.includes(key)) continue;
-        const label = ll(`Cek jadwal ${r.staf} ${r.hari || ''} ${formatTimeMin(r.jamMin)}`.trim(), `Check ${r.staf}'s ${r.hari || ''} ${formatTimeMin(r.jamMin)} schedule`.trim());
+        const first = (r.nama || 'Pelanggan').trim().split(/\s+/)[0] ?? 'Pelanggan';
+        const serviceLc = (r.layanan || 'layanan').toLowerCase();
+        const label = ll(
+          `Contoh pesan ${first}: “Kak, ${r.hari || ''} ${formatTimeMin(r.jamMin)} bisa ${serviceLc} dengan ${r.staf}?”`,
+          `Sample message from ${first}: “Hi, can I have ${serviceLc} with ${r.staf} on ${locDay('en', r.hari || '')} at ${formatTimeMin(r.jamMin)}?”`,
+        );
         out.push(rec(`salon-${key}`, caseId, `salon:check:${encodeURIComponent(key)}`, label,
-          ll(`${r.nama || 'Pelanggan'} · bentrok. Slot kosong ${r.staf} dicari; janji dicatat setelah Anda pilih & setujui.`,
-            `${r.nama || 'Customer'} · clash. Free ${r.staf} slots next; recorded only after you pick & approve.`)));
+          ll(`Jam itu sudah terisi untuk ${r.staf}. Kuon cari jam kosongnya; admin tawarkan ke ${first}, janji dicatat setelah ${first} setuju.`,
+            `That time is taken for ${r.staf}. Kuon finds free slots; the admin offers them to ${first}, and the appointment is recorded only after ${first} agrees.`)));
         if (out.length >= 2) break;
       }
       return out.slice(0, 3);
@@ -1010,8 +1052,8 @@ export function computeRecommendations(session: ChatSession, lang: Lang): Recomm
       const c = pengadaanCheck(pen, lang).calc;
       if (!c.hasGap) return [];
       return [rec('pengadaan-match', caseId, 'pengadaan:match',
-        ll('Cocokkan tagihan pemasok', 'Match the supplier invoice'),
-        ll(`${pen.po.supplier} · selisih ${formatRupiah(c.gap)}`, `${pen.po.supplier} · gap ${formatRupiah(c.gap)}`))];
+        ll(`Tagihan beras selisih ${formatRupiah(c.gap)} — cek sebelum dibayar`, `Rice invoice is ${formatRupiah(c.gap)} over — check before paying`),
+        ll(`${pen.po.supplier}: pesan ${pen.po.qty}, diterima ${pen.sj.qtyDiterima}; harga di tagihan naik ${c.priceVariancePct}% dari PO.`, `${pen.po.supplier}: ordered ${pen.po.qty}, received ${pen.sj.qtyDiterima}; the billed price is ${c.priceVariancePct}% above the PO.`))];
     }
     if (caseId === 'ulasan-kedai-kopi') {
       const ula = ulasanDataset();
@@ -1023,20 +1065,20 @@ export function computeRecommendations(session: ChatSession, lang: Lang): Recomm
         const top = branches[0];
         if (top && top.low > 0) {
           out.push(rec(`ulasan-${top.name}`, caseId, `ulasan:branch:${encodeURIComponent(top.name)}`,
-            ll(`Lihat ulasan ${top.name}`, `View ${top.name} reviews`),
-            ll(`${top.low} dari ${top.count} ulasan berbintang 1–2`, `${top.low} of ${top.count} reviews rated 1–2`)));
+            ll(`Baca keluhan pelanggan di ${top.name}`, `Read customer complaints in ${top.name}`),
+            ll(`${top.low} dari ${top.count} ulasan bintang 1–2. Kuon siapkan juga draf balasan untuk satu ulasan rendah.`, `${top.low} of ${top.count} reviews rated 1–2. Kuon also prepares a reply draft for one low review.`)));
         }
       } else {
         const stat = branches.find((b) => b.name.toLowerCase() === viewed.toLowerCase());
         if (stat && stat.low > 0 && !session.ulasanRespondedBranches.some((b) => b.toLowerCase() === viewed.toLowerCase())) {
           out.push(rec(`ulasan-respond-${viewed}`, caseId, `ulasan:respond:${encodeURIComponent(viewed)}`,
-            ll(`Buat draf balasan ${viewed}`, `Draft a reply for ${viewed}`),
-            ll(`${stat.count} ulasan di ${viewed} · ${stat.low} bintang 1–2`, `${stat.count} reviews in ${viewed} · ${stat.low} rated 1–2`)));
+            ll(`Siapkan draf balasan ${viewed}`, `Prepare a reply draft for ${viewed}`),
+            ll(`Untuk satu ulasan bintang rendah di ${viewed}. Admin yang menempelkannya nanti.`, `For one low review in ${viewed}. The admin posts it later.`)));
         }
         const next = branches.find((b) => b.name.toLowerCase() !== viewed.toLowerCase() && b.low > 0 && !session.ulasanRespondedBranches.some((x) => x.toLowerCase() === b.name.toLowerCase()));
         if (next) {
           out.push(rec(`ulasan-next-${next.name}`, caseId, `ulasan:branch:${encodeURIComponent(next.name)}`,
-            ll(`Lihat ulasan ${next.name}`, `View ${next.name} reviews`),
+            ll(`Baca keluhan pelanggan di ${next.name}`, `Read customer complaints in ${next.name}`),
             ll(`${next.count} ulasan · ${next.low} bintang 1–2`, `${next.count} reviews · ${next.low} rated 1–2`)));
         }
       }
@@ -1047,18 +1089,22 @@ export function computeRecommendations(session: ChatSession, lang: Lang): Recomm
       if (!sdm) return [];
       const out: RecommendationView[] = [];
       sdm.questions.forEach((q, index) => {
-        if (out.length >= 2 || session.sdmHandledIndexes.includes(index)) return;
-        const sec = guideMatch(sdm.sections, q);
-        if (!sec) {
-          out.push(rec(`sdm-hr-${index}`, caseId, `sdm:ask:${index}`,
-            ll('Tanya HR: belum diatur di panduan', 'Ask HR: not covered in the guide'),
-            ll(trunc(q, 72), trunc(q, 72))));
+        if (out.length >= 1 || session.sdmHandledIndexes.includes(index) || index === session.sdmLastIndex) return;
+        const section = guideMatch(sdm.sections, q);
+        if (section) {
+          out.push(rec(`sdm-${index}`, caseId, `sdm:ask:${index}`,
+            ll(`Staf tanya: ${section.title}`, `Staff question: ${section.title}`),
+            ll(`“${trunc(q, 72)}” — dijawab dari bab ini, bukan karangan.`, `“${trunc(q, 72)}” — answered from this chapter, not invented.`)));
         }
       });
       sdm.questions.forEach((q, index) => {
-        if (out.length >= 3 || session.sdmHandledIndexes.includes(index) || index === session.sdmLastIndex) return;
-        const section = guideMatch(sdm.sections, q);
-        if (section) out.push(rec(`sdm-${index}`, caseId, `sdm:ask:${index}`, section.title, trunc(q, 64)));
+        if (out.length >= 3 || session.sdmHandledIndexes.includes(index)) return;
+        const sec = guideMatch(sdm.sections, q);
+        if (!sec) {
+          out.push(rec(`sdm-hr-${index}`, caseId, `sdm:ask:${index}`,
+            ll('Belum diatur di panduan — siapkan draf tanya HRD', 'Not covered in the guide — draft a question to HR'),
+            ll(`“${trunc(q, 72)}”`, `“${trunc(q, 72)}”`)));
+        }
       });
       return out.slice(0, 3);
     }
@@ -1073,8 +1119,8 @@ export function computeRecommendations(session: ChatSession, lang: Lang): Recomm
       const valid = p.qty >= p.item.minOrder && prod !== null && prod.remaining >= p.qty;
       if (!valid) continue;
       quoteRec = rec(`katering-chat-${slugify(p.item.id)}-${p.qty}-${p.day}`, 'chat-katering', `katering:quote-chat:${encodeURIComponent(text)}`,
-        ll(`Buat penawaran ${p.qty} ${p.item.satuan} ${p.item.nama} untuk ${p.day}`, `Quote ${p.qty} ${p.item.satuan} of ${p.item.nama} for ${p.day}`),
-        ll(`Dari chat pelanggan · ${formatRupiah(p.item.harga * p.qty)} · sisa ${p.day} ${prod.remaining}`, `From the customer chat · ${formatRupiah(p.item.harga * p.qty)} · ${p.day} has ${prod.remaining} left`));
+        ll(`Dari contoh chat pelanggan: ${p.qty} ${p.item.satuan} ${p.item.nama} untuk ${locDay(lang, p.day)}`, `From a sample customer chat: ${p.qty} ${unitWord(lang, p.item.satuan)} of ${p.item.nama} for ${locDay(lang, p.day)}`),
+        ll(`Stok bahan, minimum, dan sisa dapur hari itu dicek. Total ${formatRupiah(p.item.harga * p.qty)}.`, `Ingredient stock, minimum, and remaining kitchen capacity that day are checked. Total ${formatRupiah(p.item.harga * p.qty)}.`));
       break;
     }
     if (quoteRec) out.push(quoteRec);
@@ -1089,9 +1135,9 @@ export function computeRecommendations(session: ChatSession, lang: Lang): Recomm
       if (starterItem && prod >= starterQty) {
         const chatText = `Buat penawaran ${starterQty} ${starterItem.satuan} ${starterItem.nama} untuk ${starterDay}`;
         out.unshift(rec('katering-rendang-selasa', 'chat-katering', `katering:quote-chat:${encodeURIComponent(chatText)}`,
-          ll(chatText, `Quote ${starterQty} ${starterItem.satuan} of ${starterItem.nama} for ${starterDay}`),
-          ll(`Harga, minimum, dan sisa ${starterDay} diperiksa. Belum terkirim — berlaku setelah Anda setujui.`,
-            `Price, minimum & remaining ${starterDay} production checked. Not sent — after your approval.`)));
+          ll('Contoh pesan pelanggan: “Kak, Selasa bisa pesan 20 nasi kotak rendang? Berapa totalnya?”', 'Sample customer message: “Hi, can I order 20 rendang rice boxes for Tuesday? How much in total?”'),
+          ll(`Kuon cek stok bahan di database demo, minimum menu contoh ini, dan sisa dapur ${locDay(lang, starterDay)} — lalu siapkan satu draf balasan berisi total dan pilihan untuk pelanggan. Owner cukup setujui sekali.`,
+            `Kuon checks ingredient stock in the demo database, this sample menu's minimum, and remaining ${locDay(lang, starterDay)} kitchen capacity — then prepares one reply draft with the total and options for the customer. The owner approves once.`)));
       }
     }
     if (session.lastCreatedId) {
@@ -1102,8 +1148,8 @@ export function computeRecommendations(session: ChatSession, lang: Lang): Recomm
           .sort((a, b) => b.remaining - a.remaining)[0];
         if (fitDay) {
           out.unshift(rec(`katering-new-${item.id}`, 'chat-katering', `katering:quote-new:${item.id}`,
-            ll(`Buat penawaran ${item.nama} ${item.minOrder} ${item.satuan} untuk ${fitDay.day}`, `Quote ${item.minOrder} ${item.satuan} of ${item.nama} for ${fitDay.day}`),
-            ll(`Menu baru sesi · ${formatRupiah(item.harga * item.minOrder)} · sisa ${fitDay.day} ${fitDay.remaining}`, `New session item · ${formatRupiah(item.harga * item.minOrder)} · ${fitDay.day} has ${fitDay.remaining} left`)));
+            ll(`Hitung rincian harga ${item.nama} — ${item.minOrder} ${item.satuan} untuk ${locDay(lang, fitDay.day)}`, `Price breakdown for ${item.nama} — ${item.minOrder} ${unitWord(lang, item.satuan)} for ${locDay(lang, fitDay.day)}`),
+            ll(`Menu baru sesi · total ${formatRupiah(item.harga * item.minOrder)} · sisa ${locDay(lang, fitDay.day)} ${fitDay.remaining}`, `New session item · total ${formatRupiah(item.harga * item.minOrder)} · ${locDay(lang, fitDay.day)} has ${fitDay.remaining} left`)));
         }
       }
     }
@@ -1174,25 +1220,30 @@ function doCheckOrder(session: ChatSession, store: Store, orderId: string): void
     const trace: ChatTraceStep[] = [
       {
         tool: 'cek_status_order',
-        summary: L(session.lang, `Pesanan #${orderId} ditemukan di data contoh: ${String(status.item ?? '')} untuk ${String(status.customer ?? '')}, status “${String(status.rawStatus ?? status.status ?? '')}”.`, `Order #${orderId} found in the sample data: ${String(status.item ?? '')} for ${String(status.customer ?? '')}, status “${String(status.rawStatus ?? status.status ?? '')}”.`),
+        summary: L(session.lang, `Di catatan pesanan contoh, #${orderId} ditemukan: ${String(status.item ?? '')} untuk ${String(status.customer ?? '')}, status terakhir “${String(status.rawStatus ?? status.status ?? '')}”.`, `In the sample order notes, #${orderId} was found: ${String(status.item ?? '')} for ${String(status.customer ?? '')}, latest status “${String(status.rawStatus ?? status.status ?? '')}”.`),
         detail: status,
       },
       {
         tool: 'cek_resi',
-        summary: L(session.lang, `Kurir ${String(resi.kurir ?? '-')}, scan terakhir ${String((resi.lastScan as Record<string, unknown>)?.place ?? '-')}, estimasi/janji ${String(resi.eta ?? '-')}${status.delayed ? ', terlambat dari janji kirim' : ''}.`, `Courier ${String(resi.kurir ?? '-')}, last scan ${String((resi.lastScan as Record<string, unknown>)?.place ?? '-')}, promised/ETA ${String(resi.eta ?? '-')}${status.delayed ? ', past the promised date' : ''}.`),
+        summary: L(session.lang, `Catatan terakhir di data contoh: kurir ${String(resi.kurir ?? '-')}, terakhir tercatat di ${String((resi.lastScan as Record<string, unknown>)?.place ?? '-')} (${String((resi.lastScan as Record<string, unknown>)?.when ?? '-')}), janji kirim ${String(resi.eta ?? '-')}${status.delayed ? ' — sudah lewat janji' : ''}. Ini catatan contoh, bukan pelacakan langsung.`, `Latest note in the sample data: courier ${String(resi.kurir ?? '-')}, last recorded in ${String((resi.lastScan as Record<string, unknown>)?.place ?? '-')} (${String((resi.lastScan as Record<string, unknown>)?.when ?? '-')}), promised by ${String(resi.eta ?? '-')}${status.delayed ? ' — past the promise' : ''}. Sample notes, not live tracking.`),
         detail: resi,
       },
     ];
+    const firstName = String(status.customer ?? '').trim().split(/\s+/)[0] ?? '';
     const reply = status.delayed
-      ? `Halo ${String(status.customer ?? '')}, maaf pesanan #${orderId} (${String(status.item ?? '')}) belum tiba melewati janji kirim ${String(resi.eta ?? '-')}. Terakhir tercatat di ${String(status.kota ?? '-')}${status.kurir ? ` lewat ${String(status.kurir)}` : ''}. Kami akan cek ke kurir dan kabari Anda hari ini.`
+      ? `Halo Bu ${firstName}, maaf paket #${orderId} (${String(status.item ?? '')}) belum sampai — janji kirimnya ${String(resi.eta ?? '-')}, terakhir tercatat di ${String(status.kota ?? '-')}${status.kurir ? ` lewat ${String(status.kurir)}` : ''}. Kami cek dulu catatan pengirimannya, lalu kabari Ibu lagi di chat ini hari ini.`
       : String(status.rawStatus ?? status.status ?? '').toLowerCase().includes('terkirim') || status.status === 'delivered'
         ? `Halo ${String(status.customer ?? '')}, kabar baik: pesanan #${orderId} (${String(status.item ?? '')}) sudah diterima. Terima kasih sudah berbelanja.`
         : `Halo ${String(status.customer ?? '')}, pesanan #${orderId} (${String(status.item ?? '')}) berstatus “${String(status.rawStatus ?? status.status ?? '')}” (janji kirim ${String(resi.eta ?? '-')}). Kami kabari lagi begitu ada perubahan.`;
     // Balasan pelanggan disimpan apa adanya agar bisa disalin/diunduh dari panel, termasuk yang sudah terkirim.
     markArtifact(session, 'toko-reply', L(session.lang, `Balasan pesanan #${orderId}`, `Reply for order #${orderId}`), reply);
+    const complaint = ds?.kind === 'keluhan' ? ds.complaints.find((c) => c.orderId === orderId) : undefined;
+    const ticketAlready = session.tokoTickets.some((t) => t.orderId === orderId);
     pushAssistant(session, L(session.lang,
-      `Toko online · #${orderId}\n${String(status.item ?? '')} untuk ${String(status.customer ?? '')}. Status: ${String(status.rawStatus ?? status.status ?? '')}${status.delayed ? ' (terlambat)' : ''}.\n\nDraf balasan (belum dikirim):\n${reply}`,
-      `Order #${orderId}: ${String(status.item ?? '')} for ${String(status.customer ?? '')} (${String(status.kota ?? '-')}). Latest status “${String(status.rawStatus ?? status.status ?? '')}” via ${String(status.kurir ?? '-')}${status.delayed ? ' — past its promised date, so it is effectively late.' : '.'}\n\nReply draft (not sent):\n${reply}`), trace);
+      `Pesanan #${orderId} — ${String(status.item ?? '')} untuk ${String(status.customer ?? '')}.\n${complaint ? `Pesan pelanggan (contoh): “${trunc(complaint.text, 120)}”\n` : ''}Status terakhir di data contoh: “${String(status.rawStatus ?? status.status ?? '')}” · janji kirim ${String(resi.eta ?? '-')} · terakhir tercatat ${String((resi.lastScan as Record<string, unknown>)?.when ?? '-')} di ${String(status.kota ?? '-')}${status.kurir ? ` lewat ${String(status.kurir)}` : ''}.${status.delayed ? ' Paket ini sudah lewat janji kirim.' : ''}\n\nDraf balasan untuk pelanggan (admin yang mengirim — belum dikirim):\n${reply}${status.delayed ? (ticketAlready ? '\n\nCatatan tindak lanjut kurir untuk pesanan ini sudah pernah dicatat di sesi ini.' : '\n\nCatatan tindak lanjut untuk kurir sudah saya siapkan di kartu bawah. Setujui sekali untuk mencatatnya di demo — kurir belum dihubungi.') : ''}`,
+      `Order #${orderId} — ${String(status.item ?? '')} for ${String(status.customer ?? '')}.\n${complaint ? `Customer message (sample): “${trunc(complaint.text, 120)}”\n` : ''}Latest status in the sample data: “${String(status.rawStatus ?? status.status ?? '')}” · promised by ${String(resi.eta ?? '-')} · last recorded ${String((resi.lastScan as Record<string, unknown>)?.when ?? '-')} in ${String(status.kota ?? '-')}${status.kurir ? ` via ${String(status.kurir)}` : ''}.${status.delayed ? ' This parcel is past its promised date.' : ''}\n\nReply draft for the customer (the admin sends it — not sent yet):\n${reply}${status.delayed ? (ticketAlready ? '\n\nA courier follow-up note for this order was already recorded in this session.' : '\n\nThe courier follow-up note is prepared on the card below. Approve once to record it in the demo — the courier has not been contacted.') : ''}`), trace);
+    // Satu klik cek langsung menyiapkan balasan + catatan kurir; owner cukup approve sekali pada kartu catatan.
+    if (status.delayed && !ticketAlready) prepareTokoTicket(session, orderId, true);
   } catch {
     // Pindah ke nomor tak dikenal tidak boleh menyisakan strip tiket/balasan pesanan sebelumnya.
     if (session.lastArtifact && (session.lastArtifact.kind === 'toko' || session.lastArtifact.kind === 'toko-reply')) session.lastArtifact = null;
@@ -1205,8 +1256,8 @@ function doCheckOrder(session: ChatSession, store: Store, orderId: string): void
   session.suggestionsManual = false;
 }
 
-/** Siapkan kartu tiket kurir untuk satu pesanan terlambat yang sudah tervalidasi ke data contoh. */
-function prepareTokoTicket(session: ChatSession, orderId: string): void {
+/** Siapkan kartu catatan tindak lanjut kurir untuk satu pesanan terlambat yang sudah tervalidasi ke data contoh. */
+function prepareTokoTicket(session: ChatSession, orderId: string, quiet = false): void {
   const kel = keluhanDataset();
   const order = kel?.kind === 'keluhan' ? kel.orders.find((o) => o.orderId === orderId) : undefined;
   focusCase(session, 'keluhan-toko-online');
@@ -1226,31 +1277,31 @@ function prepareTokoTicket(session: ChatSession, orderId: string): void {
   if (!isLateOrder(order, datasetAsOf(kel.orders))) {
     session.tokoLastOrderId = orderId;
     session.tokoLastDelayed = false;
-    pushAssistant(session, L(session.lang, `Pesanan #${orderId} tidak terlambat, jadi tiket kurir tidak dibuat. Cek statusnya untuk draf balasannya.`, `Order #${orderId} is not late, so no courier ticket was created. Check its status for a reply draft.`));
+    pushAssistant(session, L(session.lang, `Pesanan #${orderId} tidak terlambat, jadi catatan untuk kurir tidak dibuat. Cek statusnya untuk draf balasannya.`, `Order #${orderId} is not late, so no note for the courier was created. Check its status for a reply draft.`));
     return;
   }
   if (session.tokoTickets.some((t) => t.orderId === orderId)) {
-    pushAssistant(session, L(session.lang, `Tiket untuk #${orderId} sudah pernah dibuat di sesi ini — tidak dibuat ganda.`, `A ticket for #${orderId} was already created in this session — no duplicate was made.`));
+    pushAssistant(session, L(session.lang, `Catatan untuk kurir soal #${orderId} sudah pernah dicatat di sesi ini — tidak dibuat ganda.`, `A note for the courier about #${orderId} was already recorded in this session — no duplicate was made.`));
     return;
   }
   if (session.pendingApproval?.kind === 'toko-tiket' && session.pendingApproval.orderId === orderId) {
-    pushAssistant(session, L(session.lang, `Kartu tiket untuk #${orderId} sudah siap di bawah. Setujui kartunya untuk mencatat tiket simulasinya.`, `The ticket card for #${orderId} is already ready below. Approve its card to record the simulated ticket.`));
+    if (!quiet) pushAssistant(session, L(session.lang, `Kartu catatan untuk #${orderId} sudah siap di bawah. Setujui kartunya untuk mencatatnya di demo.`, `The note card for #${orderId} is already ready below. Approve its card to record it in the demo.`));
     return;
   }
   newPending(session, {
     kind: 'toko-tiket', scenarioId: 'keluhan-toko-online',
-    title: { id: 'Tiket kurir (simulasi)', en: 'Courier ticket (simulated)' },
+    title: { id: 'Catatan tindak lanjut untuk kurir (simulasi)', en: 'Courier follow-up note (simulated)' },
     text: L(session.lang,
-      `Tiket ke kurir ${order.kurir}: mohon cek paket #${orderId} untuk ${order.pelanggan} (${order.barang}, kota ${order.kota}). Status terakhir “${order.statusTerakhir}”, janji kirim ${order.tglJanjiKirim}. Beri kami estimasi tiba terbaru hari ini.`,
-      `Ticket to courier ${order.kurir}: please check parcel #${orderId} for ${order.pelanggan} (${order.barang}, city ${order.kota}). Last status “${order.statusTerakhir}”, promised ${order.tglJanjiKirim}. Please send a fresh delivery estimate today.`),
-    approveLabel: { id: 'Setujui & buat tiket simulasi', en: 'Approve & create simulated ticket' },
+      `Catatan internal admin — belum dikirim ke kurir.\nKurir: ${order.kurir}\nPesanan: #${orderId} untuk ${order.pelanggan} (${order.barang}, kota ${order.kota})\nStatus terakhir di catatan contoh: “${order.statusTerakhir}”, janji kirim ${order.tglJanjiKirim}.\nMinta ke kurir: estimasi tiba terbaru hari ini, untuk diteruskan ke pelanggan.`,
+      `Internal admin note — not sent to the courier.\nCourier: ${order.kurir}\nOrder: #${orderId} for ${order.pelanggan} (${order.barang}, city ${order.kota})\nLatest status in the sample notes: “${order.statusTerakhir}”, promised ${order.tglJanjiKirim}.\nAsk the courier for: the latest delivery estimate today, to pass on to the customer.`),
+    approveLabel: { id: 'Setujui & catat catatan simulasi', en: 'Approve & record simulated note' },
     orderId,
   });
-  pushAssistant(session, L(session.lang, `Tiket untuk #${orderId} siap sebagai draf. Setujui kartunya untuk mencatat tiket simulasinya.`, `The ticket for #${orderId} is ready as a draft. Approve its card to record the simulated ticket.`));
+  if (!quiet) pushAssistant(session, L(session.lang, `Catatan untuk kurir soal #${orderId} siap di kartu persetujuan. Setujui kartunya untuk mencatatnya di demo — kurir belum dihubungi.`, `The note for the courier about #${orderId} is ready on the approval card. Approve its card to record it in the demo — the courier has not been contacted.`));
 }
 
 /** Siapkan kartu draf balasan ulasan untuk cabang yang sudah tervalidasi ke data contoh. */
-function prepareUlasanResponse(session: ChatSession, branch: string): void {
+function prepareUlasanResponse(session: ChatSession, branch: string, quiet = false): void {
   const ula = ulasanDataset();
   focusCase(session, 'ulasan-kedai-kopi');
   session.lastIntentKind = 'ulasan';
@@ -1275,7 +1326,7 @@ function prepareUlasanResponse(session: ChatSession, branch: string): void {
     return;
   }
   if (session.pendingApproval?.kind === 'ulasan-response' && session.pendingApproval.branch?.toLowerCase() === canonical.toLowerCase()) {
-    pushAssistant(session, L(session.lang, `Kartu draf balasan ${canonical} sudah siap di bawah.`, `The ${canonical} reply draft card is already ready below.`));
+    if (!quiet) pushAssistant(session, L(session.lang, `Kartu draf balasan ${canonical} sudah siap di bawah.`, `The ${canonical} reply draft card is already ready below.`));
     return;
   }
   const pick = ula.reviews.filter((r) => r.cabang.toLowerCase() === canonical.toLowerCase() && Number.isFinite(r.rating) && r.rating <= 2)
@@ -1285,8 +1336,8 @@ function prepareUlasanResponse(session: ChatSession, branch: string): void {
     return;
   }
   const text = L(session.lang,
-    `Halo, terima kasih atas ulasannya di ${canonical}. Kami mohon maaf atas pengalaman “${trunc(pick.teks, 120)}” (bintang ${pick.rating}). Kami akan periksa hal ini dengan kepala cabang dan kabari tindak lanjutnya di sini.`,
-    `Hi, thank you for your review of ${canonical}. We are sorry about “${trunc(pick.teks, 120)}” (rating ${pick.rating}). We will check this with the branch manager and follow up here.`);
+    `Halo, terima kasih sudah menulis pengalaman di cabang ${canonical}. Maaf soal “${trunc(pick.teks, 120)}” — itu bukan pengalaman yang kami inginkan. Keluhan ini kami teruskan ke kepala cabang untuk dicek dan diperbaiki. Bila berkenan, ceritakan lagi lewat pesan di profil cabang supaya kami tindak lanjuti langsung. Terima kasih.`,
+    `Hi, thank you for sharing your experience at our ${canonical} branch. We are sorry about “${trunc(pick.teks, 120)}” — that is not the experience we want. We are passing this feedback to the branch manager to check and fix. If you are happy to, please tell us more via a message on the branch profile so we can follow up directly. Thank you.`);
   newPending(session, {
     kind: 'ulasan-response', scenarioId: 'ulasan-kedai-kopi',
     title: { id: `Draf balasan ${canonical}`, en: `Reply draft for ${canonical}` },
@@ -1294,7 +1345,31 @@ function prepareUlasanResponse(session: ChatSession, branch: string): void {
     approveLabel: { id: 'Setujui & siapkan berkas', en: 'Approve & prepare file' },
     branch: canonical,
   });
-  pushAssistant(session, L(session.lang, `Draf balasan untuk ulasan bintang ${pick.rating} di ${canonical} siap di kartu bawah.`, `A reply draft for the ${pick.rating}-star review in ${canonical} is ready on the card below.`));
+  if (!quiet) pushAssistant(session, L(session.lang, `Draf balasan untuk ulasan bintang ${pick.rating} di ${canonical} siap di kartu bawah.`, `A reply draft for the ${pick.rating}-star review in ${canonical} is ready on the card below.`));
+}
+
+/** Draf pesan tanya pelanggan untuk rincian yang belum memenuhi syarat (minimum/stok/kapasitas). */
+function prepareKateringAsk(session: ChatSession): void {
+  const q = session.quote;
+  focusCase(session, 'chat-katering');
+  session.lastIntentKind = 'katering';
+  if (!q || q.status === 'approved') {
+    pushAssistant(session, L(session.lang, 'Belum ada rincian harga aktif untuk ditanyakan ke pelanggan. Hitung rinciannya dulu dari katalog.', 'There is no active price breakdown to ask the customer about yet. Price it from the catalog first.'));
+    return;
+  }
+  const item = session.catalog.find((c) => c.id === q.itemId);
+  const unit = item ? unitWord(session.lang, item.satuan) : unitWord(session.lang, q.satuan ?? 'kotak');
+  const day = locDay(session.lang, q.day);
+  const text = L(session.lang,
+    `Halo, terima kasih sudah tanya. Untuk ${day}, ${q.qty} ${unit} ${q.nama} (${formatRupiah(q.harga)} per ${unit}) belum bisa kami siapkan apa adanya${!q.meetsMinimum ? ` karena minimum menu ini ${q.minOrder} ${unit}` : ''}${!q.stockOk ? ' karena stok bahan kami kurang' : ''}${!q.fits ? ' karena dapur hari itu sudah penuh' : ''}.\nBoleh pilih salah satu ini?\n${!q.meetsMinimum && q.minQtyStockOk && q.remaining >= q.minOrder ? `• Naikkan ke ${q.minOrder} ${unit} — total ${formatRupiah(q.harga * q.minOrder)}\n` : ''}${q.altNama && q.altTotal !== null ? `• Tetap ${q.qty} ${unit} dengan ${q.altNama} — total ${formatRupiah(q.altTotal)}\n` : ''}${!q.fits && q.alternatives.length ? `• Pindah hari ke ${q.alternatives.map((a) => locDay(session.lang, a.day)).join(', ')}\n` : ''}Silakan balas pilihan Anda. Pesanan belum kami buat sebelum Anda memilih.`,
+    `Hello, thank you for asking. For ${day}, ${q.qty} ${unit} of ${q.nama} (${formatRupiah(q.harga)} each) cannot be prepared as-is${!q.meetsMinimum ? ` because this menu's minimum is ${q.minOrder} ${unit}` : ''}${!q.stockOk ? ' because our ingredient stock is short' : ''}${!q.fits ? ' because the kitchen is full that day' : ''}.\nWould one of these work?\n${!q.meetsMinimum && q.minQtyStockOk && q.remaining >= q.minOrder ? `• Increase to ${q.minOrder} ${unit} — total ${formatRupiah(q.harga * q.minOrder)}\n` : ''}${q.altNama && q.altTotal !== null ? `• Stay at ${q.qty} ${unit} with ${q.altNama} — total ${formatRupiah(q.altTotal)}\n` : ''}${!q.fits && q.alternatives.length ? `• Move to ${q.alternatives.map((a) => locDay(session.lang, a.day)).join(', ')}\n` : ''}Please reply with your choice. We have not placed any order before you choose.`);
+  newPending(session, {
+    kind: 'katering-tanya', scenarioId: 'chat-katering',
+    title: { id: 'Draf pesan untuk tanya pelanggan', en: 'Draft message asking the customer' },
+    text,
+    approveLabel: { id: 'Setujui & siapkan berkas', en: 'Approve & prepare file' },
+  });
+  pushAssistant(session, L(session.lang, 'Draf pesan untuk tanya pelanggan siap di kartu bawah. Setujui kartunya untuk menyiapkan teksnya — admin yang mengirim, dan ini bukan pesanan atau tagihan.', 'The draft message asking the customer is ready on the card below. Approve its card to prepare the text — the admin sends it, and this is not an order or a bill.'));
 }
 
 function doUlasanBranch(session: ChatSession, store: Store, branch: string): void {
@@ -1324,11 +1399,13 @@ function doUlasanBranch(session: ChatSession, store: Store, branch: string): voi
   void store;
   const lowSamples = scoped.filter((r) => Number.isFinite(r.rating) && r.rating <= 2).slice(0, 3)
     .map((r) => `• bintang ${r.rating} — “${trunc(r.teks, 90)}”`).join('\n');
+  const willDraft = check.lowCount > 0 && !session.ulasanRespondedBranches.some((b) => b.toLowerCase() === canonical.toLowerCase());
   pushAssistant(session, L(session.lang,
-    `Ulasan ${canonical}: ${scoped.length} ulasan, rata-rata ${check.avgRating.toFixed(1)}, ${check.lowCount} bintang 1–2${check.topTheme ? ` · tema terbanyak ${check.topTheme.label.id}` : ''}.\nContoh bintang rendah:\n${lowSamples || '(tidak ada)'}\n\nPanel samping menampilkan rinciannya. Mau saya buatkan draf balasan untuk cabang ini?`,
-    `${canonical} reviews: ${scoped.length} reviews, average ${check.avgRating.toFixed(1)}, ${check.lowCount} rated 1–2${check.topTheme ? ` · top theme ${check.topTheme.label.en}` : ''}.\nLow-rating examples:\n${lowSamples || '(none)'}\n\nThe right panel lists the full breakdown. Want a reply draft for this branch?`), [
+    `Di ${canonical} ada ${scoped.length} ulasan, rata-rata ${check.avgRating.toFixed(1)}. ${check.lowCount} di antaranya bintang 1–2${check.topTheme ? `, dan yang paling sering disebut: ${check.topTheme.label.id.toLowerCase()}` : ''}.\nContoh keluhan:\n${lowSamples || '(tidak ada)'}\n\nPanel samping menampilkan rinciannya.${willDraft ? '\nDraf balasan untuk satu ulasan rendah sudah saya siapkan di kartu bawah — pemilik cukup setujui sekali, lalu tempelkan balasannya di platform ulasan.' : ''}`,
+    `${canonical} has ${scoped.length} reviews, average ${check.avgRating.toFixed(1)}. ${check.lowCount} are rated 1–2${check.topTheme ? `, most often about ${check.topTheme.label.en.toLowerCase()}` : ''}.\nSample complaints:\n${lowSamples || '(none)'}\n\nThe side panel lists the full breakdown.${willDraft ? '\nA reply draft for one low review is prepared on the card below — the owner approves once, then pastes the reply on the review platform.' : ''}`), [
     { tool: 'ringkas_ulasan', summary: L(session.lang, `Menghitung ${scoped.length} ulasan ${canonical} dari data contoh: ${check.lowCount} bintang 1–2, rata-rata ${check.avgRating.toFixed(1)}.`, `Counting ${scoped.length} ${canonical} reviews from the sample data: ${check.lowCount} rated 1–2, average ${check.avgRating.toFixed(1)}.`) },
   ]);
+  if (willDraft) prepareUlasanResponse(session, canonical, true);
   session.suggestionsManual = false;
 }
 
@@ -1346,8 +1423,8 @@ function doUlasanSummary(session: ChatSession): void {
   const branches = branchStats(ula);
   const weak = branches[0];
   pushAssistant(session, L(session.lang,
-    `Ringkasan ${ula.reviews.length} ulasan (rata-rata ${check.avgRating.toFixed(1)}): ${check.lowCount} bintang 1–2. Cabang paling perlu perhatian: ${weak ? `${weak.name} (${weak.low} bintang rendah dari ${weak.count} ulasan, rata-rata ${weak.avg.toFixed(1)})` : '-'}${check.topTheme ? ` · tema terbanyak ${check.topTheme.label.id} (${check.topTheme.count})` : ''}.\nSebutkan cabang — misalnya “Tebet” — atau ketuk “Lihat ulasan ${weak?.name ?? ''}” di bawah ini untuk hitung ulang khusus cabang itu.`,
-    `Summary of ${ula.reviews.length} reviews (average ${check.avgRating.toFixed(1)}): ${check.lowCount} rated 1–2. Branch needing most attention: ${weak ? `${weak.name} (${weak.low} low ratings out of ${weak.count} reviews, average ${weak.avg.toFixed(1)})` : '-'}${check.topTheme ? ` · top theme ${check.topTheme.label.en} (${check.topTheme.count})` : ''}.\nName a branch — for example “Tebet” — or tap “View ${weak?.name ?? ''} reviews” below to recompute for that branch alone.`), [
+    `Dari ${ula.reviews.length} ulasan (rata-rata ${check.avgRating.toFixed(1)}), ${check.lowCount} bintang 1–2. Cabang yang paling perlu dibaca dulu: ${weak ? `${weak.name} (${weak.low} bintang rendah dari ${weak.count} ulasan, rata-rata ${weak.avg.toFixed(1)})` : '-'}${check.topTheme ? `. Keluhan yang paling sering disebut: ${check.topTheme.label.id.toLowerCase()} (${check.topTheme.count})` : ''}.\nSebutkan cabang — misalnya “Tebet” — atau ketuk rekomendasinya: keluhan cabang itu dibuka dan draf balasannya disiapkan sekaligus.`,
+    `Of ${ula.reviews.length} reviews (average ${check.avgRating.toFixed(1)}), ${check.lowCount} are rated 1–2. Branch to read first: ${weak ? `${weak.name} (${weak.low} low ratings out of ${weak.count} reviews, average ${weak.avg.toFixed(1)})` : '-'}${check.topTheme ? `. Most-mentioned complaint: ${check.topTheme.label.en.toLowerCase()} (${check.topTheme.count})` : ''}.\nName a branch — for example “Tebet” — or tap its recommendation: that branch's complaints open and a reply draft is prepared at the same time.`), [
     { tool: 'ringkas_ulasan', summary: L(session.lang, `Menghitung ${ula.reviews.length} ulasan dari data contoh: ${check.lowCount} bintang 1–2.`, `Counting ${ula.reviews.length} sample reviews: ${check.lowCount} rated 1–2.`) },
   ]);
   session.suggestionsManual = false;
@@ -1369,8 +1446,8 @@ function doSalonCheck(session: ChatSession, store: Store, req: { staf: string; h
   const trace: ChatTraceStep[] = [{
     tool: 'cek_kalender',
     summary: ev.available
-      ? L(session.lang, `Kalender ${req.staf}: ${req.hari} ${formatTimeMin(req.jamMin)} masih kosong.`, `${req.staf}'s calendar: ${req.hari} ${formatTimeMin(req.jamMin)} is still free.`)
-      : L(session.lang, `Kalender ${req.staf}: ${req.hari} ${formatTimeMin(req.jamMin)} sudah terisi${ev.holderLabel ? ` (${ev.holderLabel})` : ''}.`, `${req.staf}'s calendar: ${req.hari} ${formatTimeMin(req.jamMin)} is booked${ev.holderLabel ? ` (${ev.holderLabel})` : ''}.`),
+      ? L(session.lang, `Di jadwal contoh, ${req.staf} hari ${req.hari} ${formatTimeMin(req.jamMin)} masih kosong.`, `In the sample schedule, ${req.staf} on ${locDay('en', req.hari)} at ${formatTimeMin(req.jamMin)} is still free.`)
+      : L(session.lang, `Di jadwal contoh, ${req.staf} hari ${req.hari} ${formatTimeMin(req.jamMin)} sudah terisi${ev.holderLabel ? ` (${ev.holderLabel})` : ''}.`, `In the sample schedule, ${req.staf} on ${locDay('en', req.hari)} at ${formatTimeMin(req.jamMin)} is booked${ev.holderLabel ? ` (${ev.holderLabel})` : ''}.`),
   }];
   if (ev.available && ev.options[0]) {
     const slot = sal.schedule.find((s) => s.id === ev.options[0].id);
@@ -1380,15 +1457,15 @@ function doSalonCheck(session: ChatSession, store: Store, req: { staf: string; h
       kind: 'salon-booking', scenarioId: 'reservasi-salon',
       title: { id: 'Konfirmasi janji salon', en: 'Confirm salon appointment' },
       text: L(session.lang,
-        `Baik — ${req.layanan || 'layanan'} dengan ${req.staf} hari ${req.hari} pukul ${formatTimeMin(req.jamMin)} masih kosong. Setujui untuk mencatat janji ini di jadwal demo sesi ini (belum ada pesan yang dikirim).`,
-        `Good news — ${req.layanan || 'the service'} with ${req.staf} on ${req.hari} at ${formatTimeMin(req.jamMin)} is still free. Approve to record this appointment in this session's demo schedule (nothing is sent yet).`),
+        `Janji untuk ${req.nama || 'pelanggan'}: ${req.layanan || 'layanan'} dengan ${req.staf}, hari ${req.hari} pukul ${formatTimeMin(req.jamMin)}.\nJam ini masih kosong di jadwal contoh. Pastikan pelanggan sudah setuju jam ini sebelum Anda menyetujui kartu — persetujuan Anda mencatat janji di jadwal demo sesi ini, bukan mengirim pesan ke pelanggan.`,
+        `Appointment for ${req.nama || 'the customer'}: ${req.layanan || 'the service'} with ${req.staf} on ${locDay('en', req.hari)} at ${formatTimeMin(req.jamMin)}.\nThis time is still free in the sample schedule. Make sure the customer has agreed to this time before you approve the card — your approval records the appointment in this session's demo schedule; it sends no message to the customer.`),
       approveLabel: { id: 'Setujui & catat janji', en: 'Approve & record appointment' },
       slotId: ev.options[0].id, slotLabel: slot ? slotLabel(slot) : ev.options[0].label,
       staff: req.staf, customer: req.nama || 'Pelanggan salon', service: req.layanan || 'Layanan salon',
     });
     pushAssistant(session, L(session.lang,
-      `Slot yang diminta ${req.nama ? `${req.nama} ` : ''}(${req.staf}, ${req.hari} ${formatTimeMin(req.jamMin)}) masih kosong. Kartu persetujuan di bawah ini yang akan mencatatnya — belum ada yang terbooking sebelum Anda setujui.`,
-      `The requested slot (${req.staf}, ${req.hari} ${formatTimeMin(req.jamMin)}) is still free. The approval card below records it — nothing is booked until you approve.`), trace);
+      `${req.layanan || 'Layanan'} dengan ${req.staf} hari ${req.hari} pukul ${formatTimeMin(req.jamMin)}${req.nama ? ` untuk ${req.nama}` : ''} masih kosong di jadwal contoh.\nLangkah admin: pastikan pelanggan sudah setuju jam ini, lalu setujui kartu di bawah untuk mencatat janji di jadwal demo. Belum ada pesan yang terkirim.`,
+      `${req.layanan || 'The service'} with ${req.staf} on ${locDay('en', req.hari)} at ${formatTimeMin(req.jamMin)}${req.nama ? ` for ${req.nama}` : ''} is still free in the sample schedule.\nAdmin step: make sure the customer agrees to this time, then approve the card below to record the appointment in the demo schedule. Nothing has been sent.`), trace);
     return;
   }
   const options = ev.options;
@@ -1401,12 +1478,12 @@ function doSalonCheck(session: ChatSession, store: Store, req: { staf: string; h
   }
   const exampleTime = options.length ? formatTimeMin(parseTimeMinRaw(options[0].label)) : null;
   pushAssistant(session, L(session.lang,
-    `${req.hari} pukul ${formatTimeMin(req.jamMin)} sudah penuh untuk ${req.staf}${ev.holderLabel ? ` (${ev.holderLabel})` : ''}.${options.length ? `\nPilihan kosong: ${options.map((o) => o.label).join(', ')}.\nKetuk salah satu rekomendasi di bawah atau balas dengan jamnya${exampleTime ? ` (mis. “${exampleTime}”)` : ''} — saya periksa ulang sebelum mencatat janji.` : '\nBelum ada slot kosong pada hari itu di jadwal contoh. Tim salon perlu menghubungi pelanggan untuk hari lain.'}`,
-    `${req.hari} at ${formatTimeMin(req.jamMin)} is already full for ${req.staf}${ev.holderLabel ? ` (${ev.holderLabel})` : ''}.${options.length ? `\nFree options: ${options.map((o) => o.label).join(', ')}.\nTap one recommendation below or reply with the time${exampleTime ? ` (e.g. “${exampleTime}”)` : ''} — I will recheck before recording the appointment.` : '\nNo free slot that day in the sample schedule. The salon team needs to contact the customer for another day.'}`), trace);
+    `${req.nama ? `${req.nama} minta ${req.layanan || 'layanan'} dengan ${req.staf} hari ${req.hari} pukul ${formatTimeMin(req.jamMin)}. ` : ''}Di jadwal contoh, jam itu sudah terisi${ev.holderLabel ? ` (${ev.holderLabel})` : ''}.${options.length ? `\nJam kosong ${req.staf} hari itu: ${options.map((o) => locDay(session.lang, o.label)).join(', ')}.\nLangkah admin: tawarkan jam kosong itu ke pelanggan. Ketuk jam yang dipilih pelanggan di bawah — janji baru dicatat setelah pelanggan memilih dan Anda menyetujui kartunya.` : '\nBelum ada jam kosong untuk staf itu pada hari itu di jadwal contoh. Admin perlu menanyakan hari lain ke pelanggan.'}`,
+    `${req.nama ? `${req.nama} asked for ${req.layanan || 'a service'} with ${req.staf} on ${locDay('en', req.hari)} at ${formatTimeMin(req.jamMin)}. ` : ''}In the sample schedule, that time is taken${ev.holderLabel ? ` (${ev.holderLabel})` : ''}.${options.length ? `\nFree ${req.staf} times that day: ${options.map((o) => locDay(session.lang, o.label)).join(', ')}.\nAdmin step: offer those free times to the customer. Tap the time the customer picks below — the appointment is recorded only after the customer chooses and you approve its card.` : '\nThere is no free time for that staff member that day in the sample schedule. The admin needs to ask the customer for another day.'}`), trace);
   if (options.length) {
     chips(session, options.map((o) => o.label));
     // Opsi slot juga diekspos sebagai aksi rekomendasi terstruktur lewat offeredActions manual:
-    session.recommendations = options.map((o) => rec(`salon-pilih-${o.id}`, 'reservasi-salon', `salon:choose:${o.id}`, L(session.lang, `Pilih ${o.label}`, `Choose ${o.label}`), L(session.lang, 'Periksa ulang lalu catat setelah persetujuan', 'Rechecked, then recorded after approval')));
+    session.recommendations = options.map((o) => rec(`salon-pilih-${o.id}`, 'reservasi-salon', `salon:choose:${o.id}`, L(session.lang, `Tawarkan ${locDay(session.lang, o.label)} ke pelanggan`, `Offer ${locDay(session.lang, o.label)} to the customer`), L(session.lang, 'Dipakai bila pelanggan memilih jam ini. Kartu persetujuan muncul setelahnya.', 'Use this if the customer picks this time. The approval card appears next.')));
     session.offeredActions = new Map(session.recommendations.map((r) => [r.actionId, r.scenarioId]));
   }
   session.suggestionsManual = options.length > 0;
@@ -1426,11 +1503,11 @@ function doPengadaan(session: ChatSession, store: Store): void {
   const cocok = callReadTool(store, pen, 'cocokkan_dokumen', { docSetId: 'pack' });
   const text = c.hasGap
     ? L(session.lang,
-      `Halo ${pen.po.supplier}, kami cocokkan PO ${pen.po.id}, surat jalan ${pen.sj.id}, dan tagihan ${pen.invoice.id} untuk ${pen.po.item}:\n• Diterima ${pen.sj.qtyDiterima} dari ${pen.po.qty} (kurang ${c.missingQty})\n• Harga PO ${formatRupiah(pen.po.hargaSatuan)} vs tagihan ${formatRupiah(pen.invoice.hargaSatuan)} (${c.priceVariancePct}%, toleransi 2%)\n• Nilai yang benar ${formatRupiah(c.correctAmount)} vs tertagih ${formatRupiah(c.billedAmount)} — selisih ${formatRupiah(c.gap)}\nMohon revisi tagihan ${pen.invoice.id} ke ${formatRupiah(c.correctAmount)} sebelum pembayaran. Terima kasih.`,
-      `Hi ${pen.po.supplier}, we matched PO ${pen.po.id}, delivery note ${pen.sj.id}, and invoice ${pen.invoice.id} for ${pen.po.item}:\n• Received ${pen.sj.qtyDiterima} of ${pen.po.qty} (short ${c.missingQty})\n• PO price ${formatRupiah(pen.po.hargaSatuan)} vs billed ${formatRupiah(pen.invoice.hargaSatuan)} (${c.priceVariancePct}%, 2% tolerance)\n• Correct amount ${formatRupiah(c.correctAmount)} vs billed ${formatRupiah(c.billedAmount)} — gap ${formatRupiah(c.gap)}\nPlease revise invoice ${pen.invoice.id} to ${formatRupiah(c.correctAmount)} before payment. Thank you.`)
+      `Halo ${pen.po.supplier}, kami cek tagihan ${pen.invoice.id} untuk ${pen.po.item}:\n• Pesanan ${pen.po.id}: ${pen.po.qty}, diterima ${pen.sj.qtyDiterima} (bukti terima ${pen.sj.id}), kurang ${c.missingQty}\n• Harga di PO ${formatRupiah(pen.po.hargaSatuan)}, di tagihan ${formatRupiah(pen.invoice.hargaSatuan)} — naik ${c.priceVariancePct}% (batas kami 2%)\n• Seharusnya dibayar ${formatRupiah(c.correctAmount)} (${pen.sj.qtyDiterima} × harga PO), tertagih ${formatRupiah(c.billedAmount)} — selisih ${formatRupiah(c.gap)}\nMohon revisi tagihan ${pen.invoice.id} menjadi ${formatRupiah(c.correctAmount)} sebelum kami bayar. Terima kasih.`,
+      `Hi ${pen.po.supplier}, we checked invoice ${pen.invoice.id} for ${pen.po.item}:\n• Order ${pen.po.id}: ${pen.po.qty}, received ${pen.sj.qtyDiterima} (delivery proof ${pen.sj.id}), short ${c.missingQty}\n• Price on the PO ${formatRupiah(pen.po.hargaSatuan)}, on the invoice ${formatRupiah(pen.invoice.hargaSatuan)} — up ${c.priceVariancePct}% (our limit is 2%)\n• Amount that should be paid ${formatRupiah(c.correctAmount)} (${pen.sj.qtyDiterima} × PO price), billed ${formatRupiah(c.billedAmount)} — difference ${formatRupiah(c.gap)}\nPlease revise invoice ${pen.invoice.id} to ${formatRupiah(c.correctAmount)} before we pay. Thank you.`)
     : L(session.lang,
-      `Dokumen ${pen.po.id}, ${pen.sj.id}, dan ${pen.invoice.id} cocok: ${pen.sj.qtyDiterima} × harga PO = ${formatRupiah(c.correctAmount)}. Tidak ada selisih untuk diklarifikasi.`,
-      `Documents ${pen.po.id}, ${pen.sj.id}, and ${pen.invoice.id} match: ${pen.sj.qtyDiterima} × PO price = ${formatRupiah(c.correctAmount)}. No gap to clarify.`);
+      `Pesanan ${pen.po.id}, bukti terima ${pen.sj.id}, dan tagihan ${pen.invoice.id} cocok: ${pen.sj.qtyDiterima} × harga PO = ${formatRupiah(c.correctAmount)}. Tidak ada selisih untuk diklarifikasi ke pemasok.`,
+      `Order ${pen.po.id}, delivery proof ${pen.sj.id}, and invoice ${pen.invoice.id} match: ${pen.sj.qtyDiterima} × PO price = ${formatRupiah(c.correctAmount)}. There is no difference to clarify with the supplier.`);
   if (c.hasGap) {
     newPending(session, {
       kind: 'pengadaan-klarifikasi', scenarioId: 'pengadaan-restoran',
@@ -1440,8 +1517,8 @@ function doPengadaan(session: ChatSession, store: Store): void {
     });
   }
   pushAssistant(session, L(session.lang,
-    `Pengadaan · ${pen.po.id} / ${pen.sj.id} / ${pen.invoice.id}\n${pen.po.item} dari ${pen.po.supplier}: diterima ${pen.sj.qtyDiterima} dari ${pen.po.qty}, harga PO ${formatRupiah(pen.po.hargaSatuan)}, tertagih ${formatRupiah(c.billedAmount)}. Selisih ${formatRupiah(c.gap)}${c.hasGap ? ' — draf klarifikasi siap di kartu bawah (salin/unduh setelah disetujui; tidak ada pembayaran yang dilakukan).' : ' — tidak ada selisih.'}`,
-    `Procurement · ${pen.po.id} / ${pen.sj.id} / ${pen.invoice.id}\n${pen.po.item} from ${pen.po.supplier}: received ${pen.sj.qtyDiterima} of ${pen.po.qty}, PO price ${formatRupiah(pen.po.hargaSatuan)}, billed ${formatRupiah(c.billedAmount)}. Gap ${formatRupiah(c.gap)}${c.hasGap ? ' — a clarification draft is ready on the card below (copy/download after approval; no payment is made).' : ' — no gap.'}`), [
+    `${pen.po.item} dari ${pen.po.supplier}: pesan ${pen.po.qty}, diterima ${pen.sj.qtyDiterima} (bukti terima ${pen.sj.id}).\nHarga di PO ${formatRupiah(pen.po.hargaSatuan)}, di tagihan ${formatRupiah(pen.invoice.hargaSatuan)} — naik ${c.priceVariancePct}%, melewati batas 2%.\nSeharusnya dibayar ${formatRupiah(c.correctAmount)}; tertagih ${formatRupiah(c.billedAmount)}. Selisih ${formatRupiah(c.gap)}.\nLangkah admin: minta pemasok revisi tagihan ${pen.invoice.id} sebelum dibayar. Draf pesannya siap di kartu bawah — setujui sekali untuk menyiapkan teksnya disalin/diunduh. Demo tidak membayar atau mengirim apa pun.`,
+    `${pen.po.item} from ${pen.po.supplier}: ordered ${pen.po.qty}, received ${pen.sj.qtyDiterima} (delivery proof ${pen.sj.id}).\nPO price ${formatRupiah(pen.po.hargaSatuan)}, billed ${formatRupiah(pen.invoice.hargaSatuan)} — up ${c.priceVariancePct}%, beyond the 2% limit.\nAmount that should be paid: ${formatRupiah(c.correctAmount)}; billed: ${formatRupiah(c.billedAmount)}. Difference: ${formatRupiah(c.gap)}.\nAdmin step: ask the supplier to revise invoice ${pen.invoice.id} before paying. The draft message is ready on the card below — approve once to prepare its text for copying/downloading. The demo pays and sends nothing.`), [
     { tool: 'cocokkan_dokumen', summary: L(session.lang, `PO ${pen.po.id}, surat jalan ${pen.sj.id} (${pen.sj.qtyDiterima} diterima), tagihan ${pen.invoice.id} ${formatRupiah(c.billedAmount)}. Selisih ${formatRupiah(c.gap)}; variansi ${c.priceVariancePct}% (batas 2%).`, `PO ${pen.po.id}, delivery note ${pen.sj.id} (${pen.sj.qtyDiterima} received), invoice ${pen.invoice.id} ${formatRupiah(c.billedAmount)}. Gap ${formatRupiah(c.gap)}; variance ${c.priceVariancePct}% (2% limit).`), detail: cocok },
   ]);
   session.suggestionsManual = false;
@@ -1471,8 +1548,8 @@ function doSdmQuestion(session: ChatSession, store: Store, question: string, ind
       question,
     });
     pushAssistant(session, L(session.lang,
-      `Menurut ${section.title} (panduan contoh): ${section.body}\nKartu di bawah menyimpan teksnya untuk disalin/diunduh.`,
-      `Per ${section.title} (sample guide): ${section.body}\nThe card below keeps the text for copying/downloading.`), [
+      `Staf tanya: “${trunc(question, 90)}”\nMenurut ${section.title} di panduan contoh: ${section.body}\n\nKartu di bawah menyimpan jawaban ini untuk disalin admin ke staf. Belum ada yang terkirim.`,
+      `Staff member asks: “${trunc(question, 90)}”\nPer ${section.title} in the sample guide: ${section.body}\n\nThe card below keeps this answer for the admin to copy to the staff member. Nothing has been sent.`), [
       { tool: 'cari_panduan', summary: L(session.lang, `Bab cocok: ${section.title}.`, `Matching chapter: ${section.title}.`), detail: panduan },
     ]);
   } else {
@@ -1487,8 +1564,8 @@ function doSdmQuestion(session: ChatSession, store: Store, question: string, ind
       question,
     });
     pushAssistant(session, L(session.lang,
-      `Topik ini belum diatur di panduan contoh, jadi saya tidak mengarang aturannya. Kartu di bawah adalah draf pertanyaan ke HRD — salin atau unduh setelah disetujui.`,
-      `This topic is not covered in the sample guide, so I am not inventing a rule. The card below is a draft question to HR — copy or download it after approval.`), [
+      `Staf tanya: “${trunc(question, 90)}”\nDi panduan contoh tidak ada aturan soal ini, jadi saya tidak menyimpulkannya. Yang bisa dilakukan admin: kirim draf pertanyaan di kartu bawah ke HRD. Setujui kartunya untuk menyiapkan teksnya.`,
+      `Staff member asks: “${trunc(question, 90)}”\nThe sample guide has no rule on this, so I am not drawing a conclusion. What the admin can do: send the draft question on the card below to HR. Approve its card to prepare the text.`), [
       { tool: 'cari_panduan', summary: L(session.lang, 'Tidak ada bab panduan yang cocok dengan aman — tidak ada aturan yang dikarang.', 'No guide chapter matched safely — no rule was invented.'), detail: panduan },
     ]);
   }
@@ -1516,15 +1593,15 @@ function chooseSalonSlot(session: ChatSession, store: Store, slotId: string): vo
     kind: 'salon-booking', scenarioId: 'reservasi-salon',
     title: { id: 'Konfirmasi janji salon', en: 'Confirm salon appointment' },
     text: L(session.lang,
-      `Jadwal untuk ${pending.nama}: ${pending.layanan} dengan ${pending.staff}, ${slotLabel(slot)} (${pending.durasiMenit} menit).`,
-      `Appointment for ${pending.nama}: ${pending.layanan} with ${pending.staff} ${slotLabel(slot)} (${pending.durasiMenit} minutes).`),
+      `Janji untuk ${pending.nama}: ${pending.layanan} dengan ${pending.staff}, ${slotLabel(slot)} (${pending.durasiMenit} menit).\nPastikan pelanggan sudah setuju jam ini sebelum Anda menyetujui kartu. Persetujuan Anda mencatat janji di jadwal demo sesi ini — bukan pesan ke pelanggan.`,
+      `Appointment for ${pending.nama}: ${pending.layanan} with ${pending.staff} on ${locDay('en', slotLabel(slot))} (${pending.durasiMenit} minutes).\nMake sure the customer has agreed to this time before you approve the card. Your approval records the appointment in this session's demo schedule — it is not a message to the customer.`),
     approveLabel: { id: 'Setujui & catat janji', en: 'Approve & record appointment' },
     slotId, slotLabel: slotLabel(slot), staff: pending.staff, customer: pending.nama, service: pending.layanan,
   });
   pushAssistant(session, L(session.lang,
-    `Pilihan ${slotLabel(slot)} diperiksa ulang: masih kosong. Kartu persetujuan di bawah ini yang mencatat janji — belum terbooking sebelum Anda setujui.`,
-    `Choice ${slotLabel(slot)} rechecked: still free. The approval card below records the appointment — nothing is booked until you approve.`), [
-    { tool: 'cek_kalender', summary: L(session.lang, `${slotLabel(slot)} masih kosong untuk ${pending.staff}.`, `${slotLabel(slot)} is still free for ${pending.staff}.`), detail: { slotId, label: slotLabel(slot), busy: false } },
+    `${slotLabel(slot)} diperiksa ulang: masih kosong. Bila pelanggan sudah setuju jam ini, setujui kartu di bawah untuk mencatat janjinya di jadwal demo.`,
+    `${locDay('en', slotLabel(slot))} rechecked: still free. If the customer has agreed to this time, approve the card below to record the appointment in the demo schedule.`), [
+    { tool: 'cek_kalender', summary: L(session.lang, `${slotLabel(slot)} masih kosong untuk ${pending.staff}.`, `${locDay('en', slotLabel(slot))} is still free for ${pending.staff}.`), detail: { slotId, label: slotLabel(slot), busy: false } },
   ]);
   void store;
 }
@@ -1649,8 +1726,8 @@ export function decidePendingApproval(session: ChatSession, approvalId: string, 
     const n = session.tokoTickets.length + 1;
     const ticketId = `TIKET-SIM-${String(n).padStart(3, '0')}`;
     session.tokoTickets.push({ ticketId, orderId: p.orderId ?? '' });
-    markArtifact(session, 'toko', L(session.lang, `Tiket ${ticketId} untuk #${p.orderId ?? ''} (simulasi)`, `Ticket ${ticketId} for #${p.orderId ?? ''} (simulated)`), p.text);
-    pushAssistant(session, L(session.lang, `${ticketId} tercatat untuk pesanan #${p.orderId ?? ''} (simulasi sesi ini). Berkas tiketnya bisa diunduh dari panel.`, `${ticketId} recorded for order #${p.orderId ?? ''} (this session's simulation). Its file can be downloaded from the panel.`), [
+    markArtifact(session, 'toko', L(session.lang, `Catatan kurir ${ticketId} untuk #${p.orderId ?? ''} (simulasi)`, `Courier note ${ticketId} for #${p.orderId ?? ''} (simulated)`), p.text);
+    pushAssistant(session, L(session.lang, `${ticketId} tercatat untuk pesanan #${p.orderId ?? ''} di sesi demo. Ini catatan internal — kurir belum dihubungi sungguhan. Teksnya siap disalin admin.`, `${ticketId} recorded for order #${p.orderId ?? ''} in this demo session. This is an internal note — the courier was not actually contacted. The text is ready for the admin to copy.`), [
       { tool: 'buat_tiket', summary: L(session.lang, `Tiket simulasi ${ticketId} dibuat untuk #${p.orderId ?? ''}.`, `Simulated ticket ${ticketId} created for #${p.orderId ?? ''}.`), detail: { ticketId, status: 'simulated', orderId: p.orderId ?? '' } },
     ]);
   } else if (p.kind === 'salon-booking') {
@@ -1670,20 +1747,23 @@ export function decidePendingApproval(session: ChatSession, approvalId: string, 
         { tool: 'buat_booking_simulasi', summary: L(session.lang, `Booking simulasi ${bookingId} tercatat untuk ${slotLabel(slot)}.`, `Simulated booking ${bookingId} recorded for ${slotLabel(slot)}.`), detail: { bookingId, status: 'simulated', slotId: slot.id, slotLabel: slotLabel(slot) } },
       ]);
     }
+  } else if (p.kind === 'katering-tanya') {
+    markArtifact(session, 'katering', L(session.lang, 'Draf pesan untuk tanya pelanggan', 'Draft message asking the customer'), p.text);
+    pushAssistant(session, L(session.lang, 'Draf pesan untuk pelanggan siap disalin/diunduh. Admin yang mengirimnya — ini bukan pesanan atau tagihan, dan pelanggan belum menjawab apa pun.', 'The draft message for the customer is ready to copy/download. The admin sends it — this is not an order or a bill, and the customer has not replied yet.'));
   } else if (p.kind === 'pengadaan-klarifikasi') {
     session.pengadaanApproved = true;
     markArtifact(session, 'pengadaan', L(session.lang, 'Draf klarifikasi pemasok', 'Supplier clarification draft'), p.text);
-    pushAssistant(session, L(session.lang, 'Draf klarifikasi siap diunduh. Belum ada pesan yang dikirim ke pemasok.', 'The clarification draft is ready to download. Nothing was sent to the supplier.'));
+    pushAssistant(session, L(session.lang, 'Draf pesan untuk pemasok siap disalin/diunduh. Admin yang mengirimnya — demo tidak membayar atau mengirim apa pun.', 'The draft message for the supplier is ready to copy/download. The admin sends it — the demo pays and sends nothing.'));
   } else if (p.kind === 'ulasan-response') {
     if (p.branch && !session.ulasanRespondedBranches.includes(p.branch)) session.ulasanRespondedBranches.push(p.branch);
     markArtifact(session, 'ulasan', L(session.lang, `Draf balasan ${p.branch ?? ''}`, `Reply draft for ${p.branch ?? ''}`), p.text);
-    pushAssistant(session, L(session.lang, `Draf balasan ${p.branch ?? ''} siap disalin/unduh. Belum ada ulasan yang terbalas sungguhan — ini draf demo.`, `The reply draft for ${p.branch ?? ''} is ready to copy/download. No real reply was posted — this is a demo draft.`));
+    pushAssistant(session, L(session.lang, `Draf balasan ${p.branch ?? ''} siap disalin admin ke platform ulasan. Demo tidak membalas ulasan sungguhan — ini baru disetujui sebagai draf.`, `The reply draft for ${p.branch ?? ''} is ready for the admin to paste on the review platform. The demo posted no real reply — this is approved only as a draft.`));
   } else if (p.kind === 'sdm-answer' || p.kind === 'sdm-hr') {
     if (session.sdmLastIndex !== null && !session.sdmHandledIndexes.includes(session.sdmLastIndex)) {
       session.sdmHandledIndexes.push(session.sdmLastIndex);
     }
     markArtifact(session, 'sdm', L(session.lang, p.kind === 'sdm-answer' ? 'Jawaban panduan' : 'Draf tanya HR', p.kind === 'sdm-answer' ? 'Guide answer' : 'Ask-HR draft'), p.text);
-    pushAssistant(session, L(session.lang, 'Teksnya siap disalin/unduh dari panel. Belum ada pesan yang dikirim ke mana pun.', 'The text is ready to copy/download from the panel. Nothing was sent anywhere.'));
+    pushAssistant(session, L(session.lang, 'Teksnya siap disalin admin dari panel. Belum ada pesan yang terkirim ke staf atau HRD.', 'The text is ready for the admin to copy from the panel. Nothing was sent to staff or HR.'));
   }
   finalizeRecommendations(session);
   return { ok: true, status: 200, message: 'Disetujui.' };
@@ -1851,10 +1931,74 @@ export function simpanMenuTool(reg: ChatSessions, store: Store, args: SaveMenuAr
   };
 }
 
+/** Baris stok paling membatasi (rasio tersedia/butuh terendah) untuk ringkasan 1 baris. */
+function limitingStockRow(rows: StockNeed[]): StockNeed | null {
+  let best: StockNeed | null = null;
+  let bestRatio = Infinity;
+  for (const r of rows) {
+    const ratio = r.available === null ? -1 : r.required > 0 ? r.available / r.required : Infinity;
+    if (ratio < bestRatio) { bestRatio = ratio; best = r; }
+  }
+  return best;
+}
+
 function buildWaText(q: QuoteDraft, lang: Lang, satuan: string): string {
+  const day = locDay(lang, q.day);
+  const unit = unitWord(lang, satuan);
+  if (q.status === 'ready' || q.status === 'approved') {
+    return lang === 'id'
+      ? `Halo, ini rincian harga Dapur Nusantara untuk ${day}:\n${q.qty} ${unit} ${q.nama} × ${formatRupiah(q.harga)} per ${unit}\nTotal ${formatRupiah(q.total)}\nJumlah dan harinya sudah sesuai? Silakan balas di chat ini.`
+      : `Hello, here is the price breakdown from Dapur Nusantara for ${day}:\n${q.qty} ${unit} of ${q.nama} × ${formatRupiah(q.harga)} each\nTotal ${formatRupiah(q.total)}\nDo the quantity and day work for you? Please reply in this chat.`;
+  }
+  // Draf untuk ditinjau owner: menawarkan pilihan, bukan mengubah pesanan diam-diam.
+  const options: string[] = [];
+  if (!q.meetsMinimum && q.minQtyStockOk && q.remaining >= q.minOrder) {
+    options.push(lang === 'id'
+      ? `1) Naikkan ke ${q.minOrder} ${unit} ${q.nama} — total ${formatRupiah(q.harga * q.minOrder)}`
+      : `1) Increase to ${q.minOrder} ${unit} of ${q.nama} — total ${formatRupiah(q.harga * q.minOrder)}`);
+  }
+  if (q.altItemId && q.altNama && q.altTotal !== null) {
+    options.push(lang === 'id'
+      ? `${options.length + 1}) Tetap ${q.qty} ${unit} dengan ${q.altNama} — total ${formatRupiah(q.altTotal)}`
+      : `${options.length + 1}) Stay at ${q.qty} ${unit} with ${q.altNama} — total ${formatRupiah(q.altTotal)}`);
+  }
+  if (!q.fits && q.alternatives.length) {
+    const days = q.alternatives.map((a) => locDay(lang, a.day)).join(', ');
+    options.push(lang === 'id' ? `${options.length + 1}) Pindah hari: ${days}` : `${options.length + 1}) Move to another day: ${days}`);
+  }
+  // Total permintaan sengaja tidak ditulis sebagai total: jumlah di bawah minimum
+  // bukan harga yang disetujui. Yang ditawarkan hanya opsi yang benar-benar valid.
   return lang === 'id'
-    ? `Halo, berikut penawaran Dapur Nusantara untuk ${q.day}:\n${q.qty} ${satuan} × ${q.nama} @ ${formatRupiah(q.harga)}\nTotal ${formatRupiah(q.total)}\nApakah jumlah dan harinya sudah sesuai?`
-    : `Hello, here is a quote from Dapur Nusantara for ${q.day}:\n${q.qty} ${unitWord('en', satuan)} × ${q.nama} @ ${formatRupiah(q.harga)}\nTotal ${formatRupiah(q.total)}\nDoes the quantity and day work for you?`;
+    ? `Halo, ini rincian harga Dapur Nusantara untuk ${day}:\nAnda minta ${q.qty} ${unit} ${q.nama} (${formatRupiah(q.harga)} per ${unit}) untuk ${day}, tapi jumlah itu belum bisa dipesan dengan menu ini${!q.meetsMinimum ? ` (minimum ${q.minOrder} ${unit})` : ''}${!q.stockOk ? ' karena stok bahan di data kami kurang' : ''}${!q.fits ? ' karena dapur hari itu sudah penuh' : ''}.\n${options.length ? `Pilihannya:\n${options.join('\n')}\nSilakan balas pilihan Anda, belum ada pesanan yang kami buat.` : 'Kami cek dulu pilihan yang tersedia, lalu kabari Anda. Belum ada pesanan yang kami buat.'}`
+    : `Hello, here is the price breakdown from Dapur Nusantara for ${day}:\nYou asked for ${q.qty} ${unit} of ${q.nama} (${formatRupiah(q.harga)} each) for ${day}, but that quantity cannot be ordered with this menu yet${!q.meetsMinimum ? ` (minimum ${q.minOrder} ${unit})` : ''}${!q.stockOk ? ' because our ingredient stock is short' : ''}${!q.fits ? ' because the kitchen is full that day' : ''}.\n${options.length ? `Your options:\n${options.join('\n')}\nPlease reply with your choice. We have not placed any order yet.` : 'We will check the available options and let you know. We have not placed any order yet.'}`;
+}
+
+/** Harga opsi yang benar-benar valid dari rincian ini (untuk pesan approve & unduhan). */
+export function validOptionPrices(q: QuoteDraft, lang: Lang, satuan: string): string[] {
+  const unit = unitWord(lang, satuan);
+  const out: string[] = [];
+  if (q.meetsMinimum && q.fits && q.stockOk && !q.stockUnknown) {
+    out.push(lang === 'id'
+      ? `${q.qty} ${unit} ${q.nama} — ${formatRupiah(q.total)}`
+      : `${q.qty} ${unit} of ${q.nama} — ${formatRupiah(q.total)}`);
+    return out;
+  }
+  if (!q.meetsMinimum && q.minQtyStockOk && q.remaining >= q.minOrder) {
+    out.push(lang === 'id'
+      ? `naik ke ${q.minOrder} ${unit} ${q.nama} — ${formatRupiah(q.harga * q.minOrder)}`
+      : `increase to ${q.minOrder} ${unit} of ${q.nama} — ${formatRupiah(q.harga * q.minOrder)}`);
+  }
+  if (q.altNama && q.altTotal !== null) {
+    out.push(lang === 'id'
+      ? `tetap ${q.qty} ${unit} ${q.altNama} — ${formatRupiah(q.altTotal)}`
+      : `stay at ${q.qty} ${unit} with ${q.altNama} — ${formatRupiah(q.altTotal)}`);
+  }
+  if (!q.fits && q.alternatives.length) {
+    out.push(lang === 'id'
+      ? `pindah hari ke ${q.alternatives.map((a) => locDay(lang, a.day)).join(', ')} (kapasitas dicek ulang)`
+      : `move to ${q.alternatives.map((a) => locDay(lang, a.day)).join(', ')} (capacity rechecked)`);
+  }
+  return out;
 }
 
 export function quoteWaLink(q: QuoteDraft): string {
@@ -1863,7 +2007,7 @@ export function quoteWaLink(q: QuoteDraft): string {
 
 export function buildQuoteDownload(session: ChatSession, kind: 'md' | 'csv'): string {
   const q = session.quote;
-  if (!q) throw new Error('Belum ada penawaran.');
+  if (!q) throw new Error('Belum ada rincian harga.');
   const lang = session.lang;
   if (kind === 'csv') {
     const cell = (v: string) => (/[\",\n]/.test(v) ? `\"${v.replaceAll('\"', '\"\"')}\"` : v);
@@ -1874,14 +2018,17 @@ export function buildQuoteDownload(session: ChatSession, kind: 'md' | 'csv'): st
     return `\uFEFF${rows.map((r) => r.map(cell).join(',')).join('\n')}\n`;
   }
   const lines = [
-    `# ${lang === 'id' ? 'Penawaran Dapur Nusantara' : 'Dapur Nusantara quote'}`,
+    `# ${lang === 'id' ? 'Rincian harga Dapur Nusantara' : 'Dapur Nusantara price breakdown'}`,
     '',
-    `- ${lang === 'id' ? 'Produk' : 'Product'}: ${q.nama}`,
+    `- ${lang === 'id' ? 'Menu' : 'Item'}: ${q.nama}`,
     `- ${lang === 'id' ? 'Harga satuan' : 'Unit price'}: ${formatRupiah(q.harga)}`,
-    `- ${lang === 'id' ? 'Jumlah' : 'Quantity'}: ${q.qty} ${session.catalog.find(item => item.id === q.itemId)?.satuan ?? ''}`,
-    `- ${lang === 'id' ? 'Hari' : 'Day'}: ${q.day} (${lang === 'id' ? 'sisa kapasitas' : 'remaining capacity'} ${q.remaining} ${lang === 'id' ? 'kotak' : 'boxes'} dari ${q.capacity})`,
+    `- ${lang === 'id' ? 'Jumlah' : 'Quantity'}: ${q.qty} ${unitWord(lang, session.catalog.find(item => item.id === q.itemId)?.satuan ?? 'kotak')}`,
+    `- ${lang === 'id' ? 'Hari' : 'Day'}: ${locDay(lang, q.day)} (${lang === 'id' ? 'sisa dapur' : 'kitchen capacity left'} ${q.remaining} ${lang === 'id' ? 'kotak' : 'boxes'} dari ${q.capacity})`,
     `- Minimum: ${q.minOrder}`,
-    `- Total: ${formatRupiah(q.total)} (${formatRupiah(q.harga)} × ${q.qty})`,
+    ...(!q.meetsMinimum && q.status === 'approved'
+      ? [`- ${lang === 'id' ? 'Harga opsi yang ditawarkan dalam draf ini' : 'Option prices offered in this draft'}: ${validOptionPrices(q, lang, session.catalog.find(item => item.id === q.itemId)?.satuan ?? 'kotak').join('; ') || '-'}`, `- ${lang === 'id' ? 'Catatan' : 'Note'}: ${lang === 'id' ? 'jumlah permintaan awal di bawah minimum, jadi total permintaan itu bukan total yang disetujui' : 'the initial requested quantity is below the minimum, so its total is not an approved total'}`]
+      : [`- Total: ${formatRupiah(q.total)} (${formatRupiah(q.harga)} × ${q.qty})`]),
+    `- ${lang === 'id' ? 'Stok bahan (data demo)' : 'Ingredient stock (demo data)'}: ${q.stockRows.map((r) => `${r.label} ${r.available ?? '-'} ${r.unit}`).join('; ') || '-'}`,
     '',
     lang === 'id' ? 'Draf WhatsApp:' : 'WhatsApp draft:',
     q.waText,
@@ -1916,8 +2063,8 @@ function unitWord(lang: Lang, satuan: string): string {
 
 function helpText(lang: Lang): string {
   return lang === 'id'
-    ? 'Saya belum menangkap maksudnya. Coba salah satu dari ini:\n• Pesanan: “Cek pesanan #842” atau “Lihat yang terlambat”\n• Ulasan: “Lihat ulasan kedai kopi”, lalu sebutkan cabang (mis. “Tebet”)\n• Salon: “Cek jadwal Rani untuk Sabtu”\n• Pengadaan: “Cocokkan tagihan pemasok”\n• SDM: “Bagaimana aturan cuti?”\n• Katering: “Buat menu Ayam Sambal Matah Rp35.000” atau “Buat penawaran 20 kotak Paket hemat rendang mini untuk Selasa”\nAtau ketuk rekomendasi di bawah — isinya mengikuti data contoh sesi ini.'
-    : 'I could not catch that. Try one of these:\n• Orders: “Check order #842” or “View late orders”\n• Reviews: “Lihat ulasan kedai kopi”, then name a branch (e.g. “Tebet”)\n• Salon: “Cek jadwal Rani untuk Sabtu”\n• Procurement: “Cocokkan tagihan pemasok”\n• HR: “Bagaimana aturan cuti?”\n• Catering: “Buat menu Ayam Sambal Matah Rp35.000” or “Buat penawaran 20 kotak Paket hemat rendang mini untuk Selasa”\nOr tap a recommendation below — it follows this session\'s sample data.';
+    ? 'Saya belum paham maksudnya. Tulis seperti contoh ini:\n• Paket belum sampai: “Kak, paket #842 belum sampai. Bisa dicek?”\n• Salon: “Kak, Sabtu 10.00 bisa potong rambut dengan Rani?”\n• Katering: “Kak, Selasa bisa pesan 20 nasi kotak rendang? Berapa totalnya?”\n• Tagihan pemasok: “Cocokkan tagihan beras dengan PO dan bukti terima”\n• Ulasan: “Lihat ulasan Tebet”\n• Staf: “Kalau cuti sakit 1 hari, perlu surat dokter?”\nAtau ketuk rekomendasi di bawah — saya yang mengecek datanya dan menyiapkan draf.'
+    : 'I could not catch that. Write it like one of these examples:\n• Parcel has not arrived: “Hi, parcel #842 has not arrived. Can you check?”\n• Salon: “Hi, can I book a haircut with Rani on Saturday at 10.00?”\n• Catering: “Hi, can I order 20 rendang rice boxes for Tuesday? How much in total?”\n• Supplier invoice: “Cocokkan tagihan beras dengan PO dan bukti terima”\n• Reviews: “Lihat ulasan Tebet”\n• Staff: “Kalau cuti sakit 1 hari, perlu surat dokter?”\nOr tap a recommendation below — I will check the data and prepare the draft.';
 }
 
 function quoteSuggestions(_lang: Lang, _q: QuoteDraft): string[] {
@@ -1926,27 +2073,62 @@ function quoteSuggestions(_lang: Lang, _q: QuoteDraft): string[] {
   return [];
 }
 
-/** Satu penjelasan singkat per hasil hitung penawaran; dipakai jalur chat dan tombol revisi. */
+/** Satu penjelasan singkat per hasil hitung; dipakai jalur chat dan tombol revisi. */
 function quoteAssistantText(session: ChatSession, quote: QuoteDraft, item: SessionCatalogItem): string {
   const unit = unitWord(session.lang, item.satuan);
+  const day = locDay(session.lang, quote.day);
+  const limit = limitingStockRow(quote.stockRows);
+  const stockLine = limit
+    ? L(session.lang,
+      `Stok bahan paling terbatas: ${limit.label} tersedia ${limit.available ?? '-'} ${limit.unit}, butuh ${limit.required} untuk ${quote.qty} ${unit} — ${limit.enough ? 'cukup' : 'kurang'}.`,
+      `Tightest ingredient: ${limit.label} — ${limit.available ?? '-'} ${limit.unit} available, ${limit.required} needed for ${quote.qty} ${unit} — ${limit.enough ? 'enough' : 'short'}.`)
+    : '';
   if (quote.status === 'ready') {
     return L(session.lang,
-      `Dapur masih bisa menyiapkan ${quote.remaining} kotak pada ${quote.day}. Pesanan ${quote.qty} ${item.satuan} memenuhi batas minimum. Silakan cek penawarannya.`,
-      `${quote.day} still has room for ${quote.remaining} boxes. ${quote.qty} ${unit} meets the minimum. Please check the quote on the card.`);
+      `Saya cek tiga hal: stok bahan di database demo, minimum menu, dan sisa dapur ${day}.\n• Menu: ${quote.nama} — ${formatRupiah(quote.harga)} per ${unit}, minimum ${quote.minOrder} ${unit}; pelanggan minta ${quote.qty} ${unit} untuk ${day} (total ${formatRupiah(quote.total)})\n• Sisa dapur ${day}: ${quote.remaining} dari ${quote.capacity} kotak\n• ${stockLine}\nSemua cukup. Kartu rincian harga di bawah siap Anda setujui sekali — persetujuan itu hanya memfinalkan draf WA, bukan pesanan jadi dan belum terkirim.`,
+      `I checked three things: ingredient stock in the demo database, the menu minimum, and remaining ${day} kitchen capacity.\n• Item: ${quote.nama} — ${formatRupiah(quote.harga)} each, minimum ${quote.minOrder} ${unit}; the customer asked for ${quote.qty} ${unit} for ${day} (total ${formatRupiah(quote.total)})\n• ${day} kitchen capacity left: ${quote.remaining} of ${quote.capacity} boxes\n• ${stockLine}\nEverything is enough. The price breakdown card below is ready for your single approval — approval only finalizes the WhatsApp draft; it is not a confirmed order and nothing is sent yet.`);
   }
-  if (!quote.fits && !quote.meetsMinimum) {
-    return L(session.lang,
-      `${quote.qty} ${item.satuan} untuk ${quote.day} belum bisa: sisanya tinggal ${quote.remaining} kotak dan jumlahnya masih di bawah minimum ${quote.minOrder} ${item.satuan}.`,
-      `${quote.qty} ${unit} for ${quote.day} is not possible yet: only ${quote.remaining} boxes remain and the quantity is still below the ${quote.minOrder} ${unit} minimum.`);
+  const problems: string[] = [];
+  if (!quote.meetsMinimum) problems.push(L(session.lang, `${quote.qty} ${unit} masih di bawah minimum menu ini ${quote.minOrder} ${unit}`, `${quote.qty} ${unit} is still below this menu's minimum of ${quote.minOrder} ${unit}`));
+  if (!quote.fits) problems.push(L(session.lang, `sisa dapur ${day} tinggal ${quote.remaining} kotak`, `${day} kitchen capacity left is only ${quote.remaining} boxes`));
+  if (!quote.stockOk) problems.push(L(session.lang, `stok bahan kurang${quote.stockUnknown ? ' (ada bahan yang tidak terbaca di database demo)' : ''}`, `ingredient stock is short${quote.stockUnknown ? ' (some ingredients could not be read in the demo database)' : ''}`));
+  const options: string[] = [];
+  if (!quote.meetsMinimum && quote.minQtyStockOk && quote.remaining >= quote.minOrder) {
+    options.push(L(session.lang, `naikkan ke ${quote.minOrder} ${unit} — total ${formatRupiah(quote.harga * quote.minOrder)} bila pelanggan setuju`, `increase to ${quote.minOrder} ${unit} — total ${formatRupiah(quote.harga * quote.minOrder)} if the customer agrees`));
   }
-  if (!quote.fits) {
-    return L(session.lang,
-      `${quote.day} tersisa ${quote.remaining} kotak, jadi ${quote.qty} ${item.satuan} tidak muat hari itu.${quote.alternatives.length ? ` Hari yang muat: ${quote.alternatives.map((a) => a.day).join(', ')}.` : ' Belum ada hari lain yang cukup.'}`,
-      `${quote.day} has only ${quote.remaining} boxes left, so ${quote.qty} ${unit} does not fit that day.${quote.alternatives.length ? ` Days that fit: ${quote.alternatives.map((a) => a.day).join(', ')}.` : ' No other day fits yet.'}`);
+  if (quote.altNama && quote.altTotal !== null) {
+    options.push(L(session.lang, `tetap ${quote.qty} ${unit} dengan ${quote.altNama} — total ${formatRupiah(quote.altTotal)}`, `stay at ${quote.qty} ${unit} with ${quote.altNama} — total ${formatRupiah(quote.altTotal)}`));
+  }
+  if (!quote.fits && quote.alternatives.length) {
+    options.push(L(session.lang, `pindah ke hari yang muat: ${quote.alternatives.map((a) => locDay(session.lang, a.day)).join(', ')}`, `move to a day that fits: ${quote.alternatives.map((a) => locDay(session.lang, a.day)).join(', ')}`));
   }
   return L(session.lang,
-    `${quote.qty} ${item.satuan} belum cukup untuk ${quote.nama}. Minimalnya ${quote.minOrder} ${item.satuan}.`,
-    `${quote.qty} ${unit} is not enough for ${quote.nama}. The minimum is ${quote.minOrder} ${unit}.`);
+    `Saya cek stok bahan di database demo, minimum menu, dan sisa dapur ${day}:\n• ${quote.nama} — ${formatRupiah(quote.harga)} per ${unit}, minimum ${quote.minOrder} ${unit}; pelanggan minta ${quote.qty} ${unit} untuk ${day} (total ${formatRupiah(quote.total)})\n• ${stockLine}\nBelum bisa dipesan apa adanya karena ${problems.join('; ')}.\n${options.length ? `Pilihannya untuk pelanggan: ${options.join('; ')}. Draf balasan di kartu sudah berisi pilihan itu — Anda cukup setujui sekali untuk memfinalkan drafnya, atau ubah jumlah/menu dulu di kartu. Belum ada pesanan yang dibuat dan belum ada yang terkirim.` : 'Belum ada pilihan jumlah/menu lain yang memenuhi minimum, kapasitas, dan stok. Gunakan “Tanya pelanggan dulu” di kartu untuk menyiapkan pesan klarifikasi.'}`,
+    `I checked ingredient stock in the demo database, the menu minimum, and remaining ${day} kitchen capacity:\n• ${quote.nama} — ${formatRupiah(quote.harga)} each, minimum ${quote.minOrder} ${unit}; the customer asked for ${quote.qty} ${unit} for ${day} (total ${formatRupiah(quote.total)})\n• ${stockLine}\nIt cannot be ordered as-is because ${problems.join('; ')}.\n${options.length ? `Options for the customer: ${options.join('; ')}. The reply draft on the card already offers those options — approve once to finalize the draft, or change the quantity/menu on the card first. No order was created and nothing was sent.` : 'No other quantity/menu option currently meets the minimum, capacity, and stock. Use “Ask the customer first” on the card to prepare a clarification message.'}`);
+}
+
+/** Menu katalog lain yang sejenis (berbagi kata lauk) dan lolos minimum+kapasitas+stok pada qty yang sama. */
+function findAltMenu(
+  session: ChatSession,
+  store: Store,
+  current: SessionCatalogItem,
+  qty: number,
+  day: string,
+): SessionCatalogItem | null {
+  const generic = new Set(['paket', 'nasi', 'kotak', 'box', 'mini', 'dan']);
+  const wanted = tokenSet(current.nama);
+  const prod = session.production[day];
+  const remaining = prod ? prod.capacity - prod.booked : 0;
+  if (remaining < qty) return null;
+  const candidates = session.catalog
+    .filter((c) => c.id !== current.id && c.satuan === current.satuan && c.minOrder <= qty)
+    .filter((c) => {
+      const tokens = tokenSet(c.nama);
+      return [...wanted].some((t) => t.length >= 4 && !generic.has(t) && tokens.has(t));
+    })
+    .filter((c) => cekStokBahan(store, c.id, qty).enough)
+    .sort((a, b) => a.harga - b.harga || a.nama.localeCompare(b.nama));
+  return candidates[0] ?? null;
 }
 
 function buildQuote(session: ChatSession, store: Store, item: SessionCatalogItem, qty: number, day: string): { quote: QuoteDraft; trace: ChatTraceStep[] } {
@@ -1954,7 +2136,7 @@ function buildQuote(session: ChatSession, store: Store, item: SessionCatalogItem
   const hitung = callReadTool(store, sessionDataset(session), 'hitung_penawaran', { itemId: item.id, qty });
   trace.push({
     tool: 'hitung_penawaran',
-    summary: L(session.lang, `Menghitung ${qty} × ${item.nama} dari harga katalog sesi ${formatRupiah(item.harga)}${hitung.meetsMinimum ? '' : ` — belum memenuhi minimum ${item.minOrder}`}.`, `Computing ${qty} × ${item.nama} from the session catalog price ${formatRupiah(item.harga)}${hitung.meetsMinimum ? '' : ` — below the minimum of ${item.minOrder}`}.`),
+    summary: L(session.lang, `Menghitung ${qty} × ${item.nama} dari harga katalog sesi ${formatRupiah(item.harga)}${hitung.meetsMinimum ? '' : ` — belum memenuhi minimum ${item.minOrder} ${unitWord(session.lang, item.satuan)}`}.`, `Computing ${qty} × ${item.nama} from the session catalog price ${formatRupiah(item.harga)}${hitung.meetsMinimum ? '' : ` — below the minimum of ${item.minOrder} ${unitWord(session.lang, item.satuan)}`}.`),
     detail: hitung,
   });
   const ds = sessionDataset(session);
@@ -1963,9 +2145,28 @@ function buildQuote(session: ChatSession, store: Store, item: SessionCatalogItem
   const slot = callReadTool(store, ds, 'cek_slot_produksi', { day });
   trace.push({
     tool: 'cek_slot_produksi',
-    summary: L(session.lang, `Kapasitas ${prod.day}: sisa ${prod.remaining} kotak dari ${prod.capacity} (terisi ${prod.booked}).`, `${prod.day} capacity: ${prod.remaining} boxes left out of ${prod.capacity} (${prod.booked} booked).`),
+    summary: L(session.lang, `Kapasitas ${prod.day}: sisa ${prod.remaining} kotak dari ${prod.capacity} (terisi ${prod.booked}).`, `${locDay('en', prod.day)} capacity: ${prod.remaining} boxes left out of ${prod.capacity} (${prod.booked} booked).`),
     detail: slot,
   });
+  const stock = callReadTool(store, ds, 'cek_stok_bahan', { itemId: item.id, qty }) as unknown as {
+    enough: boolean; unknown: boolean;
+    rows: Array<{ bahan: string; tersedia: number | null; butuh: number; satuan: string; cukup: boolean }>;
+  };
+  const stockRows: StockNeed[] = (stock.rows ?? []).map((r) => ({
+    stockId: r.bahan, label: r.bahan, unit: r.satuan, perUnit: qty ? r.butuh / qty : 0,
+    required: r.butuh, available: r.tersedia, enough: r.cukup,
+  }));
+  const limitRow = limitingStockRow(stockRows);
+  trace.push({
+    tool: 'cek_stok_bahan',
+    summary: L(
+      session.lang,
+      `Stok bahan di database demo untuk ${qty} ${unitWord(session.lang, item.satuan)} ${item.nama}: ${stockRows.map((r) => `${r.label} tersedia ${r.available ?? '-'} ${r.unit} (butuh ${r.required})`).join('; ')} — ${stock.enough ? 'cukup' : 'kurang'}.`,
+      `Ingredient stock in the demo database for ${qty} ${unitWord(session.lang, item.satuan)} of ${item.nama}: ${stockRows.map((r) => `${r.label} ${r.available ?? '-'} ${r.unit} available (${r.required} needed)`).join('; ')} — ${stock.enough ? 'enough' : 'short'}.`,
+    ),
+    detail: stock,
+  });
+  void limitRow;
   const fits = prod.remaining >= qty;
   const meetsMinimum = qty >= item.minOrder;
   const alternatives = fits ? [] : WEEK_ORDER
@@ -1974,6 +2175,8 @@ function buildQuote(session: ChatSession, store: Store, item: SessionCatalogItem
     .filter((a) => a.remaining >= qty)
     .sort((a, b) => b.remaining - a.remaining || WEEK_ORDER.indexOf(a.day) - WEEK_ORDER.indexOf(b.day))
     .slice(0, 3);
+  const ready = fits && meetsMinimum && stock.enough;
+  const alt = ready ? null : findAltMenu(session, store, item, qty, prod.day);
   const quote: QuoteDraft = {
     id: `penawaran-${randomUUID()}`,
     itemId: item.id,
@@ -1989,7 +2192,15 @@ function buildQuote(session: ChatSession, store: Store, item: SessionCatalogItem
     booked: prod.booked,
     remaining: prod.remaining,
     fits,
-    status: fits && meetsMinimum ? 'ready' : 'needs_attention',
+    stockOk: Boolean(stock.enough),
+    stockUnknown: Boolean(stock.unknown),
+    stockRows,
+    minQtyStockOk: cekStokBahan(store, item.id, item.minOrder).enough,
+    altItemId: alt?.id ?? null,
+    altNama: alt?.nama ?? null,
+    altHarga: alt?.harga ?? null,
+    altTotal: alt ? alt.harga * qty : null,
+    status: ready ? 'ready' : 'needs_attention',
     alternatives,
     waText: '',
   };
@@ -2078,8 +2289,8 @@ function handleQuoteTurn(session: ChatSession, store: Store, text: string): bool
     session.quote = null;
     session.pendingQuote = { itemId: null, qty, day };
     pushAssistant(session, L(session.lang,
-      matches.length ? 'Ada beberapa menu yang cocok. Pilih satu untuk penawaran ini.' : 'Menu mana yang dimaksud? Pilih dari katalog atau ketik nama menunya.',
-      matches.length ? 'Several items match. Which one should I quote?' : 'Which item should I quote? Pick one from the catalog or type its name.'));
+      matches.length ? `Ada ${matches.length} menu yang cocok di katalog contoh. Pilih satu yang dimaksud pelanggan:` : 'Menu mana yang dimaksud pelanggan? Pilih dari katalog atau ketik nama menunya.',
+      matches.length ? `${matches.length} items match in the sample catalog. Which one did the customer mean?` : 'Which item did the customer mean? Pick one from the catalog or type its name.'));
     chips(session, (matches.length ? matches : session.catalog).slice(0, 3).map(item => `“${item.nama}”`));
     return true;
   }
@@ -2087,16 +2298,16 @@ function handleQuoteTurn(session: ChatSession, store: Store, text: string): bool
     session.pendingQuote = { itemId: resolvedItem.id, qty: null, day };
     chips(session, validQtyOptions(session, resolvedItem).map((n) => L(session.lang, `${n} ${unitWord(session.lang, resolvedItem.satuan)}`, `${n} ${unitWord(session.lang, resolvedItem.satuan)}`)));
     pushAssistant(session, L(session.lang,
-      `Siap, menunya ${resolvedItem.nama} (${formatRupiah(resolvedItem.harga)}, minimum ${resolvedItem.minOrder} ${resolvedItem.satuan}). Untuk berapa ${resolvedItem.satuan} penawarannya?`,
-      `Got it, the item is ${resolvedItem.nama} (${formatRupiah(resolvedItem.harga)}, minimum ${resolvedItem.minOrder} ${resolvedItem.satuan}). For how many ${resolvedItem.satuan} should the quote be?`));
+      `Siap. Menunya ${resolvedItem.nama} — ${formatRupiah(resolvedItem.harga)} per ${unitWord(session.lang, resolvedItem.satuan)}, minimum ${resolvedItem.minOrder} ${unitWord(session.lang, resolvedItem.satuan)}. Pelanggan pesan berapa ${unitWord(session.lang, resolvedItem.satuan)}?`,
+      `Got it. The item is ${resolvedItem.nama} — ${formatRupiah(resolvedItem.harga)} each, minimum ${resolvedItem.minOrder} ${unitWord(session.lang, resolvedItem.satuan)}. How many ${unitWord(session.lang, resolvedItem.satuan)} does the customer want?`));
     return true;
   }
   if (day === null) {
     session.pendingQuote = { itemId: resolvedItem.id, qty, day: null };
-    chips(session, validDayOptions(session, Math.max(qty, resolvedItem.minOrder)).map(x => x.day));
+    chips(session, validDayOptions(session, Math.max(qty, resolvedItem.minOrder)).map(x => locDay(session.lang, x.day)));
     pushAssistant(session, L(session.lang,
-      `Untuk hari apa ${qty} ${resolvedItem.satuan} ${resolvedItem.nama} ini? Sisa kapasitas: ${productionText(session)}.`,
-      `Quantity ${qty} recorded. For which day? Remaining capacity: ${productionText(session)}.`));
+      `Untuk hari apa ${qty} ${unitWord(session.lang, resolvedItem.satuan)} ${resolvedItem.nama} ini? Sisa dapur contoh: ${productionText(session)}.`,
+      `For which day are these ${qty} ${unitWord(session.lang, resolvedItem.satuan)} of ${resolvedItem.nama}? Sample kitchen capacity left: ${productionText(session)}.`));
     return true;
   }
   const { quote, trace } = buildQuote(session, store, resolvedItem, qty, day);
@@ -2112,7 +2323,9 @@ function handleQuoteTurn(session: ChatSession, store: Store, text: string): bool
 function productionText(session: ChatSession): string {
   return WEEK_ORDER
     .filter((d) => session.production[d])
-    .map((d) => `${d} sisa ${session.production[d].capacity - session.production[d].booked}`)
+    .map((d) => session.lang === 'en'
+      ? `${locDay(session.lang, d)} ${session.production[d].capacity - session.production[d].booked} left`
+      : `${d} sisa ${session.production[d].capacity - session.production[d].booked}`)
     .join(', ');
 }
 
@@ -2274,12 +2487,12 @@ function handleCatalogQuery(session: ChatSession, store: Store, text: string): b
       `Tidak ada menu yang cocok di katalog sesi ini (${session.catalog.length} menu). Coba kata lain, misalnya “rendang” atau “ayam”.`,
       `No item matches in this session catalog (${session.catalog.length} items). Try another word, such as “rendang” or “ayam”.`), trace);
   } else {
-    const shown = items.slice(0, 6).map((i) => `• ${String(i.name)} — ${formatRupiah(Number(i.priceIdr))} (minimal ${String(i.minQty)} ${String(i.unit)})`).join('\n');
+    const shown = items.slice(0, 6).map((i) => `• ${String(i.name)} — ${formatRupiah(Number(i.priceIdr))} (${session.lang === 'en' ? 'minimum' : 'minimal'} ${String(i.minQty)} ${unitWord(session.lang, String(i.unit))})`).join('\n');
     pushAssistant(session, L(session.lang,
-      `Saya menemukan ${items.length} menu:\n${shown}\nMau saya buatkan penawaran?`,
-      `This session catalog has ${items.length} match(es):\n${shown}\nThe full catalog is in the “Catalog” panel. Want a quote for one of them?`), trace);
+      `Saya menemukan ${items.length} menu:\n${shown}\nMau saya hitungkan rincian harganya? Stok bahan dan sisa dapur ikut saya cek.`,
+      `This session catalog has ${items.length} match(es):\n${shown}\nThe full catalog is in the “Catalog” panel. Want a price breakdown for one of them? I will check ingredient stock and kitchen capacity too.`), trace);
   }
-  chips(session, items.slice(0, 3).map(item => L(session.lang, `Buat penawaran “${item.name}”`, `Quote “${item.name}”`)));
+  chips(session, items.slice(0, 3).map(item => L(session.lang, `Hitung rincian harga “${item.name}”`, `Price breakdown for “${item.name}”`)));
   return true;
 }
 
@@ -2336,8 +2549,8 @@ export function processChatTurn(reg: ChatSessions, store: Store, session: ChatSe
       session.quote = null;
       session.pendingQuote = null;
       pushAssistant(session, L(session.lang,
-        'Penawaran dibatalkan. Tidak ada berkas yang dibuat dan tidak ada pesan yang terkirim.',
-        'Quote cancelled. No file was created and no message was sent.'));
+        'Rincian harga dibatalkan. Tidak ada berkas yang dibuat dan tidak ada pesan yang terkirim.',
+        'Price breakdown cancelled. No file was created and no message was sent.'));
       session.suggestionsManual = false;
       session.suggestions = [];
       return session;
@@ -2444,12 +2657,12 @@ export function processChatTurn(reg: ChatSessions, store: Store, session: ChatSe
       } else if (session.tokoLastOrderId) {
         focusCase(session, 'keluhan-toko-online');
         session.lastIntentKind = 'toko';
-        pushAssistant(session, L(session.lang, `Pesanan terakhir #${session.tokoLastOrderId} tidak terlambat, jadi tiket kurir tidak dibuat.`, `The last order #${session.tokoLastOrderId} is not late, so no courier ticket was created.`));
+        pushAssistant(session, L(session.lang, `Pesanan terakhir #${session.tokoLastOrderId} tidak terlambat, jadi catatan untuk kurir tidak dibuat.`, `The last order #${session.tokoLastOrderId} is not late, so no note for the courier was created.`));
       } else {
         focusCase(session, 'keluhan-toko-online');
         session.lastIntentKind = 'toko';
         session.tokoAwaitingNumber = true;
-        pushAssistant(session, L(session.lang, 'Tiket untuk pesanan mana? Sebutkan nomornya, misalnya “buat tiket kurir #842”.', 'Which order should the ticket be for? Name its number, for example “buat tiket kurir #842”.'));
+        pushAssistant(session, L(session.lang, 'Catatan untuk kurir soal pesanan mana? Sebutkan nomornya, misalnya “buat catatan untuk kurir #842”.', 'A note for the courier about which order? Name its number, for example “buat catatan untuk kurir #842”.'));
       }
       session.suggestionsManual = false;
       return session;
@@ -2555,8 +2768,14 @@ export function processChatTurn(reg: ChatSessions, store: Store, session: ChatSe
     return session;
   }
 
-  if (/cuti|reimburse|lembur|kasbon|tunjangan|parkir|panduan|penggantian|kwitansi|overtime|parking|annual leave|salary advance/.test(lower) || /\b(sop|hrd|hr)\b/.test(lower)) {
+  if (/cuti|reimburse|lembur|kasbon|tunjangan|parkir|panduan|penggantian|kwitansi|overtime|parking|annual leave|salary advance|sick|doctor/.test(lower) || /\b(sop|hrd|hr)\b/.test(lower)) {
     doSdmQuestion(session, store, text);
+    return session;
+  }
+
+  // "Tanya pelanggan dulu" dari kartu rincian: siapkan draf klarifikasi, bukan pesanan/tagihan.
+  if ((session.activeContext === 'chat-katering' || session.quote) && /(tanya\s+pelanggan|ask\s+(the\s+)?customer|message\s+asking\s+the\s+customer)/i.test(text)) {
+    prepareKateringAsk(session);
     return session;
   }
 
@@ -2593,10 +2812,10 @@ export function processChatTurn(reg: ChatSessions, store: Store, session: ChatSe
     session.suggestions = [];
     return session;
   }
-  if (catering && approvalWords && session.quote?.status === 'ready') {
+  if (catering && approvalWords && session.quote && session.quote.status !== 'approved') {
     pushAssistant(session, L(session.lang,
-      'Catatan: persetujuan lewat teks chat tidak saya hitung. Tekan “Setujui penawaran” pada kartu penawaran untuk membuka unduhan drafnya.',
-      'Note: approval by chat text does not count. Press “Approve quote” on the quote card to unlock the draft download.'));
+      'Catatan: persetujuan lewat teks chat tidak saya hitung. Tekan tombol setuju pada kartu rincian — itu satu-satunya persetujuan pemilik untuk memfinalkan draf.',
+      'Note: approval by chat text does not count. Press the approve button on the breakdown card — that is the owner’s only approval to finalize the draft.'));
     session.suggestionsManual = false;
     session.suggestions = [];
     return session;
@@ -2637,7 +2856,7 @@ function salonInvalidTimeReply(session: ChatSession, staff: string, day: string 
   const example = free ? formatTimeMin(free.startMin) : null;
   pushAssistant(session, L(session.lang,
     `“${raw}” bukan jam yang valid untuk ${staff}${day ? ` hari ${day}` : ''} — menitnya harus 00–59. Balas dengan jam yang benar${example ? `, misalnya “${example}”` : ''}.`,
-    `“${raw}” is not a valid time for ${staff}${day ? ` on ${day}` : ''} — minutes must be 00–59. Reply with a valid time${example ? `, for example “${example}”` : ''}.`));
+    `“${raw}” is not a valid time for ${staff}${day ? ` on ${locDay('en', day)}` : ''} — minutes must be 00–59. Reply with a valid time${example ? `, for example “${example}”` : ''}.`));
   if (example) chips(session, [example]);
 }
 
@@ -2656,7 +2875,7 @@ function handleSalonIntent(session: ChatSession, store: Store, text: string, sta
     const days = [...new Set(sal.schedule.filter((s) => s.staff === staff).map((s) => s.hari))];
     pushAssistant(session, L(session.lang,
       `Jadwal ${staff} hari apa? Sebutkan harinya — misalnya “Cek jadwal ${staff} untuk Sabtu”. Hari yang ada di jadwal contoh: ${days.join(', ')}.`,
-      `Which day for ${staff}? Name the day — for example “Cek jadwal ${staff} untuk Sabtu”. Days in the sample schedule: ${days.join(', ')}.`));
+      `Which day for ${staff}? Name the day — for example “Can I book ${staff} on Saturday?”. Days in the sample schedule: ${days.map((d) => locDay('en', d)).join(', ')}.`));
     chips(session, days.slice(0, 3).map((d) => d));
     session.lastIntentKind = 'salon';
     return true;
@@ -2675,7 +2894,7 @@ function handleSalonIntent(session: ChatSession, store: Store, text: string, sta
     const example = free[0] ? formatTimeMin(free[0].startMin) : null;
     pushAssistant(session, L(session.lang,
       `Pukul berapa untuk ${staff} hari ${day}? Slot kosong terdekat: ${free.map((s) => slotLabel(s)).join(', ') || '(tidak ada)'}.${free.length ? ` Balas dengan jamnya${example ? `, misalnya “${example}”` : ''}.` : ''}`,
-      `What time for ${staff} on ${day}? Nearest free slots: ${free.map((s) => slotLabel(s)).join(', ') || '(none)'}.${free.length ? ` Reply with the time${example ? `, for example “${example}”` : ''}.` : ''}`));
+      `What time for ${staff} on ${locDay('en', day)}? Nearest free slots: ${free.map((s) => locDay('en', slotLabel(s))).join(', ') || '(none)'}.${free.length ? ` Reply with the time${example ? `, for example “${example}”` : ''}.` : ''}`));
     if (free.length) chips(session, free.map((s) => formatTimeMin(s.startMin)));
     return true;
   }
@@ -2833,8 +3052,8 @@ export function saveDraftFromButton(reg: ChatSessions, store: Store, session: Ch
       },
     ];
     pushAssistant(session, L(session.lang,
-      `“${item.nama}” sudah masuk katalog. Saya cek lagi: ${formatRupiah(item.harga)} per ${item.satuan}, minimal ${item.minOrder} ${item.satuan}. Sekarang ada ${session.catalog.length} menu. Mau saya buatkan penawaran?`,
-      `Saved to this session catalog: “${item.nama}” — ${formatRupiah(item.harga)} per ${item.satuan}, minimum ${item.minOrder} ${item.satuan}${item.kategori ? `, category ${item.kategori}` : ''}. The catalog now has ${session.catalog.length} items. This product exists only in this browser session; other visitors still see the original catalog. Want a quote for this new item?`), verifyTrace);
+      `“${item.nama}” sudah masuk katalog. Saya cek lagi: ${formatRupiah(item.harga)} per ${item.satuan}, minimal ${item.minOrder} ${item.satuan}. Sekarang ada ${session.catalog.length} menu. Mau saya hitungkan rincian harganya?`,
+      `Saved to this session catalog: “${item.nama}” — ${formatRupiah(item.harga)} per ${item.satuan}, minimum ${item.minOrder} ${item.satuan}${item.kategori ? `, category ${item.kategori}` : ''}. The catalog now has ${session.catalog.length} items. This product exists only in this browser session; other visitors still see the original catalog. Want a price breakdown for this new item?`), verifyTrace);
     session.suggestionsManual = false;
     session.suggestions = [];
     session.quote = null;
@@ -2858,28 +3077,90 @@ export function cancelDraft(session: ChatSession): void {
   session.suggestions = [];
 }
 
-export function approveQuote(session: ChatSession, quoteId: string): { ok: boolean; message: string; status: number } {
+/** Tanda tangan isi yang ditawarkan ke pelanggan — dipakai membandingkan draf lama vs hitung ulang. */
+function offerSignature(x: QuoteDraft): string {
+  return JSON.stringify({
+    status: x.status, meetsMinimum: x.meetsMinimum, fits: x.fits,
+    stockOk: x.stockOk, stockUnknown: x.stockUnknown, minQtyStockOk: x.minQtyStockOk,
+    altItemId: x.altItemId, altTotal: x.altTotal,
+    alternatives: x.alternatives.map((a) => a.day),
+    remaining: x.remaining, capacity: x.capacity,
+    waText: x.waText,
+  });
+}
+
+export function approveQuote(session: ChatSession, store: Store, quoteId: string): { ok: boolean; message: string; status: number } {
   const q = session.quote;
   if (!q || q.id !== quoteId) {
-    return { ok: false, message: 'Penawaran sudah berubah atau dibatalkan. Periksa kartu penawaran terbaru.', status: 409 };
+    return { ok: false, message: 'Rincian harga sudah berubah atau dibatalkan. Periksa kartu rincian terbaru.', status: 409 };
   }
   if (q.status === 'approved') {
-    return { ok: false, message: 'Penawaran ini sudah disetujui sebelumnya.', status: 409 };
+    return { ok: false, message: 'Rincian ini sudah disetujui sebelumnya.', status: 409 };
   }
-  if (q.status !== 'ready') {
+  // Hitung ulang PENUH dengan logika yang sama seperti saat draf dibuat:
+  // stok bahan (termasuk cukup untuk minimum dan untuk alternatif yang ditawarkan),
+  // kapasitas hari itu, dan menu alternatif. Persetujuan hanya boleh memfinalkan
+  // isi yang persis sama dengan yang sudah dilihat owner.
+  const item = session.catalog.find((c) => c.id === q.itemId);
+  if (!item) {
     pushAssistant(session, L(session.lang,
-      'Penawaran ini belum bisa disetujui karena kapasitas atau minimum belum terpenuhi. Perbaiki lewat chat dulu.',
-      'This quote cannot be approved yet because capacity or the minimum is not met. Fix it via chat first.'));
-    return { ok: false, message: 'Penawaran belum memenuhi syarat.', status: 409 };
+      'Persetujuan ditolak: menu rincian ini sudah tidak ada di katalog. Saya tidak menyetujui draf lama.',
+      'Approval refused: this breakdown item is no longer in the catalog. I did not approve the old draft.'));
+    return { ok: false, message: 'Menu rincian tidak ditemukan saat dicek ulang.', status: 409 };
   }
-  q.status = 'approved';
-  pushAssistant(session, L(session.lang,
-    `Penawaran ${q.nama} untuk ${q.day} siap dibagikan. Totalnya ${formatRupiah(q.total)}.`,
-    `The ${q.nama} quote for ${q.day} is ready to share. Total ${formatRupiah(q.total)}.`));
+  const { quote: fresh, trace } = buildQuote(session, store, item, q.qty, q.day);
+  const refuseStale = (reasonId: string, reasonEn: string) => {
+    session.quote = fresh;
+    pushAssistant(session, L(session.lang,
+      `Persetujuan ditolak: ${reasonId} Draf lama tidak saya setujui — kartu di bawah sudah diperbarui dengan hasil cek terbaru. Periksa isinya, lalu setujui lagi bila sudah benar.\n\n${quoteAssistantText(session, fresh, item)}`,
+      `Approval refused: ${reasonEn} I did not approve the old draft — the card below now shows the latest recheck. Review it, then approve again if it is correct.\n\n${quoteAssistantText(session, fresh, item)}`), trace);
+    fresh.messageId = session.messages.at(-1)?.id;
+    session.suggestionsManual = false;
+    session.suggestions = [];
+    return { ok: false, message: 'Draf lama sudah tidak sesuai data terbaru — kartu diperbarui, periksa lalu setujui lagi.', status: 409 };
+  };
+  if (fresh.stockUnknown) {
+    return refuseStale(
+      'data stok demo tidak terbaca saat dicek ulang, jadi saya tidak menyatakan menu ini tersedia.',
+      'the demo stock data could not be read on recheck, so I am not declaring this item available.',
+    );
+  }
+  if (offerSignature(fresh) !== offerSignature(q)) {
+    return refuseStale(
+      'stok atau kapasitas sudah berubah sejak draf ini dibuat, sehingga pilihan yang ditawarkan ikut berubah.',
+      'stock or capacity changed since this draft was made, so the options offered changed too.',
+    );
+  }
+  // Isi identik dengan yang sudah dicek ulang — aman difinalkan.
+  if (fresh.status === 'ready') {
+    q.status = 'approved';
+    pushAssistant(session, L(session.lang,
+      `Rincian harga ${q.nama} untuk ${q.day} disetujui admin setelah stok, minimum, dan kapasitas dicek ulang. Draf WA di kartu siap dibuka — admin yang mengirimnya, dan ini bukan pesanan jadi. Total ${formatRupiah(q.total)}.`,
+      `The price breakdown for ${q.nama} for ${locDay('en', q.day)} was approved by the admin after stock, minimum, and capacity were rechecked. The WhatsApp draft on the card is ready to open — the admin sends it, and this is not a confirmed order. Total ${formatRupiah(q.total)}.`));
+  } else if (!q.meetsMinimum) {
+    // Draf berisi pilihan untuk pelanggan. Hanya harga opsi yang valid yang disebut
+    // sebagai disetujui — total permintaan di bawah minimum TIDAK pernah jadi totalnya.
+    const prices = validOptionPrices(q, session.lang, item.satuan);
+    if (!prices.length) {
+      pushAssistant(session, L(session.lang,
+        'Draf ini tidak saya finalkan: tidak ada pilihan yang memenuhi minimum, kapasitas, dan stok, jadi tidak ada harga opsi yang bisa disetujui. Gunakan “Tanya pelanggan dulu” di kartu untuk menyiapkan pesan klarifikasi.',
+        'I did not finalize this draft: no option meets the minimum, capacity, and stock, so there is no option price to approve. Use “Ask the customer first” on the card to prepare a clarification message.'));
+      return { ok: false, message: 'Tidak ada opsi valid untuk disetujui. Gunakan “Tanya pelanggan dulu”.', status: 409 };
+    }
+    q.status = 'approved';
+    pushAssistant(session, L(session.lang,
+      `Draf balasan untuk ${q.nama} (${q.day}) difinalkan setelah dicek ulang. Isinya menawarkan pilihan ke pelanggan — belum ada pesanan yang dibuat dan belum ada yang terkirim. Admin yang membuka draf WA di kartu dan mengirimnya.\nHarga opsi yang disetujui dalam draf: ${prices.join('; ')}.`,
+      `The reply draft for ${q.nama} (${locDay('en', q.day)}) is finalized after rechecking. It offers the customer choices — no order has been created and nothing has been sent. The admin opens the WhatsApp draft on the card and sends it.\nOption prices approved in this draft: ${prices.join('; ')}.`));
+  } else {
+    pushAssistant(session, L(session.lang,
+      'Rincian ini belum bisa disetujui karena dapur penuh atau stok kurang untuk jumlah ini. Di kartu ada pilihan lain, atau siapkan pesan untuk tanya pelanggan dulu.',
+      'This breakdown cannot be approved yet because the kitchen is full or stock is short for this quantity. The card offers other options, or prepare a message asking the customer first.'));
+    return { ok: false, message: 'Rincian belum memenuhi syarat.', status: 409 };
+  }
   q.messageId = session.messages.at(-1)?.id;
   session.suggestionsManual = false;
   session.suggestions = [];
-  return { ok: true, message: 'Penawaran disetujui.', status: 200 };
+  return { ok: true, message: 'Disetujui.', status: 200 };
 }
 
 /**
@@ -2887,25 +3168,27 @@ export function approveQuote(session: ChatSession, quoteId: string): { ok: boole
  * buildQuote (harga, minimum, slot produksi) tanpa pesan pengguna buatan dan
  * tanpa menyetujui. quoteId basi atau penawaran yang sudah disetujui ditolak.
  */
-export function reviseQuote(session: ChatSession, store: Store, quoteId: string, qtyRaw: unknown, dayRaw: unknown): { ok: boolean; message: string; status: number } {
+export function reviseQuote(session: ChatSession, store: Store, quoteId: string, qtyRaw: unknown, dayRaw: unknown, itemIdRaw?: unknown): { ok: boolean; message: string; status: number } {
   const q = session.quote;
   if (!q || q.id !== quoteId) {
-    return { ok: false, message: 'Penawaran sudah berubah atau dibatalkan. Periksa kartu penawaran terbaru.', status: 409 };
+    return { ok: false, message: 'Rincian harga sudah berubah atau dibatalkan. Periksa kartu rincian terbaru.', status: 409 };
   }
   if (q.status === 'approved') {
-    return { ok: false, message: 'Penawaran yang sudah disetujui tidak bisa diubah.', status: 409 };
+    return { ok: false, message: 'Rincian yang sudah disetujui tidak bisa diubah.', status: 409 };
   }
   const qty = typeof qtyRaw === 'number' ? qtyRaw : Number(qtyRaw);
   if (!Number.isInteger(qty) || qty < 1 || qty > 999_999) {
-    return { ok: false, message: 'Jumlah penawaran wajib bilangan bulat positif.', status: 400 };
+    return { ok: false, message: 'Jumlah rincian wajib bilangan bulat positif.', status: 400 };
   }
   const day = typeof dayRaw === 'string' ? dayRaw : '';
   if (!session.production[day]) {
     return { ok: false, message: `Hari “${day}” tidak ada di data produksi.`, status: 400 };
   }
-  const item = session.catalog.find((c) => c.id === q.itemId);
+  const item = (typeof itemIdRaw === 'string' && itemIdRaw)
+    ? session.catalog.find((c) => c.id === itemIdRaw)
+    : session.catalog.find((c) => c.id === q.itemId);
   if (!item) {
-    return { ok: false, message: 'Menu penawaran ini sudah tidak ada di katalog sesi.', status: 409 };
+    return { ok: false, message: 'Menu rincian ini sudah tidak ada di katalog sesi.', status: 409 };
   }
   const { quote, trace } = buildQuote(session, store, item, qty, day);
   session.quote = quote;
@@ -2914,7 +3197,7 @@ export function reviseQuote(session: ChatSession, store: Store, quoteId: string,
   quote.messageId = session.messages.at(-1)?.id;
   session.suggestionsManual = false;
   session.suggestions = [];
-  return { ok: true, message: 'Penawaran diperbarui.', status: 200 };
+  return { ok: true, message: 'Rincian diperbarui.', status: 200 };
 }
 
 export function cancelQuote(session: ChatSession): void {
@@ -2922,8 +3205,8 @@ export function cancelQuote(session: ChatSession): void {
   session.quote = null;
   session.pendingQuote = null;
   pushAssistant(session, L(session.lang,
-    'Penawaran dibatalkan dari kartu penawaran. Tidak ada berkas yang dibuat dan tidak ada pesan yang terkirim.',
-    'Quote cancelled from the quote card. No file was created and no message was sent.'));
+    'Rincian harga dibatalkan dari kartu. Tidak ada berkas yang dibuat dan tidak ada pesan yang terkirim.',
+    'Price breakdown cancelled from the card. No file was created and no message was sent.'));
   session.suggestionsManual = false;
   session.suggestions = [];
 }
