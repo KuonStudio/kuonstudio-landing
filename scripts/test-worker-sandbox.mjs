@@ -1258,6 +1258,9 @@ async function main() {
       check('regresi salon: tanpa klaim tidak tersedia & tanpa bocoran katering',
         !/tidak tersedia/i.test(mSalon9?.text ?? '') && !/Roti Bolognese|40\.000/.test(mSalon9?.text ?? ''),
         mSalon9?.text);
+      check('regresi salon: tidak memakai kata "bentrok" (pakai "sudah terisi")',
+        !/bentrok/i.test(mSalon9?.text ?? '') && /sudah terisi/i.test(mSalon9?.text ?? ''),
+        mSalon9?.text);
 
       // 9d. Balasan AI yang bocor (mock) ditolak -> jatuh ke balasan deterministik salon
       const sidLeak9 = (await k.req('POST', '/api/demo/chat/sessions', { lang: 'id' })).json.sessionId;

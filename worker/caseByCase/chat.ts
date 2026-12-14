@@ -2065,7 +2065,7 @@ function doSalonOverview(session: ChatSession, store: Store, text: string): void
     tool: 'cek_kalender',
     sql: db ? SQL.bookingsBySession : undefined,
     summary: L(session.lang,
-      `Membaca jadwal salon sesi (${bookings.length} baris slot di DB): ${allConflicts.length} permintaan bentrok, ${session.salonBookings.length} booking terkonfirmasi.`,
+      `Membaca jadwal salon sesi (${bookings.length} baris slot di DB): ${allConflicts.length} permintaan di jam yang sudah terisi, ${session.salonBookings.length} booking terkonfirmasi.`,
       `Read session salon schedule (${bookings.length} slot rows in DB): ${allConflicts.length} conflicting requests, ${session.salonBookings.length} confirmed bookings.`),
     detail: {
       dayFilter: day,
@@ -2095,7 +2095,7 @@ function doSalonOverview(session: ChatSession, store: Store, text: string): void
       .slice(0, 4)
       .map((r) => `${r.nama} (${r.staf}, ${locDay(session.lang, r.hari)} ${formatTimeMin(r.jamMin)} — ${r.layanan})`)
       .join('; ');
-    lines.push(L(session.lang, `• Yang bentrok: ${conflictText}. Artinya jam yang diminta pelanggan itu sudah terisi orang lain.`, `• Clashing requests: ${conflictText}. That means the time the customer asked for is already taken by someone else.`));
+    lines.push(L(session.lang, `• Jam yang sudah terisi: ${conflictText}. Artinya jam yang diminta pelanggan itu sudah dipakai orang lain.`, `• Clashing requests: ${conflictText}. That means the time the customer asked for is already taken by someone else.`));
   }
 
   if (session.salonBookings.length > 0) {
@@ -4055,9 +4055,9 @@ export async function processChatTurn(
     && foreignNames.some((n) => aiResult!.text.toLowerCase().includes(n.toLowerCase()));
   const salonUnavailableClaim = Boolean(aiResult) && session.activeContext === 'reservasi-salon'
     && /tidak tersedia|not available/i.test(aiResult!.text)
-    && /bentrok|jam kosong|slot kosong/i.test(deterministicText);
+    && /bentrok|sudah terisi|jam kosong|slot kosong/i.test(deterministicText);
   if (aiResult && !leaksForeignCase && !salonUnavailableClaim) {
-    msg.text = aiResult.text;
+    msg.text = session.lang === 'id' ? plainSalonWording(aiResult.text) : aiResult.text;
     msg.aiReply = true;
     session.engine = 'kuon-1';
     if (allowAiSuggestions && aiResult.suggestions.length >= 2) {
@@ -4073,6 +4073,14 @@ export async function processChatTurn(
     }
   }
   return session;
+}
+
+/** Ganti istilah "bentrok" di balasan AI dengan bahasa sehari-hari untuk pebisnis awam. */
+export function plainSalonWording(text: string): string {
+  return text
+    .replace(/\(\s*bentrok\s*\)/gi, '(sudah terisi)')
+    .replace(/\byang bentrok\b/gi, (m) => (m[0] === 'Y' ? 'Yang jamnya sudah terisi' : 'yang jamnya sudah terisi'))
+    .replace(/\bbentrok\b/gi, (m) => (m[0] === 'B' ? 'Sudah terisi' : 'sudah terisi'));
 }
 
 /** Jam dinding pertama di teks. Jam seperti 10.60 atau 25.00 tidak valid dan tidak dinormalisasi. */
