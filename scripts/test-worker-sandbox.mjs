@@ -339,7 +339,9 @@ async function main() {
     const userPrompt = (payload.messages ?? [])[1]?.content ?? '';
     const userLine = userPrompt.split('\n')[0] ?? '';
     let content;
-    if (mockMode === 'hallucinate') {
+    if (mockMode === 'leak_salon') {
+      content = 'Maaf, jadwal hari ini tidak tersedia di data. Roti Bolognese masih menunggu jumlah minimum pesanan.';
+    } else if (mockMode === 'hallucinate') {
       content = 'Pesanan #842 totalnya Rp999999999, sudah pasti beres.';
     } else if (mockMode === 'with_saran') {
       if (userLine.includes('#842')) {
@@ -362,9 +364,9 @@ async function main() {
     } else if (mockMode === 'saran_bad_chips') {
       content = 'Jadwal demo salon mencatat bentrok Maya Kusuma (Rani, Sabtu 10.00).\nSARAN: Cek pesanan #99999 | Cek tagihan #88888';
     } else if (userLine.includes('#842')) {
-      content = 'Halo, pesanan #842 untuk Sari Wulandari sudah saya cek di data contoh. Status terakhirnya dalam perjalanan, janji kirim 2026-12-10 lewat JNE, dan paket ini sudah lewat janji. Draf balasan untuk pelanggan sudah saya siapkan di kartu bawah, belum terkirim.';
+      content = 'Halo, pesanan #842 untuk Sari Wulandari sudah saya cek di data contoh. Status terakhirnya dalam perjalanan, janji kirim 2026-12-10 lewat JNE, dan paket ini sudah lewat janji. Usulan balasan untuk pelanggan sudah saya siapkan di kartu bawah, belum terkirim.';
     } else if (userPrompt.includes('Konteks aktif: reservasi-salon')) {
-      content = 'Jadwal contoh salon disusun per hari (Sabtu, Minggu, Senin). Ada permintaan bentrok untuk Maya Kusuma (Rani, Sabtu 10.00) dan Tania Wijaya (Dewi, Minggu 09.00). Silakan pilih staf Rani, Dewi, atau Sinta untuk cek slot kosong.';
+      content = 'Ini jadwal salon contohnya. Yang bentrok: Maya Kusuma dengan Rani hari Sabtu 10.00, dan Tania Wijaya dengan Dewi hari Minggu 09.00. Jam kosong per staf bisa dilihat di panel samping.';
     } else if (userPrompt.includes('Konteks aktif: chat-katering')) {
       content = 'Dari data katering sesi ini: katalog berisi 15 menu dan stok bahan serta kapasitas dapur tersedia untuk dicek.';
     } else if (userPrompt.includes('Konteks aktif: keluhan-toko-online')) {
@@ -374,9 +376,9 @@ async function main() {
     } else if (userPrompt.includes('Konteks aktif: tutup-buku-gl')) {
       content = 'Dari GL Mei 2026: J-5519 (Rp18.500.000) terposting 23:47 dan akun 9-9999 menggantung Rp12.000.000.';
     } else if (userPrompt.includes('Konteks aktif: food-cost-fnb')) {
-      content = 'Varians food cost terbesar ada di Outlet Sudirman (total Rp762.000, Ayam +11,3% dan Beras +10,0%).';
+      content = 'Bahan paling boros ada di Outlet Sudirman (total selisih Rp762.000, Ayam lebih 11,3% dan Beras lebih 10,0%).';
     } else if (userPrompt.includes('Konteks aktif: evaluasi-rfq')) {
-      content = 'Dari normalisasi 4 penawaran RFQ-2026-041: PT Mitra Box Nusantara (RFQ-03) terendah yang patuh Rp1.290.000.';
+      content = 'Dari 4 penawaran pemasok: PT Mitra Box Nusantara paling murah yang aman dipakai, total sampai tempat Anda Rp1.290.000.';
     } else if (userPrompt.includes('Konteks aktif: ulasan-kedai-kopi')) {
       content = 'Dari ringkasan ulasan kedai kopi: cabang Tebet memiliki 24 ulasan dan perlu ditindaklanjuti lebih dulu.';
     } else if (userPrompt.includes('Konteks aktif: tanya-sdm')) {
@@ -1048,8 +1050,8 @@ async function main() {
         },
         {
           key: 'pengadaan quick action', ctx: 'pengadaan-restoran', tool: 'cocokkan_dokumen', sqlRe: /sandbox_procurement/, pending: 'pengadaan-klarifikasi',
-          id: { text: 'Cocokkan PO, surat jalan, dan tagihan pemasok lalu siapkan draf klarifikasi', re: /PO-2026-0148|2\.925\.000/ },
-          en: { text: 'Match PO, delivery proof, and supplier invoice and draft a clarification', re: /PO-2026-0148|2\.925\.000/ },
+          id: { text: 'Cek tagihan pemasok: bandingkan pesanan, bukti terima barang, dan tagihan', re: /PO-2026-0148|2\.925\.000/ },
+          en: { text: 'Check the supplier bill: compare the order, delivery proof, and bill', re: /PO-2026-0148|2\.925\.000/ },
         },
         {
           key: 'ulasan branch sentence', ctx: 'ulasan-kedai-kopi', tool: 'ringkas_ulasan', sqlRe: /sandbox_reviews/, pending: 'ulasan-response',
@@ -1118,8 +1120,8 @@ async function main() {
           sqlRe: /sandbox_gl_journals/,
           pendingKind: 'gl-checklist',
           artKind: 'gl',
-          id: { text: 'Audit jurnal J-5519', expectRe: /J-5519.*18\.500\.000/s },
-          en: { text: 'Audit journal J-5519', expectRe: /J-5519.*18\.500\.000/s },
+          id: { text: 'Cek catatan J-5519', expectRe: /J-5519.*18\.500\.000/s },
+          en: { text: 'Check record J-5519', expectRe: /J-5519.*18\.500\.000/s },
         },
         {
           ctx: 'food-cost-fnb',
@@ -1127,8 +1129,8 @@ async function main() {
           sqlRe: /sandbox_food_cost/,
           pendingKind: 'food-cost-action',
           artKind: 'food-cost',
-          id: { text: 'Cek varians food cost Outlet Sudirman', expectRe: /Outlet Sudirman.*627\.000/s },
-          en: { text: 'Check food cost variance for Outlet Sudirman', expectRe: /Outlet Sudirman.*627\.000/s },
+          id: { text: 'Cek bahan boros di Outlet Sudirman', expectRe: /Outlet Sudirman.*627\.000/s },
+          en: { text: 'Check wasted ingredients at Outlet Sudirman', expectRe: /Outlet Sudirman.*627\.000/s },
         },
         {
           ctx: 'evaluasi-rfq',
@@ -1136,8 +1138,8 @@ async function main() {
           sqlRe: /sandbox_rfq_quotes/,
           pendingKind: 'rfq-award',
           artKind: 'rfq',
-          id: { text: 'Bandingkan landed cost 4 vendor RFQ & siapkan draf award', expectRe: /PT Mitra Box Nusantara.*1\.290\.000/s },
-          en: { text: 'Compare landed cost across 4 RFQ vendors & draft award', expectRe: /PT Mitra Box Nusantara.*1\.290\.000/s },
+          id: { text: 'Bandingkan harga 4 penawaran pemasok & siapkan pilihan', expectRe: /PT Mitra Box Nusantara.*1\.290\.000/s },
+          en: { text: 'Compare prices of 4 supplier offers & prepare a choice', expectRe: /PT Mitra Box Nusantara.*1\.290\.000/s },
         },
       ];
 
@@ -1204,6 +1206,76 @@ async function main() {
         && lastPanels8?.rfq?.rows?.length === 4
         && lastPanels8?.rfq?.recommendedQuoteId === 'RFQ-03',
         JSON.stringify({ gl: lastPanels8?.gl?.rows?.length, fc: lastPanels8?.foodCost?.rows?.length, rfq: lastPanels8?.rfq?.rows?.length }));
+    }
+
+    section('9. Copy bahasa sehari-hari, pola keputusan & regresi kebocoran Salon');
+    {
+      // 9a. Nama kasus & fakta memakai bahasa hasil, tanpa istilah teknis lama
+      const sCopy = (await api.req('POST', '/api/demo/chat/sessions', { lang: 'id' })).json;
+      const byId9 = Object.fromEntries((sCopy.cases ?? []).map((c) => [c.id, c]));
+      check('copy kasus: nama baru yang mudah dimengerti',
+        byId9['pengadaan-restoran']?.title?.id === 'Cek tagihan pemasok'
+        && byId9['tutup-buku-gl']?.title?.id === 'Rapikan pembukuan akhir bulan'
+        && byId9['food-cost-fnb']?.title?.id === 'Cek bahan baku yang boros'
+        && byId9['evaluasi-rfq']?.title?.id === 'Bandingkan harga penawaran',
+        JSON.stringify(Object.fromEntries(Object.entries(byId9).map(([k, v]) => [k, v.title?.id]))));
+      const allCopyText9 = (sCopy.cases ?? []).map((c) => `${c.title.id} ${c.fact.id} ${c.title.en} ${c.fact.en}`).join(' | ');
+      check('copy kasus: bebas istilah teknis lama di judul & fakta',
+        !/3-Way|Tutup Buku GL|\bRFQ\b|Audit Log|SQLite|sandbox|Food Cost/i.test(allCopyText9), allCopyText9.slice(0, 300));
+
+      await api.req('POST', `/api/demo/chat/sessions/${sCopy.sessionId}/context`, { context: 'pengadaan-restoran' });
+      const ctxView9 = await api.req('GET', `/api/demo/chat/sessions/${sCopy.sessionId}`);
+      check('copy konteks: sambutan tagihan pemasok bahasa awam',
+        /sebelum Anda bayar/.test(ctxView9.json?.contextMeta?.greeting?.id ?? ''), ctxView9.json?.contextMeta?.greeting?.id);
+
+      // 9b. Pola balasan deterministik: temuan -> arti -> Yang perlu Anda putuskan
+      const decisionCases9 = [
+        { ctx: 'tutup-buku-gl', text: 'Cek pembukuan akhir bulan & siapkan daftar yang perlu dicek', re: /J-5519.*18\.500\.000/s },
+        { ctx: 'food-cost-fnb', text: 'Cek bahan baku yang boros di semua outlet', re: /Outlet Sudirman.*627\.000/s },
+        { ctx: 'evaluasi-rfq', text: 'Bandingkan harga 4 penawaran pemasok & siapkan pilihan', re: /PT Mitra Box Nusantara.*1\.290\.000/s },
+        { ctx: 'pengadaan-restoran', text: 'Cek tagihan pemasok: bandingkan pesanan, bukti terima barang, dan tagihan', re: /2\.925\.000/ },
+      ];
+      for (const dc9 of decisionCases9) {
+        const sid9 = (await api.req('POST', '/api/demo/chat/sessions', { lang: 'id' })).json.sessionId;
+        await api.req('POST', `/api/demo/chat/sessions/${sid9}/context`, { context: dc9.ctx });
+        const r9 = await api.req('POST', `/api/demo/chat/sessions/${sid9}/messages`, { text: dc9.text });
+        const m9 = api.lastAssistant(r9.json);
+        check(`pola keputusan [${dc9.ctx}]: temuan + Yang perlu Anda putuskan`,
+          /Yang perlu Anda putuskan:/.test(m9?.text ?? '') && dc9.re.test(m9?.text ?? ''),
+          m9?.text?.slice(0, 200));
+      }
+
+      // 9c. Regresi bug Salon: draf katering tak selesai -> Salon -> "jadwal hari ini apa aja?"
+      const sidSalon9 = (await api.req('POST', '/api/demo/chat/sessions', { lang: 'id' })).json.sessionId;
+      await api.req('POST', `/api/demo/chat/sessions/${sidSalon9}/context`, { context: 'reservasi-salon' });
+      const rSalon9 = await api.req('POST', `/api/demo/chat/sessions/${sidSalon9}/messages`, { text: 'jadwal hari ini apa aja?' });
+      const mSalon9 = api.lastAssistant(rSalon9.json);
+      check('regresi salon: jadwal dijawab dari data salon (bentrok + jam kosong Rani/Dewi/Sinta)',
+        /Maya Kusuma/.test(mSalon9?.text ?? '') && /Slot kosong terdekat/.test(mSalon9?.text ?? '')
+        && /Rani/.test(mSalon9?.text ?? '') && /Dewi/.test(mSalon9?.text ?? '') && /Sinta/.test(mSalon9?.text ?? '')
+        && /Yang perlu Anda putuskan:/.test(mSalon9?.text ?? ''),
+        mSalon9?.text);
+      check('regresi salon: tanpa klaim tidak tersedia & tanpa bocoran katering',
+        !/tidak tersedia/i.test(mSalon9?.text ?? '') && !/Roti Bolognese|40\.000/.test(mSalon9?.text ?? ''),
+        mSalon9?.text);
+
+      // 9d. Balasan AI yang bocor (mock) ditolak -> jatuh ke balasan deterministik salon
+      const sidLeak9 = (await k.req('POST', '/api/demo/chat/sessions', { lang: 'id' })).json.sessionId;
+      await k.req('POST', `/api/demo/chat/sessions/${sidLeak9}/messages`, { text: 'Buat menu Roti Bolognese' });
+      await k.req('POST', `/api/demo/chat/sessions/${sidLeak9}/messages`, { text: 'Rp40.000' });
+      await k.req('POST', `/api/demo/chat/sessions/${sidLeak9}/context`, { context: 'reservasi-salon' });
+      mockMode = 'leak_salon';
+      const rLeak9 = await k.req('POST', `/api/demo/chat/sessions/${sidLeak9}/messages`, { text: 'jadwal hari ini apa aja?' });
+      mockMode = 'ok';
+      const mLeak9 = k.lastAssistant(rLeak9.json);
+      check('regresi salon AI bocor: ditolak, engine rule-based & teks deterministik',
+        rLeak9.json?.engine === 'rule-based' && mLeak9?.aiReply !== true
+        && /Maya Kusuma/.test(mLeak9?.text ?? '') && /Slot kosong terdekat/.test(mLeak9?.text ?? '')
+        && /Yang perlu Anda putuskan:/.test(mLeak9?.text ?? ''),
+        JSON.stringify({ engine: rLeak9.json?.engine, text: mLeak9?.text }));
+      check('regresi salon AI bocor: nol Roti Bolognese & nol tidak tersedia di teks akhir',
+        !/Roti Bolognese/i.test(mLeak9?.text ?? '') && !/tidak tersedia/i.test(mLeak9?.text ?? ''),
+        mLeak9?.text);
     }
   } finally {
     mockServer.closeAllConnections?.();

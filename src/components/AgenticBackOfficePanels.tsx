@@ -65,7 +65,7 @@ export function AgenticBackOfficeCanvas({
           <h2 className="truncate text-base font-bold text-[#0f172a] sm:text-lg">
             {state?.contextMeta?.title[lang] ?? assistantName}
           </h2>
-          <p className="mt-0.5 break-words text-[13px] text-[#0f172a]/65">
+          <p className="mt-0.5 break-words text-[15px] text-[#0f172a]/80">
             {subtitle ?? state?.contextMeta?.greeting[lang]}
           </p>
         </div>
@@ -84,39 +84,39 @@ export function AgenticBackOfficeCanvas({
         <div className={scrollCls} data-testid="panel-pengadaan">
           <div className="grid gap-2.5 sm:grid-cols-3">
             <div className="rounded-xl border border-[#e7e2d9] bg-[#fbfaf7] p-3">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-[#0f172a]/55">
-                {lang === 'id' ? 'Pesanan Pembelian (PO)' : 'Purchase Order (PO)'}
+              <p className="text-sm font-bold uppercase tracking-wide text-[#0f172a]/80">
+                {lang === 'id' ? 'Pesanan ke pemasok' : 'Order to the supplier'}
               </p>
               <p className="mt-1 font-mono text-sm font-bold text-[#0f172a]">{g.poId}</p>
-              <p className="mt-1 text-xs text-[#0f172a]/70">{g.orderedQty} sak · {g.supplier}</p>
+              <p className="mt-1 text-sm text-[#0f172a]/80">{g.orderedQty} sak · {g.supplier}</p>
             </div>
             <div className="rounded-xl border border-[#e7e2d9] bg-[#fbfaf7] p-3">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-[#0f172a]/55">
-                {lang === 'id' ? 'Surat Jalan Gudang' : 'Delivery Proof'}
+              <p className="text-sm font-bold uppercase tracking-wide text-[#0f172a]/80">
+                {lang === 'id' ? 'Bukti barang diterima' : 'Proof of delivery'}
               </p>
               <p className="mt-1 font-mono text-sm font-bold text-[#0f172a]">{g.sjId}</p>
-              <p className="mt-1 text-xs font-semibold text-amber-800">
+              <p className="mt-1 text-sm font-semibold text-amber-800">
                 {lang === 'id' ? `Diterima ${g.receivedQty} / ${g.orderedQty}` : `Received ${g.receivedQty} / ${g.orderedQty}`}
                 {missingQty > 0 ? (lang === 'id' ? ` (−${missingQty})` : ` (−${missingQty})`) : ''}
               </p>
             </div>
             <div className="rounded-xl border border-[#e7e2d9] bg-[#fbfaf7] p-3">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-[#0f172a]/55">
-                {lang === 'id' ? 'Tagihan Pemasok' : 'Supplier Invoice'}
+              <p className="text-sm font-bold uppercase tracking-wide text-[#0f172a]/80">
+                {lang === 'id' ? 'Tagihan pemasok' : 'Supplier bill'}
               </p>
               <p className="mt-1 font-mono text-sm font-bold text-[#0f172a]">{g.invoiceId}</p>
-              <p className="mt-1 text-xs font-semibold text-red-700">{g.billedLabel}</p>
+              <p className="mt-1 text-sm font-semibold text-red-700">{g.billedLabel}</p>
             </div>
           </div>
 
           <div className="mt-4 overflow-x-auto rounded-2xl border border-[#e7e2d9] bg-white">
             <table className="w-full min-w-[460px] text-left text-sm">
-              <thead className="border-b border-[#e7e2d9] bg-[#fbfaf7] text-xs font-bold uppercase tracking-wide text-[#0f172a]/60">
+              <thead className="border-b border-[#e7e2d9] bg-[#fbfaf7] text-sm font-bold uppercase tracking-wide text-[#0f172a]/80">
                 <tr>
-                  <th className="px-3.5 py-2.5">{lang === 'id' ? 'Item & Pembanding' : 'Item & Check'}</th>
-                  <th className="px-3.5 py-2.5">{lang === 'id' ? 'Dasar PO / SJ' : 'PO / DN Baseline'}</th>
-                  <th className="px-3.5 py-2.5">{lang === 'id' ? 'Tertagih' : 'Billed'}</th>
-                  <th className="px-3.5 py-2.5">{lang === 'id' ? 'Selisih' : 'Variance'}</th>
+                  <th className="px-3.5 py-2.5">{lang === 'id' ? 'Yang dicek' : 'What we check'}</th>
+                  <th className="px-3.5 py-2.5">{lang === 'id' ? 'Seharusnya' : 'Should be'}</th>
+                  <th className="px-3.5 py-2.5">{lang === 'id' ? 'Yang ditagih' : 'Billed'}</th>
+                  <th className="px-3.5 py-2.5">{lang === 'id' ? 'Selisih' : 'Difference'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#eef2f7]">
@@ -127,7 +127,7 @@ export function AgenticBackOfficeCanvas({
                   <td className="px-3.5 py-3 font-bold text-amber-800">{missingQty > 0 ? `−${missingQty} sak` : 'Rp0'}</td>
                 </tr>
                 <tr>
-                  <td className="px-3.5 py-3 font-semibold text-[#0f172a]">{lang === 'id' ? 'Harga & Total tagihan' : 'Price & Invoice total'}</td>
+                  <td className="px-3.5 py-3 font-semibold text-[#0f172a]">{lang === 'id' ? 'Harga & total tagihan' : 'Price & bill total'}</td>
                   <td className="px-3.5 py-3 font-semibold text-[#0f766e]">{g.correctLabel}</td>
                   <td className="px-3.5 py-3 font-semibold text-[#0f172a]">{g.billedLabel}</td>
                   <td className="px-3.5 py-3 font-bold text-red-700">+{g.gapLabel} (+{g.priceVariancePct}%)</td>
@@ -142,37 +142,37 @@ export function AgenticBackOfficeCanvas({
               <div>
                 <p className="font-bold text-amber-950">
                   {lang === 'id'
-                    ? `Policy Gate: selisih ${g.gapLabel} (+${g.priceVariancePct}% di atas PO, batas toleransi 2%)`
-                    : `Policy Gate: ${g.gapLabel} gap (+${g.priceVariancePct}% above PO, 2% tolerance)`}
+                    ? `Tagihan ini ditahan: lebih ${g.gapLabel} (+${g.priceVariancePct}% dari harga pesanan, batas wajar 2%)`
+                    : `This bill is on hold: ${g.gapLabel} over (+${g.priceVariancePct}% above the order price, normal limit 2%)`}
                 </p>
-                <p className="mt-0.5 text-xs font-medium text-amber-900/90">
+                <p className="mt-0.5 text-sm font-medium text-amber-900/90">
                   {lang === 'id'
-                    ? 'Posting ERP & pembayaran ditahan otomatis sampai ada ACC manusia atau revisi tagihan pemasok.'
-                    : 'ERP posting & payment are held automatically pending human approval or supplier invoice revision.'}
+                    ? 'Pembayaran ditahan dulu. Artinya tagihan ini belum boleh dibayar sebelum pemasok memperbaikinya, atau Anda menyetujui selisihnya dengan sadar.'
+                    : 'Payment is on hold. This bill cannot be paid until the supplier fixes it, or you knowingly accept the difference.'}
                 </p>
               </div>
             </div>
           ) : (
             <div className="mt-4 flex items-center gap-2 rounded-2xl border border-teal-200 bg-teal-50 px-3.5 py-3 text-sm font-semibold text-teal-950">
               <CheckCircle2 size={18} className="shrink-0 text-[#0f766e]" aria-hidden="true" />
-              <span>{lang === 'id' ? 'Pesanan, bukti terima, dan tagihan cocok.' : 'Order, delivery proof, and invoice match.'}</span>
+              <span>{lang === 'id' ? 'Pesanan, bukti terima barang, dan tagihan cocok. Beres.' : 'Order, delivery proof, and bill all match. All good.'}</span>
             </div>
           )}
 
-          <p className="mt-2.5 text-xs text-[#0f172a]/60">{g.item} · {g.supplier}</p>
+          <p className="mt-2.5 text-sm text-[#0f172a]/80">{g.item} · {g.supplier}</p>
 
           <button
             type="button"
             data-testid="pengadaan-quick-action"
             disabled={busy}
             onClick={() => onSendText(g.hasGap
-              ? (lang === 'id' ? 'Cocokkan PO, surat jalan, dan tagihan pemasok lalu siapkan draf klarifikasi' : 'Match PO, delivery proof, and supplier invoice and draft a clarification')
-              : (lang === 'id' ? 'Cek ringkasan PO, surat jalan, dan tagihan pemasok' : 'Check summary of PO, delivery proof, and supplier invoice'))}
+              ? (lang === 'id' ? 'Cek tagihan pemasok: bandingkan pesanan, bukti terima barang, dan tagihan' : 'Check the supplier bill: compare the order, delivery proof, and bill')
+              : (lang === 'id' ? 'Cek ringkasan tagihan pemasok ini' : 'Check the summary of this supplier bill'))}
             className="mt-3 min-h-[44px] w-full rounded-xl bg-[#0f766e] px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#115e59] disabled:opacity-50"
           >
             {g.hasGap
-              ? (lang === 'id' ? 'Cocokkan 3 dokumen & buat draf klarifikasi' : 'Run 3-way match & draft clarification')
-              : (lang === 'id' ? 'Cek ringkasan dokumen' : 'Check document summary')}
+              ? (lang === 'id' ? 'Cek tagihan & siapkan pesan ke pemasok' : 'Check the bill & prepare a message to the supplier')
+              : (lang === 'id' ? 'Cek ringkasan tagihan' : 'Check the bill summary')}
           </button>
         </div>
       </>
@@ -187,30 +187,30 @@ export function AgenticBackOfficeCanvas({
         <div className={scrollCls} data-testid="panel-gl">
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
             <div className="rounded-xl border border-[#e7e2d9] bg-[#fbfaf7] p-3">
-              <p className="text-[11px] font-bold uppercase text-[#0f172a]/55">{lang === 'id' ? 'Total Jurnal' : 'Total Journals'}</p>
+              <p className="text-sm font-bold uppercase text-[#0f172a]/80">{lang === 'id' ? 'Total catatan' : 'Total records'}</p>
               <p className="mt-1 text-lg font-bold text-[#0f172a]">{gl.total}</p>
             </div>
             <div className="rounded-xl border border-red-200 bg-red-50/70 p-3">
-              <p className="text-[11px] font-bold uppercase text-red-800">{lang === 'id' ? 'Anomali Kritis' : 'Anomalies'}</p>
+              <p className="text-sm font-bold uppercase text-red-800">{lang === 'id' ? 'Perlu dicek segera' : 'Needs urgent check'}</p>
               <p className="mt-1 text-lg font-bold text-red-900">{gl.anomalyCount}</p>
             </div>
             <div className="rounded-xl border border-amber-300 bg-amber-50/70 p-3">
-              <p className="text-[11px] font-bold uppercase text-amber-900">{lang === 'id' ? 'Abstain · Bukti' : 'Abstain'}</p>
+              <p className="text-sm font-bold uppercase text-amber-900">{lang === 'id' ? 'Bukti kurang' : 'Missing proof'}</p>
               <p className="mt-1 text-lg font-bold text-amber-950">{gl.missingEvidenceCount}</p>
             </div>
             <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-3">
-              <p className="text-[11px] font-bold uppercase text-[#0f766e]">{lang === 'id' ? 'Ditinjau / Bersih' : 'Reviewed / Clean'}</p>
+              <p className="text-sm font-bold uppercase text-[#0f766e]">{lang === 'id' ? 'Sudah dicek / Beres' : 'Checked / OK'}</p>
               <p className="mt-1 text-lg font-bold text-[#0f766e]">{gl.reviewedCount} / {gl.cleanCount}</p>
             </div>
           </div>
 
           <div className="mt-4 overflow-x-auto rounded-2xl border border-[#e7e2d9] bg-white">
-            <table className="w-full min-w-[540px] text-left text-[13px]">
-              <thead className="border-b border-[#e7e2d9] bg-[#fbfaf7] text-[11px] font-bold uppercase tracking-wide text-[#0f172a]/60">
+            <table className="w-full min-w-[540px] text-left text-[15px]">
+              <thead className="border-b border-[#e7e2d9] bg-[#fbfaf7] text-sm font-bold uppercase tracking-wide text-[#0f172a]/80">
                 <tr>
-                  <th className="px-3 py-2.5">{lang === 'id' ? 'Jurnal & Jam' : 'Journal & Time'}</th>
-                  <th className="px-3 py-2.5">{lang === 'id' ? 'Akun & Catatan' : 'Account & Note'}</th>
-                  <th className="px-3 py-2.5">{lang === 'id' ? 'Nilai' : 'Amount'}</th>
+                  <th className="px-3 py-2.5">{lang === 'id' ? 'Catatan & jam' : 'Record & time'}</th>
+                  <th className="px-3 py-2.5">{lang === 'id' ? 'Isinya' : 'Details'}</th>
+                  <th className="px-3 py-2.5">{lang === 'id' ? 'Jumlah' : 'Amount'}</th>
                   <th className="px-3 py-2.5">Status</th>
                 </tr>
               </thead>
@@ -219,34 +219,34 @@ export function AgenticBackOfficeCanvas({
                   <tr
                     key={r.journalId}
                     data-testid="gl-journal-row"
-                    onClick={() => !busy && onSendText(lang === 'id' ? `Audit jurnal ${r.journalId}` : `Audit journal ${r.journalId}`)}
+                    onClick={() => !busy && onSendText(lang === 'id' ? `Cek catatan ${r.journalId}` : `Check record ${r.journalId}`)}
                     className="cursor-pointer transition-colors hover:bg-teal-50/60"
                   >
                     <td className="px-3 py-2.5 align-top">
                       <span className="font-mono font-bold text-[#0f172a]">{r.journalId}</span>
-                      <span className="mt-0.5 block text-[11px] text-[#0f172a]/55">{r.outlet} · {r.postingTime}</span>
+                      <span className="mt-0.5 block text-sm text-[#0f172a]/80">{r.outlet} · {r.postingTime}</span>
                     </td>
                     <td className="px-3 py-2.5 align-top">
-                      <span className="font-semibold text-[#0f172a]">{r.accountCode} {r.accountName} → {r.counterpartCode}</span>
-                      <span className="mt-0.5 block text-xs leading-snug text-[#0f172a]/65">{r.flagReason}</span>
+                      <span className="font-semibold text-[#0f172a]">{r.accountName}</span>
+                      <span className="mt-0.5 block text-sm leading-snug text-[#0f172a]/80">{r.flagReason}</span>
                     </td>
                     <td className="px-3 py-2.5 align-top font-bold whitespace-nowrap text-[#0f172a]">{r.amountLabel}</td>
                     <td className="px-3 py-2.5 align-top whitespace-nowrap">
                       {r.reviewed ? (
-                        <span className="inline-flex rounded-full bg-teal-100 px-2 py-0.5 text-[11px] font-bold text-[#0f766e]">
-                          {lang === 'id' ? 'Ditinjau' : 'Reviewed'}
+                        <span className="inline-flex rounded-full bg-teal-100 px-2 py-0.5 text-sm font-bold text-[#0f766e]">
+                          {lang === 'id' ? 'Sudah dicek' : 'Checked'}
                         </span>
                       ) : r.status === 'anomaly' ? (
-                        <span className="inline-flex rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-bold text-red-800">
-                          {lang === 'id' ? 'Anomali' : 'Anomaly'}
+                        <span className="inline-flex rounded-full bg-red-100 px-2 py-0.5 text-sm font-bold text-red-800">
+                          {lang === 'id' ? 'Perlu dicek' : 'Check this'}
                         </span>
                       ) : r.status === 'missing_evidence' ? (
-                        <span className="inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">
-                          {lang === 'id' ? 'Abstain · Bukti kurang' : 'Abstain · No approval'}
+                        <span className="inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-sm font-bold text-amber-900">
+                          {lang === 'id' ? 'Bukti kurang' : 'Missing proof'}
                         </span>
                       ) : (
-                        <span className="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700">
-                          {lang === 'id' ? 'Bersih' : 'Clean'}
+                        <span className="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-sm font-bold text-slate-700">
+                          {lang === 'id' ? 'Beres' : 'OK'}
                         </span>
                       )}
                     </td>
@@ -260,10 +260,10 @@ export function AgenticBackOfficeCanvas({
             type="button"
             data-testid="gl-quick-action"
             disabled={busy}
-            onClick={() => onSendText(lang === 'id' ? 'Audit anomali tutup buku & susun daftar periksa' : 'Audit close anomalies & prepare pre-close checklist')}
+            onClick={() => onSendText(lang === 'id' ? 'Cek pembukuan akhir bulan & siapkan daftar yang perlu dicek' : 'Check the month-end books & prepare the list to check')}
             className="mt-4 min-h-[44px] w-full rounded-xl bg-[#0f766e] px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#115e59] disabled:opacity-50"
           >
-            {lang === 'id' ? 'Audit anomali & susun checklist tutup buku' : 'Audit anomalies & build close checklist'}
+            {lang === 'id' ? 'Cek pembukuan & buat daftar periksa' : 'Check the books & make the list to check'}
           </button>
         </div>
       </>
@@ -279,15 +279,15 @@ export function AgenticBackOfficeCanvas({
         <div className={scrollCls} data-testid="panel-food-cost">
           <div className="grid gap-2.5 sm:grid-cols-3">
             <div className="rounded-xl border border-red-200 bg-red-50/70 p-3">
-              <p className="text-[11px] font-bold uppercase text-red-800">{lang === 'id' ? 'Total Varians' : 'Total Variance'}</p>
+              <p className="text-sm font-bold uppercase text-red-800">{lang === 'id' ? 'Total selisih' : 'Total difference'}</p>
               <p className="mt-1 text-lg font-bold text-red-900">{fc.totalVarianceLabel}</p>
             </div>
             <div className="rounded-xl border border-amber-300 bg-amber-50/70 p-3">
-              <p className="text-[11px] font-bold uppercase text-amber-900">{lang === 'id' ? `Lewat Batas ${fc.tolerancePct}%` : `Over ${fc.tolerancePct}% Limit`}</p>
+              <p className="text-sm font-bold uppercase text-amber-900">{lang === 'id' ? `Lewat batas ${fc.tolerancePct}%` : `Over the ${fc.tolerancePct}% limit`}</p>
               <p className="mt-1 text-lg font-bold text-amber-950">{fc.overCount} {lang === 'id' ? 'bahan' : 'items'}</p>
             </div>
             <div className="rounded-xl border border-[#e7e2d9] bg-[#fbfaf7] p-3">
-              <p className="text-[11px] font-bold uppercase text-[#0f172a]/55">{lang === 'id' ? 'Prioritas Audit' : 'Top Outlier'}</p>
+              <p className="text-sm font-bold uppercase text-[#0f172a]/80">{lang === 'id' ? 'Outlet paling boros' : 'Most wasteful outlet'}</p>
               <p className="mt-1 truncate text-base font-bold text-[#0f172a]">{fc.topOutlet}</p>
             </div>
           </div>
@@ -296,7 +296,7 @@ export function AgenticBackOfficeCanvas({
             <button
               type="button"
               onClick={() => setFoodOutletFilter('all')}
-              className={`min-h-[34px] rounded-full px-3 py-1 text-xs font-bold transition-colors ${foodOutletFilter === 'all' ? 'bg-[#0f172a] text-white' : 'border border-[#e7e2d9] bg-white text-[#0f172a]/75 hover:border-[#0f766e]'}`}
+              className={`min-h-[44px] rounded-full px-3 py-1 text-sm font-bold transition-colors ${foodOutletFilter === 'all' ? 'bg-[#0f172a] text-white' : 'border border-[#e7e2d9] bg-white text-[#0f172a]/80 hover:border-[#0f766e]'}`}
             >
               {lang === 'id' ? 'Semua outlet' : 'All outlets'}
             </button>
@@ -305,7 +305,7 @@ export function AgenticBackOfficeCanvas({
                 key={outlet}
                 type="button"
                 onClick={() => setFoodOutletFilter(outlet)}
-                className={`min-h-[34px] rounded-full px-3 py-1 text-xs font-bold transition-colors ${foodOutletFilter === outlet ? 'bg-[#0f172a] text-white' : 'border border-[#e7e2d9] bg-white text-[#0f172a]/75 hover:border-[#0f766e]'}`}
+                className={`min-h-[44px] rounded-full px-3 py-1 text-sm font-bold transition-colors ${foodOutletFilter === outlet ? 'bg-[#0f172a] text-white' : 'border border-[#e7e2d9] bg-white text-[#0f172a]/80 hover:border-[#0f766e]'}`}
               >
                 {outlet}
               </button>
@@ -313,12 +313,12 @@ export function AgenticBackOfficeCanvas({
           </div>
 
           <div className="mt-3 overflow-x-auto rounded-2xl border border-[#e7e2d9] bg-white">
-            <table className="w-full min-w-[540px] text-left text-[13px]">
-              <thead className="border-b border-[#e7e2d9] bg-[#fbfaf7] text-[11px] font-bold uppercase tracking-wide text-[#0f172a]/60">
+            <table className="w-full min-w-[540px] text-left text-[15px]">
+              <thead className="border-b border-[#e7e2d9] bg-[#fbfaf7] text-sm font-bold uppercase tracking-wide text-[#0f172a]/80">
                 <tr>
                   <th className="px-3 py-2.5">{lang === 'id' ? 'Outlet & Bahan' : 'Outlet & Ingredient'}</th>
-                  <th className="px-3 py-2.5">{lang === 'id' ? 'Resep → Aktual' : 'Theoretical → Actual'}</th>
-                  <th className="px-3 py-2.5">{lang === 'id' ? 'Varians' : 'Variance'}</th>
+                  <th className="px-3 py-2.5">{lang === 'id' ? 'Seharusnya → Terpakai' : 'Should use → Used'}</th>
+                  <th className="px-3 py-2.5">{lang === 'id' ? 'Selisih' : 'Difference'}</th>
                   <th className="px-3 py-2.5">Status</th>
                 </tr>
               </thead>
@@ -327,12 +327,12 @@ export function AgenticBackOfficeCanvas({
                   <tr
                     key={r.rowId}
                     data-testid="food-cost-row"
-                    onClick={() => !busy && onSendText(lang === 'id' ? `Cek varians food cost ${r.outlet}` : `Check food cost variance for ${r.outlet}`)}
+                    onClick={() => !busy && onSendText(lang === 'id' ? `Cek bahan boros di ${r.outlet}` : `Check wasted ingredients at ${r.outlet}`)}
                     className="cursor-pointer transition-colors hover:bg-teal-50/60"
                   >
                     <td className="px-3 py-2.5 align-top">
                       <span className="font-bold text-[#0f172a]">{r.ingredient}</span>
-                      <span className="mt-0.5 block text-xs text-[#0f172a]/60">{r.outlet} · {r.portionsSold} {lang === 'id' ? 'porsi' : 'portions'} · waste {r.recordedWaste} {r.unit}</span>
+                      <span className="mt-0.5 block text-sm text-[#0f172a]/80">{r.outlet} · {r.portionsSold} {lang === 'id' ? 'porsi' : 'portions'} · {lang === 'id' ? 'terbuang' : 'wasted'} {r.recordedWaste} {r.unit}</span>
                     </td>
                     <td className="px-3 py-2.5 align-top whitespace-nowrap font-medium text-[#0f172a]/85">
                       {r.theoreticalQty} {r.unit} → <span className="font-bold text-[#0f172a]">{r.actualQty} {r.unit}</span>
@@ -341,19 +341,19 @@ export function AgenticBackOfficeCanvas({
                       <span className={`font-bold ${r.status === 'over' ? 'text-red-700' : 'text-[#0f766e]'}`}>
                         +{r.varianceQty} {r.unit} (+{r.variancePct}%)
                       </span>
-                      <span className="mt-0.5 block text-xs text-[#0f172a]/65">{r.varianceIdrLabel}</span>
+                      <span className="mt-0.5 block text-sm text-[#0f172a]/80">{r.varianceIdrLabel}</span>
                     </td>
                     <td className="px-3 py-2.5 align-top whitespace-nowrap">
                       {r.reviewed ? (
-                        <span className="inline-flex rounded-full bg-teal-100 px-2 py-0.5 text-[11px] font-bold text-[#0f766e]">
-                          {lang === 'id' ? 'Ditindaklanjuti' : 'Actioned'}
+                        <span className="inline-flex rounded-full bg-teal-100 px-2 py-0.5 text-sm font-bold text-[#0f766e]">
+                          {lang === 'id' ? 'Sudah dicek' : 'Checked'}
                         </span>
                       ) : r.status === 'over' ? (
-                        <span className="inline-flex rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-bold text-red-800">
+                        <span className="inline-flex rounded-full bg-red-100 px-2 py-0.5 text-sm font-bold text-red-800">
                           {lang === 'id' ? 'Lewat batas' : 'Over limit'}
                         </span>
                       ) : (
-                        <span className="inline-flex rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-bold text-[#0f766e]">
+                        <span className="inline-flex rounded-full bg-teal-50 px-2 py-0.5 text-sm font-bold text-[#0f766e]">
                           {lang === 'id' ? 'Normal' : 'Normal'}
                         </span>
                       )}
@@ -369,13 +369,13 @@ export function AgenticBackOfficeCanvas({
             data-testid="food-cost-quick-action"
             disabled={busy}
             onClick={() => onSendText(foodOutletFilter === 'all'
-              ? (lang === 'id' ? 'Audit varians food cost & siapkan instruksi takar ulang' : 'Audit food cost variances & draft portion recalibration')
-              : (lang === 'id' ? `Cek varians food cost ${foodOutletFilter}` : `Check food cost variance for ${foodOutletFilter}`))}
+              ? (lang === 'id' ? 'Cek bahan baku yang boros di semua outlet & siapkan cara pakai ulang takaran' : 'Check wasted ingredients at all outlets & prepare how to measure portions again')
+              : (lang === 'id' ? `Cek bahan boros di ${foodOutletFilter}` : `Check wasted ingredients at ${foodOutletFilter}`))}
             className="mt-4 min-h-[44px] w-full rounded-xl bg-[#0f766e] px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#115e59] disabled:opacity-50"
           >
             {foodOutletFilter === 'all'
-              ? (lang === 'id' ? 'Audit food cost & buat instruksi takar ulang' : 'Audit food cost & draft recalibration')
-              : (lang === 'id' ? `Audit & buat instruksi untuk ${foodOutletFilter}` : `Audit & draft instruction for ${foodOutletFilter}`)}
+              ? (lang === 'id' ? 'Cek bahan boros & buat cara pakai yang benar' : 'Check wasted ingredients & prepare correct measuring')
+              : (lang === 'id' ? `Cek & buat cara pakai untuk ${foodOutletFilter}` : `Check & prepare instructions for ${foodOutletFilter}`)}
           </button>
         </div>
       </>
@@ -386,30 +386,30 @@ export function AgenticBackOfficeCanvas({
     const rfq = p.rfq;
     return (
       <>
-        {head(`${rfq.rfqId} · ${rfq.qtyLabel} ${rfq.itemLabel}`)}
+        {head(`${rfq.qtyLabel} ${rfq.itemLabel}`)}
         <div className={scrollCls} data-testid="panel-rfq">
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-3.5 py-3">
             <div className="flex items-center gap-2 text-sm font-bold text-[#0f172a]">
               <ShieldCheck size={18} className="shrink-0 text-[#0f766e]" aria-hidden="true" />
               <span>
                 {lang === 'id'
-                  ? `Rekomendasi patuh termurah: ${rfq.recommendedVendor} (${rfq.recommendedQuoteId})`
-                  : `Lowest compliant recommendation: ${rfq.recommendedVendor} (${rfq.recommendedQuoteId})`}
+                  ? `Paling murah yang aman dipakai: ${rfq.recommendedVendor}`
+                  : `Cheapest safe choice: ${rfq.recommendedVendor}`}
               </span>
             </div>
-            <span className="rounded-full bg-[#0f766e] px-2.5 py-1 text-xs font-bold text-white">
+            <span className="rounded-full bg-[#0f766e] px-2.5 py-1 text-sm font-bold text-white">
               {lang === 'id' ? `Hemat ${rfq.savingsLabel}` : `Saves ${rfq.savingsLabel}`}
             </span>
           </div>
 
           <div className="mt-3 overflow-x-auto rounded-2xl border border-[#e7e2d9] bg-white">
-            <table className="w-full min-w-[560px] text-left text-[13px]">
-              <thead className="border-b border-[#e7e2d9] bg-[#fbfaf7] text-[11px] font-bold uppercase tracking-wide text-[#0f172a]/60">
+            <table className="w-full min-w-[560px] text-left text-[15px]">
+              <thead className="border-b border-[#e7e2d9] bg-[#fbfaf7] text-sm font-bold uppercase tracking-wide text-[#0f172a]/80">
                 <tr>
-                  <th className="px-3 py-2.5">Vendor</th>
-                  <th className="px-3 py-2.5">{lang === 'id' ? 'Satuan + PPN / Ongkir' : 'Unit + VAT / Ship'}</th>
-                  <th className="px-3 py-2.5">Landed Cost</th>
-                  <th className="px-3 py-2.5">{lang === 'id' ? 'Kepatuhan' : 'Compliance'}</th>
+                  <th className="px-3 py-2.5">{lang === 'id' ? 'Pemasok' : 'Supplier'}</th>
+                  <th className="px-3 py-2.5">{lang === 'id' ? 'Harga satuan + pajak / ongkir' : 'Unit price + tax / shipping'}</th>
+                  <th className="px-3 py-2.5">{lang === 'id' ? 'Total sampai tempat Anda' : 'Total delivered'}</th>
+                  <th className="px-3 py-2.5">{lang === 'id' ? 'Aman dipakai?' : 'Safe to use?'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#eef2f7]">
@@ -417,38 +417,38 @@ export function AgenticBackOfficeCanvas({
                   <tr
                     key={r.quoteId}
                     data-testid="rfq-quote-row"
-                    onClick={() => !busy && onSendText(lang === 'id' ? `Evaluasi penawaran ${r.quoteId}` : `Evaluate quote ${r.quoteId}`)}
+                    onClick={() => !busy && onSendText(lang === 'id' ? `Cek penawaran ${r.vendor}` : `Check the offer from ${r.vendor}`)}
                     className={`cursor-pointer transition-colors hover:bg-teal-50/60 ${r.recommended ? 'bg-teal-50/35' : ''}`}
                   >
                     <td className="px-3 py-2.5 align-top">
                       <span className="font-bold text-[#0f172a]">{r.vendor}</span>
-                      <span className="mt-0.5 block text-xs text-[#0f172a]/60">{r.quoteId} · {r.leadTimeDays} {lang === 'id' ? 'hari' : 'days'} · {r.paymentTerms}</span>
+                      <span className="mt-0.5 block text-sm text-[#0f172a]/80">{r.leadTimeDays} {lang === 'id' ? 'hari' : 'days'} · {r.paymentTerms}</span>
                     </td>
-                    <td className="px-3 py-2.5 align-top text-xs text-[#0f172a]/80">
+                    <td className="px-3 py-2.5 align-top text-sm text-[#0f172a]/80">
                       <span className="font-semibold text-[#0f172a]">{r.unitPriceLabel}/u</span>{' '}
-                      <span>({r.taxIncluded ? (lang === 'id' ? 'incl. PPN' : 'incl. VAT') : '+PPN 11%'})</span>
-                      <span className="mt-0.5 block text-[#0f172a]/60">{lang === 'id' ? 'Ongkir:' : 'Ship:'} {r.shippingLabel}</span>
+                      <span>({r.taxIncluded ? (lang === 'id' ? 'sudah termasuk pajak' : 'tax included') : (lang === 'id' ? '+ pajak 11%' : '+11% tax')})</span>
+                      <span className="mt-0.5 block text-[#0f172a]/80">{lang === 'id' ? 'Ongkir:' : 'Shipping:'} {r.shippingLabel}</span>
                     </td>
                     <td className="px-3 py-2.5 align-top font-bold whitespace-nowrap text-[#0f172a]">{r.landedLabel}</td>
                     <td className="px-3 py-2.5 align-top">
                       {r.selected ? (
-                        <span className="inline-flex rounded-full bg-[#0f766e] px-2 py-0.5 text-[11px] font-bold text-white">
+                        <span className="inline-flex rounded-full bg-[#0f766e] px-2 py-0.5 text-sm font-bold text-white">
                           {lang === 'id' ? 'Dipilih' : 'Selected'}
                         </span>
                       ) : !r.certCompliant ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-bold text-red-800">
-                          <AlertTriangle size={11} aria-hidden="true" /> {lang === 'id' ? 'Tidak patuh' : 'Non-compliant'}
+                        <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-sm font-bold text-red-800">
+                          <AlertTriangle size={11} aria-hidden="true" /> {lang === 'id' ? 'Jangan dipakai' : 'Do not use'}
                         </span>
                       ) : r.recommended ? (
-                        <span className="inline-flex rounded-full bg-teal-100 px-2 py-0.5 text-[11px] font-bold text-[#0f766e]">
-                          {lang === 'id' ? 'Rekomendasi' : 'Recommended'}
+                        <span className="inline-flex rounded-full bg-teal-100 px-2 py-0.5 text-sm font-bold text-[#0f766e]">
+                          {lang === 'id' ? 'Pilihan terbaik' : 'Best choice'}
                         </span>
                       ) : (
-                        <span className="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700">
-                          {lang === 'id' ? 'Patuh' : 'Compliant'}
+                        <span className="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-sm font-bold text-slate-700">
+                          {lang === 'id' ? 'Aman dipakai' : 'Safe to use'}
                         </span>
                       )}
-                      <span className="mt-0.5 block max-w-[190px] text-[11px] leading-snug text-[#0f172a]/60">{r.complianceNote}</span>
+                      <span className="mt-0.5 block max-w-[190px] text-sm leading-snug text-[#0f172a]/80">{r.complianceNote}</span>
                     </td>
                   </tr>
                 ))}
@@ -460,10 +460,10 @@ export function AgenticBackOfficeCanvas({
             type="button"
             data-testid="rfq-quick-action"
             disabled={busy}
-            onClick={() => onSendText(lang === 'id' ? 'Bandingkan landed cost 4 vendor RFQ & siapkan draf award' : 'Compare landed cost across 4 RFQ vendors & draft award')}
+            onClick={() => onSendText(lang === 'id' ? 'Bandingkan harga 4 penawaran pemasok & siapkan pilihan' : 'Compare prices of 4 supplier offers & prepare a choice')}
             className="mt-4 min-h-[44px] w-full rounded-xl bg-[#0f766e] px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#115e59] disabled:opacity-50"
           >
-            {lang === 'id' ? 'Bandingkan landed cost & siapkan draf award' : 'Compare landed cost & draft award'}
+            {lang === 'id' ? 'Bandingkan harga & siapkan pilihan pemasok' : 'Compare prices & prepare a supplier choice'}
           </button>
         </div>
       </>
@@ -482,6 +482,22 @@ export function AgenticBackOfficeCanvas({
   );
 }
 
+const CONTEXT_PLAIN_LABELS: Record<string, { id: string; en: string }> = {
+  'chat-katering': { id: 'Katering', en: 'Catering' },
+  'keluhan-toko-online': { id: 'Toko online', en: 'Online store' },
+  'reservasi-salon': { id: 'Salon', en: 'Salon' },
+  'pengadaan-restoran': { id: 'Cek tagihan pemasok', en: 'Check supplier bill' },
+  'tutup-buku-gl': { id: 'Rapikan pembukuan', en: 'Tidy the books' },
+  'food-cost-fnb': { id: 'Cek bahan boros', en: 'Check wasted ingredients' },
+  'evaluasi-rfq': { id: 'Bandingkan penawaran', en: 'Compare offers' },
+  'ulasan-kedai-kopi': { id: 'Baca ulasan', en: 'Read reviews' },
+  'tanya-sdm': { id: 'Tanya aturan kerja', en: 'Ask work rules' },
+};
+
+function contextPlainLabel(ctx: string, lang: Lang): string {
+  return CONTEXT_PLAIN_LABELS[ctx]?.[lang] ?? ctx;
+}
+
 export function AgenticAuditLogPanel({
   auditLog,
   lang,
@@ -496,17 +512,17 @@ export function AgenticAuditLogPanel({
           <div className="flex items-center gap-2">
             <History size={17} className="text-[#0f766e]" aria-hidden="true" />
             <h2 className="text-base font-bold text-[#0f172a]">
-              {lang === 'id' ? 'Jejak Audit Sesi (SQLite)' : 'Session Audit Trail (SQLite)'}
+              {lang === 'id' ? 'Riwayat keputusan' : 'Decision history'}
             </h2>
           </div>
-          <span className="rounded-full bg-[#f4f1ea] px-2.5 py-0.5 text-xs font-bold text-[#0f172a]/80">
+          <span className="rounded-full bg-[#f4f1ea] px-2.5 py-0.5 text-sm font-bold text-[#0f172a]/80">
             {auditLog.length} {lang === 'id' ? 'catatan' : 'entries'}
           </span>
         </div>
-        <p className="mt-0.5 text-[13px] text-[#0f172a]/65">
+        <p className="mt-0.5 text-[15px] text-[#0f172a]/80">
           {lang === 'id'
-            ? 'Setiap keputusan ACC manusia pada draf langsung menulis baris audit terisolasi di sesi ini.'
-            : 'Every human approval on a draft records an isolated audit entry in this session.'}
+            ? 'Setiap usulan yang Anda setujui tercatat di sini, hanya untuk sesi ini.'
+            : 'Every proposal you approve is saved here, for this session only.'}
         </p>
       </div>
 
@@ -517,29 +533,29 @@ export function AgenticAuditLogPanel({
             <p className="mt-2 text-sm font-bold text-[#0f172a]">
               {lang === 'id' ? 'Belum ada aksi yang disetujui di sesi ini' : 'No approved actions in this session yet'}
             </p>
-            <p className="mt-1 text-xs leading-relaxed text-[#0f172a]/65">
+            <p className="mt-1 text-sm leading-relaxed text-[#0f172a]/80">
               {lang === 'id'
-                ? 'Jalankan pemeriksaan di kanvas atau Copilot, lalu tekan tombol Setujui pada kartu draf. Agen tidak pernah menulis atau mengirim apa pun sebelum ACC Anda.'
-                : 'Run an audit from the canvas or Copilot, then press Approve on the draft card. The agent never writes or sends anything before your approval.'}
+                ? 'Lakukan pengecekan dulu, lalu tekan tombol Setujui pada kartunya. Tidak ada yang ditulis atau terkirim sebelum Anda setuju.'
+                : 'Do a check first, then press Approve on its card. Nothing is written or sent before you approve.'}
             </p>
           </div>
         ) : (
           <ul className="space-y-2.5">
             {auditLog.map((entry, idx) => (
               <li key={`${entry.id}-${idx}`} data-testid="audit-log-entry" className="rounded-2xl border border-[#e7e2d9] bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="rounded-full bg-teal-50 px-2 py-0.5 font-bold text-[#0f766e]">
-                      {entry.actor === 'manusia' ? (lang === 'id' ? 'ACC Manusia' : 'Human Approved') : entry.actor}
+                      {entry.actor === 'manusia' ? (lang === 'id' ? 'Sudah Anda setujui' : 'Approved by you') : entry.actor}
                     </span>
-                    <code className="rounded bg-[#0f172a] px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">{entry.tool}</code>
-                    <span className="rounded-full bg-[#f4f1ea] px-2 py-0.5 font-semibold text-[#0f172a]/70">{entry.context}</span>
+                    <code className="hidden rounded bg-[#0f172a] px-1.5 py-0.5 font-mono text-sm font-bold text-white">{entry.tool}</code>
+                    <span className="rounded-full bg-[#f4f1ea] px-2 py-0.5 font-semibold text-[#0f172a]/80">{contextPlainLabel(entry.context, lang)}</span>
                   </div>
-                  <span className="font-mono text-[11px] text-[#0f172a]/55">{fmtTime(entry.createdAt)}</span>
+                  <span className="font-mono text-sm text-[#0f172a]/80">{fmtTime(entry.createdAt)}</span>
                 </div>
                 <p className="mt-2 text-sm font-medium leading-relaxed text-[#0f172a]">{entry.summary}</p>
                 {entry.sql && (
-                  <pre className="mt-2 overflow-x-auto rounded-lg bg-slate-100 p-2 font-mono text-[11px] text-[#0f172a]/75">{entry.sql}</pre>
+                  <pre className="hidden mt-2 overflow-x-auto rounded-lg bg-slate-100 p-2 font-mono text-sm text-[#0f172a]/80">{entry.sql}</pre>
                 )}
               </li>
             ))}

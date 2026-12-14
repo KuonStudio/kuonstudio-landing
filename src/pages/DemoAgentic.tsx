@@ -13,9 +13,9 @@ const COPY = {
     cases: 'Riset kasus',
     contact: 'Kontak',
     langLabel: 'Bahasa',
-    otherTitle: 'Pakai data sendiri & kasus lanjutan',
-    otherLead: 'Sembilan ruang kerja di atas (Back-Office & Admin Chat) memakai data contoh SQLite. Di sini Anda bisa memakai berkas CSV/TXT/ICS/JSON sendiri lewat enam skenario simulasi lanjutan — dengan persetujuan dan unduhan yang sama.',
-    otherShow: 'Buka enam skenario',
+    otherTitle: 'Pakai file sendiri & kasus lain',
+    otherLead: 'Di atas ada sembilan contoh pekerjaan dengan data contoh. Di bagian ini Anda bisa memakai file sendiri (file Excel/CSV, catatan chat, jadwal, atau teks panduan) untuk enam contoh lanjutan — tetap dengan persetujuan Anda sebelum apa pun dipakai.',
+    otherShow: 'Lihat kasus lain',
     otherHide: 'Sembunyikan',
   },
   en: {
@@ -24,9 +24,9 @@ const COPY = {
     cases: 'Case research',
     contact: 'Contact',
     langLabel: 'Language',
-    otherTitle: 'Use your own data & advanced cases',
-    otherLead: 'The nine workspaces above (Back-Office & Customer Chat) use SQLite sample data. Here you can bring your own CSV/TXT/ICS/JSON files into the six advanced simulation scenarios — with the same approvals and downloads.',
-    otherShow: 'Open the six scenarios',
+    otherTitle: 'Use your own file & other cases',
+    otherLead: 'Above are nine sample jobs using sample data. Here you can use your own file (Excel/CSV file, chat notes, a schedule, or guide text) for six more examples — always with your approval before anything is used.',
+    otherShow: 'See other cases',
     otherHide: 'Hide',
   },
 };
@@ -35,14 +35,14 @@ function LangSwitch() {
   const { lang, setLang } = useLang();
   const c = useCopy(COPY);
   return (
-    <div className="inline-flex rounded-full border border-[#cbd5e1] bg-white p-0.5 text-xs font-bold" role="group" aria-label={c.langLabel}>
+    <div className="inline-flex rounded-full border border-[#cbd5e1] bg-white p-0.5 text-sm font-bold" role="group" aria-label={c.langLabel}>
       {(['id', 'en'] as const).map((l) => (
         <button
           key={l}
           type="button"
           onClick={() => setLang(l)}
           aria-pressed={lang === l}
-          className={`inline-flex min-h-[40px] min-w-[2.5rem] items-center justify-center rounded-full px-2.5 py-1.5 uppercase transition-colors ${lang === l ? 'bg-[#0f172a] text-[#f8fafc]' : 'text-[#0f172a]/70 hover:text-[#0f766e]'}`}
+          className={`inline-flex min-h-[44px] min-w-[2.5rem] items-center justify-center rounded-full px-2.5 py-1.5 uppercase transition-colors ${lang === l ? 'bg-[#0f172a] text-[#f8fafc]' : 'text-[#0f172a]/80 hover:text-[#0f766e]'}`}
         >
           {l}
         </button>
@@ -83,9 +83,9 @@ const DemoAgentic = () => {
 
       <header className="sticky top-0 z-50 border-b border-[#e7e2d9] bg-[#f8fafc]/95 backdrop-blur">
         <div className="mx-auto flex h-[52px] w-full max-w-[1440px] items-center justify-between gap-2 px-3 sm:h-14 sm:gap-3 sm:px-5">
-          <Link to="/" className="flex min-h-[40px] min-w-0 items-center gap-2 font-display text-sm font-bold tracking-tight text-[#0f172a] sm:text-base">
+          <Link to="/" className="flex min-h-[44px] min-w-0 items-center gap-2 font-display text-sm font-bold tracking-tight text-[#0f172a] sm:text-base">
             <span className="truncate">Kuon Studio</span>
-            <span className="shrink-0 whitespace-nowrap rounded-full bg-[#0f766e] px-1.5 py-0.5 text-[10px] font-bold leading-none text-white sm:px-2 sm:text-[11px]">
+            <span className="shrink-0 whitespace-nowrap rounded-full bg-[#0f766e] px-1.5 py-0.5 text-sm font-bold leading-none text-white sm:px-2 sm:text-sm">
               Agentic Flow
             </span>
           </Link>
@@ -96,7 +96,7 @@ const DemoAgentic = () => {
             <a href="/#contact" className="hidden font-display text-sm font-semibold text-[#0f172a]/80 transition-colors hover:text-[#0f766e] sm:inline">
               {c.contact}
             </a>
-            <button type="button" onClick={showOtherCases} className="inline-flex min-h-[40px] items-center gap-1 font-display text-[11px] font-semibold text-[#0f766e] underline-offset-2 hover:underline sm:min-h-0 sm:text-sm">
+            <button type="button" onClick={showOtherCases} className="inline-flex min-h-[44px] items-center gap-1 font-display text-sm font-semibold text-[#0f766e] underline-offset-2 hover:underline sm:min-h-0 sm:text-sm">
               <FlaskConical size={15} aria-hidden="true" className="hidden md:inline" />
               <span className="hidden md:inline">{c.otherTitle}</span>
               <span className="md:hidden">{lang === 'id' ? 'Kasus lain' : 'More cases'}</span>
@@ -117,7 +117,7 @@ const DemoAgentic = () => {
         <section id="kasus-lain" aria-labelledby="kasus-lain-title" className="scroll-mt-[52px] border-t border-[#e7e2d9] bg-[#f8fafc] pb-[calc(4rem+env(safe-area-inset-bottom))] pt-8 sm:scroll-mt-14 sm:pt-10">
           <div className="wrap">
             <h2 id="kasus-lain-title" className="mt-2 text-2xl font-bold leading-tight">{c.otherTitle}</h2>
-            <p className="mt-2 max-w-3xl text-[15px] leading-relaxed text-[#0f172a]/75">{c.otherLead}</p>
+            <p className="mt-2 max-w-3xl text-[15px] leading-relaxed text-[#0f172a]/80">{c.otherLead}</p>
             <button
               type="button"
               data-testid="toggle-other-cases"

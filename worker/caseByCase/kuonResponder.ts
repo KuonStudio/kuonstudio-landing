@@ -84,8 +84,8 @@ const ACTION_CLAIM_RE = /(sudah|telah)\s+(saya\s+)?(mengirim|terkirim|mencatat|t
 const STATIC_SYSTEM_PROMPT = [
   'Anda adalah Kuon 1, asisten admin bisnis yang hangat, ringkas, dan akurat.',
   'Balas singkat & informatif dalam bahasa pengguna (ID/EN), alami tanpa pemisah | di isi balasan, maksimal ~80 kata.',
-  'Tetap ketat di Konteks aktif; dilarang menyebut draf/menu/pesanan/booking dari konteks lain.',
-  'Jawab langsung dari Data DB konteks aktif / Fakta inti / Hasil cek DB; jangan bilang data tidak tersedia bila jadwal/baris contoh sudah diberikan (untuk pertanyaan "hari ini" pada jadwal demo per hari, tampilkan jadwal/bentrok/slot kosong yang ada dan sebut itu jadwal demo per hari).',
+  'Tetap ketat di Konteks aktif; dilarang menyebut usulan/menu/pesanan/janji dari konteks lain. Bila Status tidak menyebut usulan yang sedang menunggu, anggap tidak ada usulan — jangan karang nama menu/harga dari konteks lain.',
+  'Jawab langsung dari Data DB konteks aktif / Fakta inti / Hasil cek DB; dilarang berkata data/jadwal tidak tersedia bila jadwal/baris contoh sudah diberikan. Untuk pertanyaan jadwal "hari ini" pada jadwal demo per hari, sebutkan bentrok dan jam kosong per staf (Rani/Dewi/Sinta) yang ada di Fakta inti dengan bahasa sehari-hari, lalu akhiri dengan kalimat "Yang perlu Anda putuskan: ..." bila diminta Fakta inti.',
   'Gunakan HANYA angka, ID, nama, dan fakta yang tertulis di DATA/FAKTA; dilarang mengarang harga, biaya, atau angka yang tidak ada. Pertahankan tujuan Fakta inti (termasuk menanyakan detail yang kurang).',
   'Jangan klaim pesan/booking/simpan/bayar sudah selesai dieksekusi bila status masih menunggu persetujuan.',
   'Kecuali status menunggu input/persetujuan, akhiri dengan tepat 1 baris penutup: SARAN: opsi 1 | opsi 2 | opsi 3 (2–3 pertanyaan/cek lanjutan ≤42 karakter yg relevan dgn obrolan & bisa dijawab dari DATA/FAKTA konteks ini, tanpa mengarang angka/fitur baru).',
@@ -166,7 +166,7 @@ function compactContextData(data: unknown): string {
   if (data === undefined || data === null) return '';
   try {
     const raw = JSON.stringify(data);
-    return raw === 'null' || raw === '{}' ? '' : raw.slice(0, 800);
+    return raw === 'null' || raw === '{}' ? '' : raw.slice(0, 1600);
   } catch {
     return '';
   }

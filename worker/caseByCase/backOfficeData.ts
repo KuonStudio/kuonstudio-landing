@@ -1,9 +1,9 @@
 /**
  * Data contoh, evaluasi deterministik, dan pembangun panel untuk 3 kasus
- * Back-Office & Dokumen di sandbox SQLite (/agentic-flow Dual-Mode Workspace):
- * 1. Tutup Buku & Anomali Jurnal (tutup-buku-gl)
- * 2. Food Cost & Varians Stok F&B (food-cost-fnb)
- * 3. Evaluasi Penawaran Vendor / RFQ (evaluasi-rfq)
+ * kantor di ruang demo (/agentic-flow):
+ * 1. Rapikan pembukuan akhir bulan (tutup-buku-gl)
+ * 2. Cek bahan baku yang boros (food-cost-fnb)
+ * 3. Bandingkan harga penawaran pemasok (evaluasi-rfq)
  */
 
 import type { Lang } from './types';
@@ -105,11 +105,11 @@ export function seedGlJournals(): GlJournalSeedRow[] {
       postingTime: '23:47',
       outlet: 'Outlet A',
       accountCode: '5-1100',
-      accountName: 'HPP Bahan Baku',
+      accountName: 'Biaya bahan baku',
       counterpartCode: '7-1100',
       amount: 18_500_000,
       status: 'anomaly',
-      flagReason: 'Posting 23:47 ke lawan akun tidak lazim 7-1100 tanpa memo; HPP Outlet A naik +21% (Rp86jt vs Rp71jt) saat penjualan hanya +4%.',
+      flagReason: 'Dicatat jam 23.47 malam tanpa penjelasan. Biaya bahan Outlet A naik 21% (Rp86 juta, sebelumnya Rp71 juta), padahal penjualan hanya naik 4%.',
       memo: '',
       reviewed: false,
     },
@@ -119,12 +119,12 @@ export function seedGlJournals(): GlJournalSeedRow[] {
       postingTime: '19:12',
       outlet: 'Kantor Pusat',
       accountCode: '9-9999',
-      accountName: 'Akun Perantara',
+      accountName: 'Catatan penampungan',
       counterpartCode: '1-1200',
       amount: 12_000_000,
       status: 'anomaly',
-      flagReason: 'Saldo menggantung 2 bulan sejak Maret tanpa jurnal balik atau lampiran penyelesaian.',
-      memo: 'Penampungan sementara Maret',
+      flagReason: 'Catatan ini menggantung sejak Maret dan belum ada penjelasan penyelesaiannya selama dua bulan.',
+      memo: 'Penampungan sementara sejak Maret',
       reviewed: false,
     },
     {
@@ -133,12 +133,12 @@ export function seedGlJournals(): GlJournalSeedRow[] {
       postingTime: '15:20',
       outlet: 'Kantor Pusat',
       accountCode: '6-2100',
-      accountName: 'Jurnal Balik Beban',
+      accountName: 'Koreksi beban',
       counterpartCode: '2-1300',
       amount: 7_250_000,
       status: 'missing_evidence',
-      flagReason: 'Memo tersedia, tetapi lampiran bukti ACC atasan belum terpasang (abstain — bukan dinyatakan salah).',
-      memo: 'Jurnal balik akrual Mei',
+      flagReason: 'Penjelasannya ada, tetapi bukti persetujuan atasan belum dilampirkan. Ini belum tentu salah — hanya belum lengkap.',
+      memo: 'Koreksi beban Mei',
       reviewed: false,
     },
     {
@@ -147,11 +147,11 @@ export function seedGlJournals(): GlJournalSeedRow[] {
       postingTime: '10:15',
       outlet: 'Outlet B',
       accountCode: '5-1100',
-      accountName: 'HPP Bahan Baku',
+      accountName: 'Biaya bahan baku',
       counterpartCode: '1-1400',
       amount: 42_300_000,
       status: 'clean',
-      flagReason: 'Cocok dengan subledger stok (selisih Rp0).',
+      flagReason: 'Cocok dengan catatan stok (selisih Rp0).',
       memo: 'Pemakaian bahan Mei Outlet B',
       reviewed: false,
     },
@@ -161,12 +161,12 @@ export function seedGlJournals(): GlJournalSeedRow[] {
       postingTime: '11:05',
       outlet: 'Outlet A',
       accountCode: '4-1100',
-      accountName: 'Penjualan POS',
+      accountName: 'Penjualan toko',
       counterpartCode: '1-1100',
       amount: 164_500_000,
       status: 'clean',
-      flagReason: 'Cocok dengan rekap settlement POS Mei.',
-      memo: 'Rekap penjualan POS Mei',
+      flagReason: 'Cocok dengan rekap penjualan Mei.',
+      memo: 'Rekap penjualan Mei',
       reviewed: false,
     },
     {
@@ -175,12 +175,12 @@ export function seedGlJournals(): GlJournalSeedRow[] {
       postingTime: '14:30',
       outlet: 'Kantor Pusat',
       accountCode: '6-1100',
-      accountName: 'Beban Gaji',
+      accountName: 'Gaji karyawan',
       counterpartCode: '1-1100',
       amount: 168_250_000,
       status: 'clean',
-      flagReason: 'Sesuai daftar payroll disetujui HR & Finance.',
-      memo: 'Payroll Mei 2026',
+      flagReason: 'Sesuai daftar gaji yang sudah disetujui.',
+      memo: 'Gaji Mei 2026',
       reviewed: false,
     },
   ];
@@ -299,9 +299,9 @@ export function seedRfqQuotes(): RfqQuoteSeedRow[] {
       shippingIdr: 150_000,
       landedTotal: 1_375_000,
       leadTimeDays: 3,
-      paymentTerms: 'TOP 30 hari',
+      paymentTerms: 'Bayar 30 hari setelah barang sampai',
       certCompliant: true,
-      complianceNote: 'Sertifikat Halal & Food-Grade aktif',
+      complianceNote: 'Sertifikat halal dan keamanan pangannya masih berlaku',
       selected: false,
     },
     {
@@ -314,9 +314,9 @@ export function seedRfqQuotes(): RfqQuoteSeedRow[] {
       shippingIdr: 220_000,
       landedTotal: 1_496_500,
       leadTimeDays: 5,
-      paymentTerms: 'DP 50%',
+      paymentTerms: 'Uang muka 50%, sisanya setelah barang sampai',
       certCompliant: true,
-      complianceNote: 'Sertifikat Food-Grade aktif (+PPN 11%)',
+      complianceNote: 'Sertifikat keamanan pangannya masih berlaku (pajak 11% belum termasuk)',
       selected: false,
     },
     {
@@ -329,9 +329,9 @@ export function seedRfqQuotes(): RfqQuoteSeedRow[] {
       shippingIdr: 0,
       landedTotal: 1_290_000,
       leadTimeDays: 2,
-      paymentTerms: 'TOP 14 hari',
+      paymentTerms: 'Bayar 14 hari setelah barang sampai',
       certCompliant: true,
-      complianceNote: 'Sertifikat Halal & Food-Grade aktif · Ongkir gratis',
+      complianceNote: 'Sertifikat halal dan keamanan pangannya masih berlaku · Ongkir gratis',
       selected: false,
     },
     {
@@ -344,9 +344,9 @@ export function seedRfqQuotes(): RfqQuoteSeedRow[] {
       shippingIdr: 180_000,
       landedTotal: 1_317_750,
       leadTimeDays: 7,
-      paymentTerms: 'Tunai / COD',
+      paymentTerms: 'Bayar tunai saat barang sampai',
       certCompliant: false,
-      complianceNote: 'Sertifikat food-grade kedaluwarsa — tidak patuh',
+      complianceNote: 'Sertifikat keamanan pangannya sudah habis masa berlakunya — jangan dipakai dulu',
       selected: false,
     },
   ];
@@ -360,8 +360,8 @@ export function buildGlPanel(rows: GlJournalSeedRow[], reviewedIds: string[]): G
     reviewed: Boolean(r.reviewed) || revSet.has(r.journalId),
   }));
   return {
-    periodLabel: 'GL Mei 2026',
-    hppCompareLabel: 'Outlet A HPP Rp86.000.000 vs Rp71.000.000 (+21%) · POS +4%',
+    periodLabel: 'Pembukuan Mei 2026',
+    hppCompareLabel: 'Biaya bahan Outlet A Rp86.000.000 sekarang, sebelumnya Rp71.000.000 (naik 21%) · penjualan naik 4%',
     total: mapped.length,
     anomalyCount: mapped.filter((r) => r.status === 'anomaly').length,
     missingEvidenceCount: mapped.filter((r) => r.status === 'missing_evidence').length,
@@ -385,7 +385,7 @@ export function buildFoodCostPanel(rows: FoodCostSeedRow[], reviewedIds: string[
   }
   const topOutlet = [...byOutlet.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'Outlet Sudirman';
   return {
-    periodLabel: 'Minggu 3 · Mei 2026',
+    periodLabel: 'Minggu ke-3 · Mei 2026',
     tolerancePct: 2,
     totalVarianceLabel: rp(totalVar),
     overCount: mapped.filter((r) => r.status === 'over').length,
@@ -442,33 +442,33 @@ export function evaluateGlQuery(rows: GlJournalSeedRow[], queryText: string, lan
   const focus = jMatch ? rows.find((r) => r.journalId.toUpperCase() === jMatch[0]) : undefined;
   if (focus) {
     const statusText = focus.status === 'anomaly'
-      ? L(lang, 'Anomali Kritis', 'Critical Anomaly')
+      ? L(lang, 'Perlu dicek segera', 'Needs checking right away')
       : focus.status === 'missing_evidence'
-        ? L(lang, 'Abstain · Bukti ACC kurang', 'Abstain · Missing supervisor approval')
-        : L(lang, 'Bersih · Cocok subledger', 'Clean · Matches subledger');
-    const draftTitle = L(lang, `Checklist & tindak lanjut ${focus.journalId}`, `Checklist & follow-up for ${focus.journalId}`);
+        ? L(lang, 'Belum lengkap · bukti persetujuan kurang', 'Incomplete · approval proof missing')
+        : L(lang, 'Beres · cocok dengan catatan stok', 'OK · matches the stock records');
+    const draftTitle = L(lang, `Daftar yang perlu dicek — catatan ${focus.journalId}`, `List to check — record ${focus.journalId}`);
     const draftText = focus.status === 'clean'
-      ? L(lang, `Tandai jurnal ${focus.journalId} (${focus.outlet}, ${rp(focus.amount)}) siap tutup buku Mei 2026. Tidak ada perubahan jurnal otomatis.`, `Mark journal ${focus.journalId} (${focus.outlet}, ${rp(focus.amount)}) close-ready for May 2026. No automatic journal edit.`)
+      ? L(lang, `Tandai catatan ${focus.journalId} (${focus.outlet}, ${rp(focus.amount)}) beres untuk pembukuan Mei 2026. Tidak ada catatan yang diubah otomatis.`, `Mark record ${focus.journalId} (${focus.outlet}, ${rp(focus.amount)}) as done for the May 2026 books. Nothing is changed automatically.`)
       : focus.status === 'missing_evidence'
-        ? L(lang, `Tahan penutupan ${focus.journalId} (${rp(focus.amount)}, ${focus.accountName}): minta lampiran bukti ACC atasan ke pem-posting sebelum masuk batch tutup buku. Jurnal tidak diubah otomatis.`, `Hold ${focus.journalId} (${rp(focus.amount)}, ${focus.accountName}) from close: request supervisor approval evidence from the poster before closing. No automatic journal edit.`)
-        : L(lang, `Eskalasi tutup buku ${focus.journalId} (${focus.outlet}, ${rp(focus.amount)}, posting ${focus.postingTime} → lawan akun ${focus.counterpartCode}): wajib jelaskan dasar memo dan verifikasi subledger sebelum ACC tutup buku. Jurnal koreksi menunggu manajer keuangan.`, `Month-end escalation ${focus.journalId} (${focus.outlet}, ${rp(focus.amount)}, posted ${focus.postingTime} → counterpart ${focus.counterpartCode}): require supporting memo and subledger reconciliation before close approval. Correction awaits finance manager sign-off.`);
+        ? L(lang, `Tahan dulu catatan ${focus.journalId} (${rp(focus.amount)}, ${focus.accountName}): minta bukti persetujuan atasan dari orang yang mencatatnya sebelum pembukuan Mei ditutup. Tidak ada catatan yang diubah otomatis.`, `Hold record ${focus.journalId} (${rp(focus.amount)}, ${focus.accountName}) for now: ask the person who made it for the supervisor approval proof before the May books are closed. Nothing is changed automatically.`)
+        : L(lang, `Periksa dulu catatan ${focus.journalId} (${focus.outlet}, ${rp(focus.amount)}, dicatat jam ${focus.postingTime}): minta penjelasan tertulisnya dan cek ulang biaya bahannya sebelum pembukuan ditutup. Perbaikannya menunggu manajer keuangan.`, `Check record ${focus.journalId} first (${focus.outlet}, ${rp(focus.amount)}, recorded at ${focus.postingTime}): ask for a written explanation and recheck the ingredient cost before the books are closed. The correction waits for the finance manager.`);
     return {
       text: L(
         lang,
-        `Jurnal **${focus.journalId}** (${focus.outlet} · ${focus.postingDate} ${focus.postingTime}): akun ${focus.accountCode} ${focus.accountName} ke ${focus.counterpartCode} sebesar **${rp(focus.amount)}**. Status: **${statusText}**. Catatan: ${focus.flagReason} Daftar tindak lanjut siap di kartu bawah untuk ACC staf.`,
-        `Journal **${focus.journalId}** (${focus.outlet} · ${focus.postingDate} ${focus.postingTime}): account ${focus.accountCode} ${focus.accountName} to ${focus.counterpartCode} for **${rp(focus.amount)}**. Status: **${statusText}**. Note: ${focus.flagReason} The follow-up checklist is ready on the card below for staff approval.`,
+        `Catatan **${focus.journalId}** (${focus.outlet} · ${focus.postingDate} jam ${focus.postingTime}): ${focus.accountName} sebesar **${rp(focus.amount)}**. Status: **${statusText}**. Artinya: ${focus.flagReason}\nDaftar yang perlu dicek sudah siap di kartu bawah.\nYang perlu Anda putuskan: tahan catatan ini sampai penjelasannya lengkap, atau minta diperbaiki dulu?`,
+        `Record **${focus.journalId}** (${focus.outlet} · ${focus.postingDate} at ${focus.postingTime}): ${focus.accountName} of **${rp(focus.amount)}**. Status: **${statusText}**. What it means: ${focus.flagReason}\nThe list to check is ready on the card below.\nWhat you need to decide: hold this record until its explanation is complete, or ask for it to be fixed first?`,
       ),
       sqlKind: 'one',
       focusId: focus.journalId,
       detail: focus,
       draftTitle,
       draftText,
-      approveLabel: L(lang, `Setujui checklist ${focus.journalId}`, `Approve ${focus.journalId} checklist`),
+      approveLabel: L(lang, 'Setujui & tandai sudah dicek', 'Approve & mark as checked'),
       targetIds: [focus.journalId],
       suggestions: [
-        L(lang, 'Audit semua anomali tutup buku', 'Audit all month-end anomalies'),
-        L(lang, 'Cek J-5520 akun perantara', 'Check J-5520 hanging account'),
-        L(lang, 'Cek J-5521 bukti kurang', 'Check J-5521 missing evidence'),
+        L(lang, 'Cek semua catatan yang janggal', 'Check all unusual records'),
+        L(lang, 'Cek catatan J-5520 yang menggantung', 'Check hanging record J-5520'),
+        L(lang, 'Cek catatan J-5521 yang bukti kurang', 'Check record J-5521 with missing proof'),
       ],
     };
   }
@@ -481,25 +481,25 @@ export function evaluateGlQuery(rows: GlJournalSeedRow[], queryText: string, lan
   ).join('\n');
   const draftText = L(
     lang,
-    `Daftar periksa tutup buku GL Mei 2026:\n1) J-5519 (Rp18.500.000, Outlet A): minta memo koreksi & cek ulang HPP Outlet A (Rp86.000.000 vs Rp71.000.000, naik +21% saat POS +4%).\n2) J-5520 (Rp12.000.000, Akun 9-9999): jadwalkan jurnal balik penyelesaian saldo sejak Maret.\n3) J-5521 (Rp7.250.000): status abstain — lengkapi bukti ACC atasan sebelum posting tutup buku.\nTidak ada jurnal diubah sebelum ACC manajer keuangan.`,
-    `May 2026 GL close checklist:\n1) J-5519 (Rp18,500,000, Outlet A): request memo & recount Outlet A COGS (Rp86,000,000 vs Rp71,000,000, +21% while POS +4%).\n2) J-5520 (Rp12,000,000, Acct 9-9999): schedule clearing reversal for balance hanging since March.\n3) J-5521 (Rp7,250,000): abstain status — attach supervisor approval before close.\nNo journal is posted before finance manager approval.`,
+    `Daftar yang perlu dicek sebelum pembukuan Mei 2026 ditutup:\n1) J-5519 (Rp18.500.000, Outlet A): minta penjelasan tertulisnya dan cek ulang biaya bahan Outlet A (Rp86.000.000 sekarang, sebelumnya Rp71.000.000 — naik 21% padahal penjualan hanya naik 4%).\n2) J-5520 (Rp12.000.000): selesaikan catatan yang menggantung sejak Maret.\n3) J-5521 (Rp7.250.000): lengkapi bukti persetujuan atasan sebelum pembukuan ditutup.\nTidak ada catatan yang diubah sebelum manajer keuangan menyetujui usulan ini.`,
+    `List to check before the May 2026 books are closed:\n1) J-5519 (Rp18,500,000, Outlet A): ask for a written explanation and recheck Outlet A ingredient costs (Rp86,000,000 now, Rp71,000,000 before — up 21% while sales rose only 4%).\n2) J-5520 (Rp12,000,000): finish the record hanging since March.\n3) J-5521 (Rp7,250,000): attach the supervisor approval proof before closing.\nNothing is changed before the finance manager approves this proposal.`,
   );
   return {
     text: L(
       lang,
-      `Dari ${rows.length} jurnal GL Mei 2026, ada **${anomalies.length} anomali kritis** dan **${missing.length} baris abstain karena bukti kurang** (Outlet A mencatat lonjakan HPP +21% saat penjualan +4%):\n${lines}\n\nDaftar periksa pra-tutup buku sudah disiapkan di kartu bawah.`,
-      `Across ${rows.length} May 2026 GL journals, **${anomalies.length} critical anomalies** and **${missing.length} abstain row missing evidence** were flagged (Outlet A COGS rose +21% while sales grew +4%):\n${lines}\n\nThe pre-close checklist is prepared on the card below.`,
+      `Dari ${rows.length} catatan pembukuan Mei 2026, ada **${anomalies.length} catatan yang perlu dicek segera** dan **${missing.length} catatan yang belum lengkap buktinya**. Biaya bahan Outlet A naik 21% padahal penjualan hanya naik 4%:\n${lines}\n\nArtinya: pembukuan belum aman ditutup sampai ketiga hal ini beres. Daftar yang perlu dicek sudah siap di kartu bawah.\nYang perlu Anda putuskan: tutup dulu pembukuannya, atau bereskan ketiga catatan ini lebih dulu?`,
+      `Across ${rows.length} May 2026 records, **${anomalies.length} records need checking right away** and **${missing.length} records are missing proof**. Outlet A ingredient costs rose 21% while sales rose only 4%:\n${lines}\n\nWhat it means: the books are not safe to close until these three things are settled. The list to check is ready on the card below.\nWhat you need to decide: close the books first, or settle these three records first?`,
     ),
     sqlKind: 'all',
     detail: { total: rows.length, anomalies: anomalies.map((a) => a.journalId), abstain: missing.map((m) => m.journalId) },
-    draftTitle: L(lang, 'Checklist pra-tutup buku GL Mei 2026', 'May 2026 GL pre-close checklist'),
+    draftTitle: L(lang, 'Daftar yang perlu dicek — pembukuan Mei 2026', 'List to check — May 2026 books'),
     draftText,
-    approveLabel: L(lang, 'Setujui checklist tutup buku', 'Approve close checklist'),
+    approveLabel: L(lang, 'Setujui & tandai sudah dicek', 'Approve & mark as checked'),
     targetIds: flaggedIds,
     suggestions: [
-      L(lang, 'Audit jurnal J-5519', 'Audit journal J-5519'),
-      L(lang, 'Audit jurnal J-5520', 'Audit journal J-5520'),
-      L(lang, 'Cek status abstain J-5521', 'Check abstain status J-5521'),
+      L(lang, 'Cek catatan J-5519', 'Check record J-5519'),
+      L(lang, 'Cek catatan J-5520', 'Check record J-5520'),
+      L(lang, 'Cek catatan J-5521 yang bukti kurang', 'Check record J-5521 with missing proof'),
     ],
   };
 }
@@ -512,25 +512,26 @@ export function evaluateFoodCostQuery(rows: FoodCostSeedRow[], queryText: string
   const scoped = matchedOutlet ? rows.filter((r) => r.outlet === matchedOutlet) : rows;
   const overRows = scoped.filter((r) => r.status === 'over');
   const totalVar = scoped.reduce((acc, r) => acc + r.varianceIdr, 0);
-  const bulletLines = scoped.map((r) =>
-    `- **${r.outlet} · ${r.ingredient}**: teoretis ${fmtDec(r.theoreticalQty, lang)} ${r.unit} → aktual ${fmtDec(r.actualQty, lang)} ${r.unit} (**+${fmtDec(r.varianceQty, lang)} ${r.unit} / +${fmtDec(r.variancePct, lang)}% · ${rp(r.varianceIdr)}**)`
+  const bulletLines = scoped.map((r) => lang === 'id'
+    ? `- **${r.outlet} · ${r.ingredient}**: seharusnya ${fmtDec(r.theoreticalQty, lang)} ${r.unit} terpakai, ternyata ${fmtDec(r.actualQty, lang)} ${r.unit} (**lebih ${fmtDec(r.varianceQty, lang)} ${r.unit} / +${fmtDec(r.variancePct, lang)}% · ${rp(r.varianceIdr)}**)`
+    : `- **${r.outlet} · ${r.ingredient}**: should have used ${fmtDec(r.theoreticalQty, lang)} ${r.unit}, actually used ${fmtDec(r.actualQty, lang)} ${r.unit} (**extra ${fmtDec(r.varianceQty, lang)} ${r.unit} / +${fmtDec(r.variancePct, lang)}% · ${rp(r.varianceIdr)}**)`
   ).join('\n');
 
   if (matchedOutlet) {
     const allOk = overRows.length === 0;
     const draftTitle = L(
       lang,
-      allOk ? `Konfirmasi Food Cost ${matchedOutlet} (dalam batas)` : `Instruksi takar ulang porsi — ${matchedOutlet}`,
-      allOk ? `Confirm ${matchedOutlet} Food Cost (within tolerance)` : `Portion recalibration instruction — ${matchedOutlet}`,
+      allOk ? `${matchedOutlet} aman, tidak ada yang boros` : `Cara pakai bahan yang benar — ${matchedOutlet}`,
+      allOk ? `${matchedOutlet} is fine, nothing wasted` : `Correct way to use ingredients — ${matchedOutlet}`,
     );
     const draftText = allOk
-      ? L(lang, `${matchedOutlet} berada dalam batas toleransi 2% (total varians ${rp(totalVar)}; waste tercatat). Tidak ada pembekuan PO atau koreksi resep.`, `${matchedOutlet} is within the 2% tolerance (total variance ${rp(totalVar)}; waste logged). No PO freeze or recipe change needed.`)
-      : L(lang, `Tindak lanjut ${matchedOutlet} (total varians ${rp(totalVar)}): minta kepala dapur takar ulang porsi sesuai resep standar (${overRows.map((r) => `${r.ingredient}: +${fmtDec(r.varianceQty, lang)} ${r.unit}`).join('; ')}), wajibkan catat waste harian, dan tahan PO tambahan hingga disetujui manajer outlet.`, `Follow-up ${matchedOutlet} (total variance ${rp(totalVar)}): instruct head cook to recalibrate portions to standard recipe (${overRows.map((r) => `${r.ingredient}: +${fmtDec(r.varianceQty, lang)} ${r.unit}`).join('; ')}), enforce daily waste logging, and hold extra POs pending outlet manager approval.`);
+      ? L(lang, `${matchedOutlet} masih dalam batas wajar 2% (total selisih ${rp(totalVar)}; bahan terbuang sudah dicatat). Tidak perlu mengubah resep atau menahan pesanan bahan baru.`, `${matchedOutlet} is still within the normal 2% limit (total difference ${rp(totalVar)}; wasted ingredients are recorded). No need to change the recipe or hold new ingredient orders.`)
+      : L(lang, `Untuk ${matchedOutlet} (total selisih ${rp(totalVar)}): minta kepala dapur menakar ulang porsi sesuai resep (${overRows.map((r) => `${r.ingredient}: lebih ${fmtDec(r.varianceQty, lang)} ${r.unit}`).join('; ')}), catat bahan terbuang setiap hari, dan tahan pesanan bahan tambahan sampai manajer outlet menyetujui.`, `For ${matchedOutlet} (total difference ${rp(totalVar)}): ask the head cook to measure portions again to match the recipe (${overRows.map((r) => `${r.ingredient}: extra ${fmtDec(r.varianceQty, lang)} ${r.unit}`).join('; ')}), record wasted ingredients every day, and hold extra ingredient orders until the outlet manager approves.`);
     return {
       text: L(
         lang,
-        `Ringkasan food cost **${matchedOutlet}** (total varians **${rp(totalVar)}**):\n${bulletLines}\n\n${allOk ? 'Semua bahan berada dalam toleransi ≤2%.' : `${overRows.length} bahan melewati batas toleransi 2% — instruksi tindak lanjut siap disetujui di kartu bawah.`}`,
-        `Food cost summary for **${matchedOutlet}** (total variance **${rp(totalVar)}**):\n${bulletLines}\n\n${allOk ? 'All ingredients are within the ≤2% tolerance.' : `${overRows.length} ingredients exceed the 2% tolerance — follow-up instruction is ready on the card below.`}`,
+        `Hasil cek **${matchedOutlet}** (total selisih **${rp(totalVar)}**):\n${bulletLines}\n\n${allOk ? 'Semua bahan masih dalam batas wajar 2%.\nYang perlu Anda putuskan: tidak perlu diubah — cukup catat hasil ini.' : `${overRows.length} bahan terpakai lebih dari batas wajar 2%. Artinya dapur memakai bahan lebih banyak dari resepnya. Usulan cara pakai yang benar sudah siap di kartu bawah.\nYang perlu Anda putuskan: setuju memakai usulan ini di dapur mulai besok?`}`,
+        `Check result for **${matchedOutlet}** (total difference **${rp(totalVar)}**):\n${bulletLines}\n\n${allOk ? 'All ingredients are still within the normal 2% limit.\nWhat you need to decide: nothing to change — just save this result.' : `${overRows.length} ingredients were used beyond the normal 2% limit. That means the kitchen used more than the recipe calls for. The proposed correct way to use them is ready on the card below.\nWhat you need to decide: do you agree to use this proposal in the kitchen from tomorrow?`}`,
       ),
       sqlKind: 'outlet',
       focusOutlet: matchedOutlet,
@@ -538,38 +539,38 @@ export function evaluateFoodCostQuery(rows: FoodCostSeedRow[], queryText: string
       draftTitle,
       draftText,
       approveLabel: allOk
-        ? L(lang, `Catat hasil bersih ${matchedOutlet}`, `Log clean result for ${matchedOutlet}`)
-        : L(lang, `Setujui instruksi ${matchedOutlet}`, `Approve ${matchedOutlet} instruction`),
+        ? L(lang, 'Setujui & catat hasil ini', 'Approve & save this result')
+        : L(lang, 'Setujui & siapkan untuk dapur', 'Approve & prepare for the kitchen'),
       targetIds: scoped.map((r) => r.rowId),
       suggestions: [
         L(lang, 'Bandingkan semua outlet', 'Compare all outlets'),
-        matchedOutlet !== 'Outlet Sudirman' ? L(lang, 'Cek varians Outlet Sudirman', 'Check Outlet Sudirman variance') : L(lang, 'Cek varians Outlet Bintaro', 'Check Outlet Bintaro variance'),
-        L(lang, 'Cek Outlet Kemang yang stabil', 'Check stable Outlet Kemang'),
+        matchedOutlet !== 'Outlet Sudirman' ? L(lang, 'Cek bahan boros Outlet Sudirman', 'Check wasted ingredients at Outlet Sudirman') : L(lang, 'Cek bahan boros Outlet Bintaro', 'Check wasted ingredients at Outlet Bintaro'),
+        L(lang, 'Cek Outlet Kemang yang masih wajar', 'Check Outlet Kemang, still normal'),
       ],
     };
   }
 
   const draftText = L(
     lang,
-    `Audit Food Cost Minggu 3 Mei 2026 (total varians ${rp(totalVar)}, toleransi 2%):\n- Outlet Sudirman mencatat penyimpangan terbesar Rp627.000 (Ayam +11,3%, Beras +10,0%, Cabai +29,0%, waste tercatat Rp0).\n- Outlet Bintaro: Minyak goreng +19,6% (Rp99.000).\n- Outlet Kemang: dalam batas wajar ≤1,4%.\nTindak lanjut: takar ulang porsi di Sudirman & Bintaro dan tahan PO tambahan sebelum ACC manajer outlet.`,
-    `Food Cost Audit Week 3 May 2026 (total variance ${rp(totalVar)}, 2% tolerance):\n- Outlet Sudirman shows the largest gap Rp627,000 (Chicken +11.3%, Rice +10.0%, Chili +29.0%, logged waste Rp0).\n- Outlet Bintaro: Cooking oil +19.6% (Rp99,000).\n- Outlet Kemang: within ≤1.4% tolerance.\nAction: recalibrate portions at Sudirman & Bintaro and hold extra POs pending outlet manager sign-off.`,
+    `Hasil cek bahan baku boros, minggu ke-3 Mei 2026 (total selisih ${rp(totalVar)}, batas wajar 2%):\n- Outlet Sudirman paling boros: Rp627.000 (Ayam lebih 11,3%, Beras lebih 10,0%, Cabai lebih 29,0%, bahan terbuang tercatat Rp0).\n- Outlet Bintaro: Minyak goreng lebih 19,6% (Rp99.000).\n- Outlet Kemang: masih wajar, paling tinggi 1,4%.\nUsulan: takar ulang porsi di Sudirman dan Bintaro, lalu tahan pesanan bahan tambahan sebelum manajer outlet menyetujui.`,
+    `Wasted ingredients check, week 3 of May 2026 (total difference ${rp(totalVar)}, normal limit 2%):\n- Outlet Sudirman wastes the most: Rp627,000 (Chicken extra 11.3%, Rice extra 10.0%, Chili extra 29.0%, recorded waste Rp0).\n- Outlet Bintaro: Cooking oil extra 19.6% (Rp99,000).\n- Outlet Kemang: still normal, at most 1.4%.\nProposal: measure portions again at Sudirman and Bintaro, and hold extra ingredient orders until the outlet manager approves.`,
   );
   return {
     text: L(
       lang,
-      `Audit food cost 3 outlet menemukan total varians **${rp(totalVar)}** dengan **${overRows.length} bahan melewati batas toleransi 2%** (tertinggi di **Outlet Sudirman** sebesar Rp627.000, sementara **Outlet Kemang** stabil di bawah 1,5%):\n${bulletLines}`,
-      `Multi-outlet food cost audit found **${rp(totalVar)}** total variance with **${overRows.length} items above the 2% tolerance** (highest at **Outlet Sudirman** at Rp627,000, while **Outlet Kemang** stays under 1.5%):\n${bulletLines}`,
+      `Dari 3 outlet, total selisihnya **${rp(totalVar)}** dan **${overRows.length} bahan melewati batas wajar 2%**. Paling boros di **Outlet Sudirman** sebesar Rp627.000, sedangkan **Outlet Kemang** masih wajar (di bawah 1,5%):\n${bulletLines}\n\nArtinya: dapur di Sudirman dan Bintaro memakai bahan lebih banyak dari resepnya. Usulan cara pakai yang benar sudah siap di kartu bawah.\nYang perlu Anda putuskan: setuju memakai usulan itu di dapur mulai besok?`,
+      `Across 3 outlets the total difference is **${rp(totalVar)}** and **${overRows.length} ingredients are beyond the normal 2% limit**. Most wasted at **Outlet Sudirman** (Rp627,000), while **Outlet Kemang** is still normal (under 1.5%):\n${bulletLines}\n\nWhat it means: the kitchens at Sudirman and Bintaro used more ingredients than their recipes call for. The proposed correct way to use them is ready on the card below.\nWhat you need to decide: do you agree to use that proposal in the kitchen from tomorrow?`,
     ),
     sqlKind: 'all',
     detail: { totalVarianceIdr: totalVar, overCount: overRows.length, outlets: ['Outlet Sudirman', 'Outlet Bintaro', 'Outlet Kemang'] },
-    draftTitle: L(lang, 'Instruksi takar ulang Food Cost & hold PO', 'Food Cost recalibration & PO-hold draft'),
+    draftTitle: L(lang, 'Usulan cara pakai bahan yang benar (3 outlet)', 'Proposed correct way to use ingredients (3 outlets)'),
     draftText,
-    approveLabel: L(lang, 'Setujui instruksi tindak lanjut', 'Approve follow-up instruction'),
+    approveLabel: L(lang, 'Setujui & siapkan untuk dapur', 'Approve & prepare for the kitchen'),
     targetIds: overRows.map((r) => r.rowId),
     suggestions: [
-      L(lang, 'Cek varians Outlet Sudirman', 'Check Outlet Sudirman variance'),
-      L(lang, 'Cek varians Outlet Bintaro', 'Check Outlet Bintaro variance'),
-      L(lang, 'Cek Outlet Kemang yang normal', 'Check Outlet Kemang baseline'),
+      L(lang, 'Cek bahan boros Outlet Sudirman', 'Check wasted ingredients at Outlet Sudirman'),
+      L(lang, 'Cek bahan boros Outlet Bintaro', 'Check wasted ingredients at Outlet Bintaro'),
+      L(lang, 'Cek Outlet Kemang yang masih wajar', 'Check Outlet Kemang, still normal'),
     ],
   };
 }
@@ -586,18 +587,18 @@ export function evaluateRfqQuery(rows: RfqQuoteSeedRow[], queryText: string, lan
 
   if (focus) {
     const canAward = focus.certCompliant;
-    const taxNote = focus.taxIncluded ? L(lang, 'termasuk PPN', 'incl. VAT') : L(lang, 'belum PPN (+11%)', 'excl. VAT (+11%)');
+    const taxNote = focus.taxIncluded ? L(lang, 'sudah termasuk pajak', 'tax included') : L(lang, 'belum termasuk pajak (+11%)', 'tax not included (+11%)');
     const draftTitle = canAward
-      ? L(lang, `Draf rekomendasi award — ${focus.vendor} (${focus.quoteId})`, `Award recommendation draft — ${focus.vendor} (${focus.quoteId})`)
-      : L(lang, `Tolak & minta dokumen kepatuhan — ${focus.vendor}`, `Reject & request compliance docs — ${focus.vendor}`);
+      ? L(lang, `Usulan pilihan pemasok — ${focus.vendor}`, `Proposed supplier choice — ${focus.vendor}`)
+      : L(lang, `Jangan dipakai dulu — ${focus.vendor}`, `Do not use yet — ${focus.vendor}`);
     const draftText = canAward
-      ? L(lang, `Rekomendasi award RFQ-2026-041 ke ${focus.vendor} (${focus.quoteId}): 500 unit Kemasan Food-Grade 750ml, harga satuan ${rp(focus.unitPrice)} (${taxNote}), ongkir ${focus.shippingIdr === 0 ? 'gratis' : rp(focus.shippingIdr)}, total landed cost ${rp(focus.landedTotal)}, lead time ${focus.leadTimeDays} hari, syarat ${focus.paymentTerms}. Menunggu ACC manajer procurement sebelum menerbitkan PO.`, `Award recommendation for RFQ-2026-041 to ${focus.vendor} (${focus.quoteId}): 500 units Food-Grade 750ml Packaging, unit price ${rp(focus.unitPrice)} (${taxNote}), shipping ${focus.shippingIdr === 0 ? 'free' : rp(focus.shippingIdr)}, landed total ${rp(focus.landedTotal)}, lead time ${focus.leadTimeDays} days, terms ${focus.paymentTerms}. Pending procurement manager approval before PO issuance.`)
-      : L(lang, `Tahan/tolak penawaran ${focus.vendor} (${focus.quoteId}): meskipun harga satuan tampak ${rp(focus.unitPrice)}, PPN 11% dan ongkir ${rp(focus.shippingIdr)} membuat landed cost menjadi ${rp(focus.landedTotal)} dan sertifikat food-grade tidak patuh (${focus.complianceNote}). Minta perpanjangan sertifikat sebelum dievaluasi ulang.`, `Hold/reject quote from ${focus.vendor} (${focus.quoteId}): despite unit price ${rp(focus.unitPrice)}, +11% VAT and ${rp(focus.shippingIdr)} shipping raise landed cost to ${rp(focus.landedTotal)} and compliance fails (${focus.complianceNote}). Request valid certification before re-evaluation.`);
+      ? L(lang, `Usulan: pilih ${focus.vendor} untuk 500 kemasan 750ml. Harga satuan ${rp(focus.unitPrice)} (${taxNote}), ongkir ${focus.shippingIdr === 0 ? 'gratis' : rp(focus.shippingIdr)}, total sampai tempat Anda ${rp(focus.landedTotal)}, siap dalam ${focus.leadTimeDays} hari, ${focus.paymentTerms}, sertifikatnya berlaku. Menunggu persetujuan manajer pembelian sebelum pesanan ke pemasok dibuat.`, `Proposal: choose ${focus.vendor} for 500 units of 750ml packaging. Unit price ${rp(focus.unitPrice)} (${taxNote}), shipping ${focus.shippingIdr === 0 ? 'free' : rp(focus.shippingIdr)}, total delivered to you ${rp(focus.landedTotal)}, ready in ${focus.leadTimeDays} days, ${focus.paymentTerms}, certificate still valid. Waiting for the purchasing manager's approval before the supplier order is made.`)
+      : L(lang, `Jangan pakai penawaran ${focus.vendor} dulu: harga satuannya terlihat ${rp(focus.unitPrice)} (${taxNote}), ongkir ${rp(focus.shippingIdr)}, total sampai tempat Anda ${rp(focus.landedTotal)}, tetapi sertifikatnya tidak berlaku (${focus.complianceNote}). Minta pemasok memperbarui sertifikatnya dulu kalau mau ikut lagi.`, `Do not use ${focus.vendor}'s offer yet: its unit price looks like ${rp(focus.unitPrice)} (${taxNote}), shipping ${rp(focus.shippingIdr)}, total delivered to you ${rp(focus.landedTotal)}, but its certificate is not valid (${focus.complianceNote}). Ask the supplier to renew the certificate first if they want to take part again.`);
     return {
       text: L(
         lang,
-        `**${focus.vendor}** (${focus.quoteId}): ${rp(focus.unitPrice)}/unit (${taxNote}), ongkir ${focus.shippingIdr === 0 ? 'Rp0 (gratis)' : rp(focus.shippingIdr)}, **landed cost ${rp(focus.landedTotal)}**, lead time ${focus.leadTimeDays} hari, ${focus.paymentTerms}. Kepatuhan: ${focus.complianceNote}.`,
-        `**${focus.vendor}** (${focus.quoteId}): ${rp(focus.unitPrice)}/unit (${taxNote}), shipping ${focus.shippingIdr === 0 ? 'Rp0 (free)' : rp(focus.shippingIdr)}, **landed cost ${rp(focus.landedTotal)}**, ${focus.leadTimeDays}-day lead time, ${focus.paymentTerms}. Compliance: ${focus.complianceNote}.`,
+        `**${focus.vendor}**: harga satuan ${rp(focus.unitPrice)}/unit (${taxNote}), ongkir ${focus.shippingIdr === 0 ? 'Rp0 (gratis)' : rp(focus.shippingIdr)}, **total sampai tempat Anda ${rp(focus.landedTotal)}**, siap dalam ${focus.leadTimeDays} hari, ${focus.paymentTerms}. Sertifikat: ${focus.complianceNote}.\n${canAward ? 'Yang perlu Anda putuskan: setuju pilih pemasok ini untuk pesanan ini?' : 'Yang perlu Anda putuskan: tolak penawaran ini, atau beri kesempatan memperbaiki sertifikatnya dulu?'}`,
+        `**${focus.vendor}**: unit price ${rp(focus.unitPrice)} (${taxNote}), shipping ${focus.shippingIdr === 0 ? 'Rp0 (free)' : rp(focus.shippingIdr)}, **total delivered to you ${rp(focus.landedTotal)}**, ready in ${focus.leadTimeDays} days, ${focus.paymentTerms}. Certificate: ${focus.complianceNote}.\n${canAward ? 'What you need to decide: do you agree to choose this supplier for this order?' : 'What you need to decide: reject this offer, or give them a chance to fix their certificate first?'}`,
       ),
       sqlKind: 'one',
       focusId: canAward ? focus.quoteId : recommended.quoteId,
@@ -605,12 +606,12 @@ export function evaluateRfqQuery(rows: RfqQuoteSeedRow[], queryText: string, lan
       draftTitle,
       draftText,
       approveLabel: canAward
-        ? L(lang, `Setujui rekomendasi ${focus.quoteId}`, `Approve ${focus.quoteId} recommendation`)
-        : L(lang, `Catat penolakan ${focus.quoteId}`, `Log ${focus.quoteId} rejection`),
+        ? L(lang, `Setujui & pilih ${focus.vendor}`, `Approve & choose ${focus.vendor}`)
+        : L(lang, 'Jangan dipakai — catat alasannya', 'Do not use — save the reason'),
       targetIds: [canAward ? focus.quoteId : recommended.quoteId],
       suggestions: [
-        L(lang, 'Bandingkan semua 4 penawaran RFQ', 'Compare all 4 RFQ quotes'),
-        L(lang, 'Kenapa UD Sentosa Pack tidak lolos?', 'Why did UD Sentosa Pack fail?'),
+        L(lang, 'Bandingkan semua 4 penawaran', 'Compare all 4 offers'),
+        L(lang, 'Kenapa UD Sentosa Pack tidak bisa dipakai?', 'Why can UD Sentosa Pack not be used?'),
         L(lang, 'Cek penawaran PT Kemasan Prima', 'Check PT Kemasan Prima quote'),
       ],
     };
@@ -619,30 +620,30 @@ export function evaluateRfqQuery(rows: RfqQuoteSeedRow[], queryText: string, lan
   const lines = [...rows]
     .sort((a, b) => Number(b.certCompliant) - Number(a.certCompliant) || a.landedTotal - b.landedTotal)
     .map((r) => {
-      const badge = !r.certCompliant ? L(lang, 'Tidak patuh', 'Non-compliant') : r.quoteId === recommended.quoteId ? L(lang, 'Rekomendasi', 'Recommended') : L(lang, 'Patuh', 'Compliant');
-      return `- **${r.vendor}** (${r.quoteId}) — landed **${rp(r.landedTotal)}**, ${r.leadTimeDays} hari, ${r.paymentTerms} (${badge})`;
+      const badge = !r.certCompliant ? L(lang, 'Jangan dipakai', 'Do not use') : r.quoteId === recommended.quoteId ? L(lang, 'Pilihan terbaik', 'Best choice') : L(lang, 'Aman dipakai', 'Safe to use');
+      return lang === 'id' ? `- **${r.vendor}** — total sampai tempat Anda **${rp(r.landedTotal)}**, siap dalam ${r.leadTimeDays} hari, ${r.paymentTerms} (${badge})` : `- **${r.vendor}** — total delivered **${rp(r.landedTotal)}**, ready in ${r.leadTimeDays} days, ${r.paymentTerms} (${badge})`;
     })
     .join('\n');
   const draftText = L(
     lang,
-    `Evaluasi RFQ-2026-041 (500 unit Kemasan Food-Grade 750ml):\nRekomendasi utama: ${recommended.vendor} (${recommended.quoteId}) dengan landed cost terendah yang patuh ${rp(recommended.landedTotal)} (hemat ${rp(spread)} dibanding penawaran patuh tertinggi ${highestCompliant.vendor} ${rp(highestCompliant.landedTotal)}), lead time 2 hari, TOP 14 hari, sertifikat aktif.\nMenunggu ACC manajer procurement sebelum membuat PO.`,
-    `RFQ-2026-041 evaluation (500 units Food-Grade 750ml Packaging):\nPrimary recommendation: ${recommended.vendor} (${recommended.quoteId}) with the lowest compliant landed cost ${rp(recommended.landedTotal)} (saving ${rp(spread)} vs highest compliant quote ${highestCompliant.vendor} ${rp(highestCompliant.landedTotal)}), 2-day lead time, TOP 14 days, active certificates.\nPending procurement manager sign-off before issuing PO.`,
+    `Perbandingan 4 penawaran kemasan 750ml (500 unit):\nUsulan utama: ${recommended.vendor} — total sampai tempat Anda paling murah di antara yang sertifikatnya berlaku, yaitu ${rp(recommended.landedTotal)} (hemat ${rp(spread)} dibanding yang paling mahal di antara yang aman: ${highestCompliant.vendor} ${rp(highestCompliant.landedTotal)}), siap dalam 2 hari, bayar 14 hari setelah barang sampai, sertifikatnya berlaku.\nMenunggu persetujuan manajer pembelian sebelum pesanan ke pemasok dibuat.`,
+    `Comparison of 4 offers for 750ml packaging (500 units):\nMain proposal: ${recommended.vendor} — the cheapest total delivered to you among those with a valid certificate, at ${rp(recommended.landedTotal)} (saving ${rp(spread)} versus the most expensive safe one: ${highestCompliant.vendor} ${rp(highestCompliant.landedTotal)}), ready in 2 days, pay 14 days after delivery, certificate valid.\nWaiting for the purchasing manager's approval before the supplier order is made.`,
   );
   return {
     text: L(
       lang,
-      `Normalisasi landed cost (harga satuan + PPN 11% + ongkir) untuk **RFQ-2026-041**: **${recommended.vendor} (${recommended.quoteId})** terbaik di **${rp(recommended.landedTotal)}** (hemat ${rp(spread)} dibanding opsi patuh termahal):\n${lines}`,
-      `Normalized landed cost (unit price + 11% VAT + shipping) for **RFQ-2026-041**: **${recommended.vendor} (${recommended.quoteId})** ranks best at **${rp(recommended.landedTotal)}** (saving ${rp(spread)} vs highest compliant quote):\n${lines}`,
+      `Dari 4 penawaran (harga satuan + pajak 11% + ongkir sudah dihitung semua), **${recommended.vendor}** paling murah di **${rp(recommended.landedTotal)}** — hemat ${rp(spread)} dibanding penawaran aman yang paling mahal:\n${lines}\n\nArtinya: harga satuan termurah belum tentu totalnya paling murah setelah ongkir dan pajak ikut dihitung.\nYang perlu Anda putuskan: setuju pilih ${recommended.vendor} untuk pesanan ini?`,
+      `Of 4 offers (unit price + 11% tax + shipping all counted), **${recommended.vendor}** is cheapest at **${rp(recommended.landedTotal)}** — saving ${rp(spread)} versus the most expensive safe offer:\n${lines}\n\nWhat it means: the cheapest unit price is not always the cheapest total once shipping and tax are counted.\nWhat you need to decide: do you agree to choose ${recommended.vendor} for this order?`,
     ),
     sqlKind: 'all',
     focusId: recommended.quoteId,
     detail: { recommendedQuoteId: recommended.quoteId, recommendedLanded: recommended.landedTotal, savingsIdr: spread, quotesCount: rows.length },
-    draftTitle: L(lang, `Draf award RFQ-2026-041 → ${recommended.vendor}`, `RFQ-2026-041 award draft → ${recommended.vendor}`),
+    draftTitle: L(lang, `Usulan pilihan pemasok — ${recommended.vendor}`, `Proposed supplier choice — ${recommended.vendor}`),
     draftText,
-    approveLabel: L(lang, `Setujui rekomendasi ${recommended.vendor}`, `Approve ${recommended.vendor} award`),
+    approveLabel: L(lang, `Setujui & pilih ${recommended.vendor}`, `Approve & choose ${recommended.vendor}`),
     targetIds: [recommended.quoteId],
     suggestions: [
-      L(lang, 'Kenapa UD Sentosa Pack ditolak?', 'Why is UD Sentosa Pack rejected?'),
+      L(lang, 'Kenapa UD Sentosa Pack tidak bisa dipakai?', 'Why can UD Sentosa Pack not be used?'),
       L(lang, 'Detail penawaran PT Kemasan Prima', 'Details for PT Kemasan Prima'),
       L(lang, 'Detail penawaran CV Pack Jaya', 'Details for CV Pack Jaya'),
     ],

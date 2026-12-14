@@ -44,7 +44,7 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
       parts.push(
         <code
           key={`${keyPrefix}-c-${key++}`}
-          className="rounded border border-[#e2e8f0] bg-[#f8fafc] px-1 py-0.5 font-mono text-[13px] text-[#0f172a]"
+          className="rounded border border-[#e2e8f0] bg-[#f8fafc] px-1 py-0.5 font-mono text-[15px] text-[#0f172a]"
         >
           {tok.slice(1, -1)}
         </code>
@@ -174,11 +174,11 @@ function renderBlock(block: Block, index: number, showCursor: boolean): ReactNod
           className="my-2 overflow-hidden rounded-xl border border-[#e2e8f0] bg-[#0f172a] text-[#f8fafc]"
         >
           {block.lang && (
-            <div className="border-b border-[#f8fafc]/15 px-3 py-1 font-display text-[11px] uppercase tracking-wide text-[#f8fafc]/65">
+            <div className="border-b border-[#f8fafc]/15 px-3 py-1 font-display text-sm uppercase tracking-wide text-[#f8fafc]/90">
               {block.lang}
             </div>
           )}
-          <pre className="overflow-x-auto p-3 font-mono text-[12.5px] leading-relaxed whitespace-pre">
+          <pre className="overflow-x-auto p-3 font-mono text-sm leading-relaxed whitespace-pre">
             <code>
               {block.code}
               {cursor}
@@ -233,7 +233,7 @@ function renderBlock(block: Block, index: number, showCursor: boolean): ReactNod
 export function AgenticMessageText({ text, streaming = false, className }: AgenticMessageTextProps) {
   const blocks = parseBlocks(text);
   const wrapperClassName = [
-    "break-words text-[15px] leading-relaxed text-[#0f172a] [@media(max-height:700px)]:text-[13.5px] [@media(max-height:700px)]:leading-snug [&>*:first-child]:mt-0 [&>*:last-child]:mb-0",
+    "break-words text-[15px] leading-relaxed text-[#0f172a] [@media(max-height:700px)]:text-[15px] [@media(max-height:700px)]:leading-snug [&>*:first-child]:mt-0 [&>*:last-child]:mb-0",
     className,
   ]
     .filter(Boolean)

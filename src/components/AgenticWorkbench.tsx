@@ -12,81 +12,81 @@ import {
 
 const COPY = {
   id: {
-    simBadge: 'Data nyata · efek internal simulasi',
-    simNote: 'Angka dihitung dari data aktif (pack contoh lengkap atau data kamu). Panggilan tool internal tetap simulasi di memori; unduhan hasil dan tautan WhatsApp/email adalah nyata untuk kamu kirim sendiri.',
-    pickTitle: '1. Pilih issue bisnis',
+    simBadge: 'Data contoh · hasil hanya untuk demo',
+    simNote: 'Angka dihitung dari data yang sedang dipakai (data contoh lengkap atau file Anda sendiri). Hasil unduhan dan tautan WhatsApp/email bisa Anda kirim sendiri dari aplikasi Anda.',
+    pickTitle: '1. Pilih masalah usaha',
     inputLabel: 'Pesan masuk',
     checking: 'Memeriksa server demo…',
     online: 'Server demo menyala',
     offline: 'Server demo belum menyala',
     retry: 'Periksa lagi',
     serverOffTitle: 'Server demo belum menyala',
-    serverOffBody: 'Agentic Flow butuh sandbox lokal. Jalankan perintah ini di terminal, lalu tekan “Periksa lagi”:',
+    serverOffBody: 'Agentic Flow butuh server demo di komputer ini. Jalankan perintah ini di terminal, lalu tekan “Periksa lagi”:',
     serverOffBodyProd: 'Server demo Agentic Flow sedang tidak tersedia. Silakan coba lagi nanti — atau hubungi Kuon Studio bila Anda ingin melihat demo ini untuk bisnis Anda.',
-    run: 'Jalankan agen',
-    running: 'Agen berjalan…',
+    run: 'Mulai cek dengan Kuon',
+    running: 'Kuon sedang mengecek…',
     reset: 'Sesi baru',
-    traceTitle: '2. Jejak langkah agen',
-    emptyTrace: 'Belum ada run. Pilih issue di atas, lalu tekan “Jalankan agen”. Agen akan berhenti di draf untuk menunggu keputusan Anda.',
-    detailTitle: 'Detail teknis langkah ini',
-    noStep: 'Pilih langkah pada jejak untuk melihat argumen dan hasil tool-nya.',
-    argsLabel: 'Argumen tool',
-    resultLabel: 'Hasil tool',
+    traceTitle: '2. Langkah Kuon',
+    emptyTrace: 'Belum ada hasil. Pilih masalah di atas, lalu tekan “Mulai cek dengan Kuon”. Kuon akan berhenti di usulan jawaban dan menunggu keputusan Anda.',
+    detailTitle: 'Rincian langkah ini',
+    noStep: 'Pilih salah satu langkah untuk melihat yang dicek dan hasilnya.',
+    argsLabel: 'Yang dicek',
+    resultLabel: 'Hasilnya',
     noteLabel: 'Catatan langkah',
-    draftTitle: '3. Periksa draf & putuskan',
-    draftHint: 'Anda boleh mengedit teks di bawah ini sebelum menyetujui. Setelah disetujui, teks inilah yang “terkirim” sebagai simulasi.',
-    draftEmpty: 'Draf akan muncul di sini setelah agen selesai memeriksa data.',
+    draftTitle: '3. Periksa usulan & putuskan',
+    draftHint: 'Anda boleh mengubah isi di bawah ini sebelum menyetujui. Isi yang Anda setujui inilah yang disiapkan untuk dikirim dari aplikasi Anda sendiri.',
+    draftEmpty: 'Usulan jawaban akan muncul di sini setelah Kuon selesai mengecek data.',
     awaitingBadge: 'Menunggu keputusan Anda',
     slotLabel: 'Pilih slot janji',
-    approve: 'Setujui & jalankan simulasi',
-    reject: 'Tolak & eskalasikan',
+    approve: 'Setujui & siapkan kirim',
+    reject: 'Jangan dipakai',
     raceButton: 'Contoh: ambil slot ini lewat sesi lain',
     raceNoteA: 'Slot ',
-    raceNoteB: ' baru saja diambil sesi lain (simulasi). Sekarang tekan “Setujui” dan lihat agen memeriksa ulang slot sebelum mencatat booking.',
-    effectsTitle: 'Efek simulasi yang terjadi',
+    raceNoteB: ' baru saja diambil sesi lain (di demo ini). Sekarang tekan “Setujui” dan lihat Kuon memeriksa ulang jamnya sebelum mencatat janji.',
+    effectsTitle: 'Hasil demo yang terjadi',
     escalatedTitle: 'Di-eskalasikan ke tim',
-    escalatedBody: 'Draf ditahan dan tidak ada aksi yang dieksekusi. Nol efek tulis terjadi pada run ini.',
-    failedTitle: 'Booking gagal dengan sopan',
-    auditTitle: '4. Log audit',
-    auditEmpty: 'Log audit akan terisi setelah run dimulai.',
+    escalatedBody: 'Usulan ditahan dan tidak ada apa pun yang dijalankan.',
+    failedTitle: 'Janji tidak jadi dicatat',
+    auditTitle: '4. Riwayat keputusan',
+    auditEmpty: 'Riwayat keputusan akan terisi setelah pengecekan dimulai.',
     genericError: 'Terjadi kesalahan. Silakan coba lagi.',
     dataTitle: 'Sumber data',
     packOption: 'Data contoh lengkap',
-    uploadOption: 'Data kamu sendiri',
+    uploadOption: 'File Anda sendiri',
     badgePack: 'Data contoh lengkap',
-    badgeUpload: 'Data kamu, diproses di sesi ini',
-    uploadHint: 'Unggah CSV/TXT/ICS/JSON (maks 2 MB per file, 5000 baris) atau tempel teks di bawah. Temuan dihitung dari file kamu; hanya bagian pendukung yang tidak diunggah (mis. slot produksi/jadwal) yang dilengkapi dari pack contoh. File hanya diproses di memori sesi demo ini dan hilang saat server restart — tidak disimpan permanen.',
-    uploadFormats: 'Format Excel (.xlsx) belum didukung demo ini; simpan sebagai CSV dulu.',
-    pasteLabel: 'Atau tempel teks (CSV, chat, atau panduan)',
-    pastePlaceholder: 'Tempel isi CSV / chat / panduan di sini…',
-    previewButton: 'Pratinjau data saya',
-    previewTitle: 'Pratinjau dataset aktif (10 baris pertama)',
-    noPreview: 'Belum ada pratinjau. Pilih pack untuk melihat isinya, atau unggah data lalu tekan “Pratinjau data saya”.',
+    badgeUpload: 'File Anda, hanya diproses di sesi ini',
+    uploadHint: 'Unggah file Excel/CSV, catatan, jadwal, atau teks (maks 2 MB per file, 5000 baris) atau tempel teks di bawah. Yang perlu dicek dihitung dari file Anda; hanya bagian pendukung yang tidak Anda unggah (misalnya jam kosong atau jadwal) yang dilengkapi dari data contoh. File Anda hanya diproses di sesi demo ini dan hilang saat server dimatikan — tidak disimpan permanen.',
+    uploadFormats: 'File .xlsx belum bisa dibuka di demo ini. Simpan dulu sebagai file Excel/CSV (CSV).',
+    pasteLabel: 'Atau tempel teks (catatan, chat, atau panduan)',
+    pastePlaceholder: 'Tempel isi file, chat, atau panduan di sini…',
+    previewButton: 'Lihat isi file saya',
+    previewTitle: 'Isi data yang sedang dipakai (10 baris pertama)',
+    noPreview: 'Belum ada isi yang dilihat. Pilih data contoh untuk melihat isinya, atau unggah file lalu tekan “Lihat isi file saya”.',
     uploadEmpty: 'Pilih file atau tempel data dulu, atau beralih ke Data contoh lengkap.',
     rowsLabel: 'baris',
-    findingsTitle: 'Temuan terhitung dari data aktif',
-    findingsHint: 'Pilih baris untuk memeriksa ulang data dan membuat draf baru. Pilihan ini mengganti isi editor.',
+    findingsTitle: 'Yang perlu dicek dari data Anda',
+    findingsHint: 'Pilih satu baris untuk memeriksa ulang datanya dan membuat usulan baru. Pilihan ini mengganti isi kotak usulan.',
     reportHint: 'Kuon memakai seluruh data untuk menyusun satu laporan.',
     focusLabel: 'Pilih pekerjaan',
-    noFindings: 'Jalankan agen untuk melihat temuan terhitung dari data aktif.',
-    polishButton: 'Sempurnakan draf dengan Kuon 1',
-    polishBusy: 'Kuon 1 sedang menyempurnakan…',
-    polishOk: 'Draf disempurnakan Kuon 1. Periksa lagi sebelum menyetujui.',
-    polishUnavailable: 'Kuon 1 belum bisa menyunting draf. Coba lagi atau lanjutkan dengan teks saat ini.',
-    polishSame: 'Kuon 1 mengembalikan teks yang sama. Anda bisa langsung meninjaunya.',
-    polishPrivacy: 'Kuon 1 hanya menerima teks di kotak draf. Hapus informasi pribadi sebelum melanjutkan.',
-    polishConsent: 'Saya setuju mengirim draf ini ke Kuon 1.',
-    undoPolish: 'Kembalikan draf sebelumnya',
-    downloadTitle: 'Hasil nyata setelah persetujuan',
-    downloadCsv: 'Unduh CSV tindak lanjut',
+    noFindings: 'Mulai pengecekan untuk melihat yang perlu dicek dari data Anda.',
+    polishButton: 'Minta Kuon ubah usulan',
+    polishBusy: 'Kuon sedang mengubah usulan…',
+    polishOk: 'Usulan sudah diubah Kuon. Periksa lagi sebelum menyetujui.',
+    polishUnavailable: 'Kuon belum bisa mengubah usulan ini. Coba lagi atau pakai isi yang sekarang.',
+    polishSame: 'Kuon mengembalikan isi yang sama. Anda bisa langsung memeriksanya.',
+    polishPrivacy: 'Kuon hanya menerima isi di kotak usulan. Hapus nama atau nomor pribadi dulu sebelum melanjutkan.',
+    polishConsent: 'Saya setuju mengirim usulan ini ke Kuon.',
+    undoPolish: 'Kembalikan usulan sebelumnya',
+    downloadTitle: 'Hasil setelah Anda setujui',
+    downloadCsv: 'Unduh file Excel/CSV tindak lanjut',
     downloadReport: 'Unduh laporan ringkas (.md)',
     sendTitle: 'Kirim sendiri lewat aplikasi Anda',
-    sendHint: 'Tautan ini hanya membuka WhatsApp/email dengan draf terisi. Demo tidak mengirim apa pun secara otomatis.',
+    sendHint: 'Tautan ini hanya membuka WhatsApp/email dengan usulan terisi. Demo tidak mengirim apa pun secara otomatis.',
     waLabel: 'WhatsApp',
     mailLabel: 'Email',
-    actors: { agen: 'Agen', manusia: 'Manusia', sistem: 'Sistem' } as Record<Actor, string>,
+    actors: { agen: 'Kuon', manusia: 'Anda', sistem: 'Sistem' } as Record<Actor, string>,
     phases: {
-      intake: 'Menerima issue', checking: 'Memeriksa data', drafting: 'Menyusun draf',
+      intake: 'Menerima pesan', checking: 'Memeriksa data', drafting: 'Menyiapkan usulan',
       awaiting_approval: 'Menunggu keputusan', executing: 'Mengeksekusi simulasi',
       done: 'Selesai', escalated: 'Di-eskalasikan', failed: 'Gagal',
     } as Record<RunState, string>,
@@ -100,7 +100,7 @@ const COPY = {
       cari_slot_kosong: 'Mencari slot kosong',
       cari_panduan: 'Mencari jawaban di panduan',
       cocokkan_dokumen: 'Mencocokkan dokumen',
-      simpan_draf: 'Menyusun draf',
+      simpan_draf: 'Menyiapkan usulan',
       buat_tiket: 'Membuat tiket kurir (simulasi)',
       kirim_pesan_simulasi: 'Mengirim balasan (simulasi)',
       buat_booking_simulasi: 'Mencatat janji (simulasi)',
@@ -108,8 +108,8 @@ const COPY = {
     } as Record<string, string>,
   },
   en: {
-    simBadge: 'Real data · internal effects simulated',
-    simNote: 'Numbers are computed from the active dataset (complete sample pack or your data). Internal tool calls stay in-memory simulations; result downloads and WhatsApp/email links are real for you to send yourself.',
+    simBadge: 'Sample data · demo results only',
+    simNote: 'Numbers are counted from the data in use (complete sample data or your own file). Downloads and WhatsApp/email links are for you to send yourself from your own app.',
     pickTitle: '1. Choose a business issue',
     inputLabel: 'Incoming message',
     checking: 'Checking the demo server…',
@@ -117,72 +117,72 @@ const COPY = {
     offline: 'Demo server is not on yet',
     retry: 'Check again',
     serverOffTitle: 'Demo server is not on yet',
-    serverOffBody: 'Agentic Flow needs the local sandbox. Run this command in a terminal, then press “Check again”:',
+    serverOffBody: 'Agentic Flow needs the local demo server on this computer. Run this command in a terminal, then press “Check again”:',
     serverOffBodyProd: 'The Agentic Flow demo server is unavailable right now. Please try again later — or contact Kuon Studio if you would like a walkthrough for your business.',
-    run: 'Run the agent',
-    running: 'Agent is running…',
+    run: 'Start checking with Kuon',
+    running: 'Kuon is checking…',
     reset: 'New session',
-    traceTitle: '2. Agent step trace',
-    emptyTrace: 'No run yet. Pick an issue above, then press “Run the agent”. The agent will stop at a draft and wait for your decision.',
-    detailTitle: 'Technical details for this step',
-    noStep: 'Select a step in the trace to see its arguments and tool result.',
-    argsLabel: 'Tool arguments',
-    resultLabel: 'Tool result',
+    traceTitle: '2. Kuon’s steps',
+    emptyTrace: 'No result yet. Pick a problem above, then press “Start checking with Kuon”. Kuon will stop at a proposed reply and wait for your decision.',
+    detailTitle: 'Details of this step',
+    noStep: 'Pick a step to see what was checked and what came out.',
+    argsLabel: 'What was checked',
+    resultLabel: 'Result',
     noteLabel: 'Step note',
-    draftTitle: '3. Review the draft & decide',
-    draftHint: 'You can edit the text below before approving. Once approved, this text is what gets “sent” as a simulation.',
-    draftEmpty: 'The draft will appear here once the agent finishes checking the data.',
+    draftTitle: '3. Review the proposal & decide',
+    draftHint: 'You can change the text below before approving. The text you approve is what gets prepared for you to send from your own app.',
+    draftEmpty: 'The proposed reply will appear here once Kuon finishes checking the data.',
     awaitingBadge: 'Waiting for your decision',
     slotLabel: 'Choose an appointment slot',
-    approve: 'Approve & run simulation',
-    reject: 'Reject & escalate',
+    approve: 'Approve & prepare to send',
+    reject: 'Do not use',
     raceButton: 'Example: take this slot from another session',
     raceNoteA: 'Slot ',
     raceNoteB: ' was just taken by another session (simulated). Now press “Approve” and watch the agent recheck the slot before booking.',
-    effectsTitle: 'Simulated effects that happened',
+    effectsTitle: 'Demo results that happened',
     escalatedTitle: 'Escalated to the team',
-    escalatedBody: 'The draft is held and nothing was executed. Zero write effects happened in this run.',
-    failedTitle: 'Booking failed politely',
-    auditTitle: '4. Audit log',
-    auditEmpty: 'The audit log will fill in once a run starts.',
+    escalatedBody: 'The proposal is held and nothing was run.',
+    failedTitle: 'Appointment was not noted',
+    auditTitle: '4. Decision history',
+    auditEmpty: 'Decision history will fill in once checking starts.',
     genericError: 'Something went wrong. Please try again.',
     dataTitle: 'Data source',
     packOption: 'Complete sample pack',
-    uploadOption: 'Your own data',
+    uploadOption: 'Your own file',
     badgePack: 'Complete sample data',
-    badgeUpload: 'Your data, processed in this session',
-    uploadHint: 'Upload CSV/TXT/ICS/JSON (max 2 MB per file, 5000 rows) or paste text below. Findings are computed from your files; only supporting parts you do not upload (e.g. production slots/schedule) are filled from the sample pack. Files are processed only in this demo session memory and vanish on server restart — never stored permanently.',
-    uploadFormats: 'Excel (.xlsx) is not supported by this demo yet; save as CSV first.',
-    pasteLabel: 'Or paste text (CSV, chat, or guide)',
-    pastePlaceholder: 'Paste CSV / chat / guide content here…',
-    previewButton: 'Preview my data',
-    previewTitle: 'Active dataset preview (first 10 rows)',
-    noPreview: 'No preview yet. Pick a pack to see its contents, or upload data and press “Preview my data”.',
+    badgeUpload: 'Your file, processed only in this session',
+    uploadHint: 'Upload an Excel/CSV file, notes, a schedule, or text (max 2 MB per file, 5000 rows) or paste text below. What needs checking is counted from your file; only supporting parts you do not upload (such as free times or schedules) are filled from the sample data. Your file is processed only in this demo session and is gone when the server stops — never stored permanently.',
+    uploadFormats: '.xlsx files cannot be opened in this demo yet. Save first as an Excel/CSV file (CSV).',
+    pasteLabel: 'Or paste text (notes, chat, or guide)',
+    pastePlaceholder: 'Paste file, chat, or guide content here…',
+    previewButton: 'View my file',
+    previewTitle: 'Data in use (first 10 rows)',
+    noPreview: 'Nothing to view yet. Pick sample data to see its contents, or upload a file and press “View my file”.',
     uploadEmpty: 'Pick a file or paste data first, or switch to the complete sample pack.',
     rowsLabel: 'rows',
-    findingsTitle: 'Findings computed from the active dataset',
-    findingsHint: 'Select a row to recheck the data and replace the editor text with a new draft.',
+    findingsTitle: 'What needs checking in your data',
+    findingsHint: 'Pick a row to recheck its data and make a new proposal. This replaces the proposal box text.',
     reportHint: 'Kuon uses the entire dataset to prepare a single report.',
     focusLabel: 'Choose a task',
-    noFindings: 'Run the agent to see findings computed from the active dataset.',
-    polishButton: 'Polish draft with Kuon 1',
-    polishBusy: 'Kuon 1 is polishing…',
-    polishOk: 'Draft polished by Kuon 1. Review it again before approving.',
-    polishUnavailable: 'Kuon 1 could not edit this draft. Try again or keep the current text.',
-    polishSame: 'Kuon 1 returned the same text. You can review it now.',
-    polishPrivacy: 'Kuon 1 receives only the text in the draft box. Remove personal details before continuing.',
-    polishConsent: 'I agree to send this draft to Kuon 1.',
-    undoPolish: 'Restore previous draft',
-    downloadTitle: 'Real results after approval',
-    downloadCsv: 'Download follow-up CSV',
+    noFindings: 'Start checking to see what needs checking in your data.',
+    polishButton: 'Ask Kuon to change the proposal',
+    polishBusy: 'Kuon is changing the proposal…',
+    polishOk: 'Kuon changed the proposal. Review it again before approving.',
+    polishUnavailable: 'Kuon could not change this proposal. Try again or keep the current text.',
+    polishSame: 'Kuon returned the same text. You can review it now.',
+    polishPrivacy: 'Kuon receives only the text in the proposal box. Remove personal names or numbers first.',
+    polishConsent: 'I agree to send this proposal to Kuon.',
+    undoPolish: 'Restore the previous proposal',
+    downloadTitle: 'Results after you approve',
+    downloadCsv: 'Download follow-up Excel/CSV file',
     downloadReport: 'Download summary report (.md)',
     sendTitle: 'Send it yourself in your app',
-    sendHint: 'These links only open WhatsApp/email with the draft filled in. The demo never sends anything automatically.',
+    sendHint: 'These links only open WhatsApp/email with the proposal filled in. The demo never sends anything automatically.',
     waLabel: 'WhatsApp',
     mailLabel: 'Email',
-    actors: { agen: 'Agent', manusia: 'Human', sistem: 'System' } as Record<Actor, string>,
+    actors: { agen: 'Kuon', manusia: 'You', sistem: 'System' } as Record<Actor, string>,
     phases: {
-      intake: 'Receiving issue', checking: 'Checking data', drafting: 'Drafting',
+      intake: 'Receiving message', checking: 'Checking data', drafting: 'Preparing proposal',
       awaiting_approval: 'Waiting for decision', executing: 'Executing simulation',
       done: 'Done', escalated: 'Escalated', failed: 'Failed',
     } as Record<RunState, string>,
@@ -196,7 +196,7 @@ const COPY = {
       cari_slot_kosong: 'Finding free slots',
       cari_panduan: 'Searching the guide',
       cocokkan_dokumen: 'Matching documents',
-      simpan_draf: 'Drafting the reply',
+      simpan_draf: 'Preparing the proposal',
       buat_tiket: 'Creating courier ticket (simulated)',
       kirim_pesan_simulasi: 'Sending reply (simulated)',
       buat_booking_simulasi: 'Recording appointment (simulated)',
@@ -232,7 +232,7 @@ function ActorBadge({ actor, label }: { actor: Actor; label: string }) {
         ? 'bg-slate-200 text-slate-700'
         : 'bg-teal-100 text-teal-900';
   return (
-    <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${cls}`}>
+    <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-sm font-bold ${cls}`}>
       <ActorIcon actor={actor} /> {label}
     </span>
   );
@@ -503,13 +503,13 @@ const AgenticWorkbench = () => {
   const renderPreviewTable = (pf: PreviewFile, key: string) => (
     <div key={key} className="min-w-0">
       <p className="flex flex-wrap items-center gap-2 text-sm font-bold text-[#0f172a]">
-        <span className="break-all font-mono text-[13px]">{pf.name}</span>
-        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-[#0f172a]/70">
+        <span className="break-all font-mono text-[15px]">{pf.name}</span>
+        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-sm font-bold text-[#0f172a]/80">
           {pf.totalRows} {c.rowsLabel}
         </span>
       </p>
       <div className="mt-1.5 overflow-x-auto rounded-lg border border-[#e2e8f0]">
-        <table className="min-w-full border-collapse text-left text-[12px]">
+        <table className="min-w-full border-collapse text-left text-sm">
           <thead>
             <tr className="bg-slate-50">
               {pf.columns.map((col) => (
@@ -536,10 +536,10 @@ const AgenticWorkbench = () => {
   return (
     <div className="mx-auto w-full min-w-0 max-w-full">
       <div className="mb-5 flex flex-wrap items-center gap-2">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-900">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-sm font-bold text-amber-900">
           <FlaskConical size={14} aria-hidden="true" /> {c.simBadge}
         </span>
-        <span className="text-sm text-[#0f172a]/70">{c.simNote}</span>
+        <span className="text-sm text-[#0f172a]/80">{c.simNote}</span>
       </div>
 
       <section aria-labelledby="demo-pick-title" className="card-studio min-w-0 !p-4 sm:!p-5 md:!p-6">
@@ -554,7 +554,7 @@ const AgenticWorkbench = () => {
               {serverOnline === null ? c.checking : serverOnline ? c.online : c.offline}
             </span>
             {serverOnline === false && (
-              <button type="button" onClick={() => void recheckHealth()} className="inline-flex min-h-[40px] items-center font-semibold text-[#0f766e] underline underline-offset-2">
+              <button type="button" onClick={() => void recheckHealth()} className="inline-flex min-h-[44px] items-center font-semibold text-[#0f766e] underline underline-offset-2">
                 {c.retry}
               </button>
             )}
@@ -566,7 +566,7 @@ const AgenticWorkbench = () => {
             <p className="font-bold">{c.serverOffTitle}</p>
             <p className="mt-1 max-w-none">{IS_PROD ? c.serverOffBodyProd : c.serverOffBody}</p>
             {!IS_PROD && (
-              <code className="mt-2 block max-w-full overflow-x-auto whitespace-nowrap rounded-lg bg-white px-3 py-2 font-mono text-[13px] text-[#0f172a]">
+              <code className="mt-2 block max-w-full overflow-x-auto whitespace-nowrap rounded-lg bg-white px-3 py-2 font-mono text-[15px] text-[#0f172a]">
                 {SERVER_CMD}
               </code>
             )}
@@ -590,8 +590,8 @@ const AgenticWorkbench = () => {
                 }`}
               >
                 <span className="font-display text-[15px] font-bold text-[#0f172a]">{s.title[lang]}</span>
-                <span className="mt-0.5 block text-xs font-semibold text-[#0f766e]">{s.team[lang]}</span>
-                <span className="mt-2 block text-[11px] font-bold uppercase tracking-wide text-[#0f172a]/50">{c.inputLabel} · {s.source[lang]}</span>
+                <span className="mt-0.5 block text-sm font-semibold text-[#0f766e]">{s.team[lang]}</span>
+                <span className="mt-2 block text-sm font-bold uppercase tracking-wide text-[#0f172a]/80">{c.inputLabel} · {s.source[lang]}</span>
                 <span className="mt-1 block break-words text-sm leading-relaxed text-[#0f172a]/80">{s.input[lang]}</span>
               </button>
             );
@@ -601,7 +601,7 @@ const AgenticWorkbench = () => {
         <div className="mt-5 min-w-0 rounded-2xl border border-[#e2e8f0] bg-white p-3.5 sm:p-4" data-testid="data-panel">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-display text-[15px] font-bold">{c.dataTitle}</h3>
-            <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-bold ${dataSource === 'upload' ? 'bg-amber-100 text-amber-900' : 'bg-teal-100 text-[#0f766e]'}`}>
+            <span className={`inline-flex rounded-full px-2.5 py-1 text-sm font-bold ${dataSource === 'upload' ? 'bg-amber-100 text-amber-900' : 'bg-teal-100 text-[#0f766e]'}`}>
               {dataSource === 'upload' ? c.badgeUpload : c.badgePack}
             </span>
           </div>
@@ -629,7 +629,7 @@ const AgenticWorkbench = () => {
           </div>
 
           {dataSource === 'pack' ? (
-            <p className="mt-3 max-w-none text-sm leading-relaxed text-[#0f172a]/75">
+            <p className="mt-3 max-w-none text-sm leading-relaxed text-[#0f172a]/80">
               {activePack ? activePack.origin[lang] : c.checking}
             </p>
           ) : (
@@ -651,7 +651,7 @@ const AgenticWorkbench = () => {
                   className="min-h-[44px] w-full max-w-full text-base text-[#0f172a]/80 file:mr-3 file:rounded-full file:border file:border-[#0f766e] file:bg-teal-50 file:px-3 file:py-1.5 file:text-sm file:font-bold file:text-[#0f766e] sm:text-sm"
                 />
                 {uploadFiles.length > 0 && (
-                  <span className="max-w-full break-all text-xs font-semibold text-[#0f172a]/70">
+                  <span className="max-w-full break-all text-sm font-semibold text-[#0f172a]/80">
                     {uploadFiles.map((f) => f.name).join(', ')}
                   </span>
                 )}
@@ -666,13 +666,13 @@ const AgenticWorkbench = () => {
                   {c.previewButton}
                 </button>
               </div>
-              <label htmlFor="demo-data-paste" className="mt-3 block text-xs font-bold uppercase tracking-wide text-[#0f172a]/60">
+              <label htmlFor="demo-data-paste" className="mt-3 block text-sm font-bold uppercase tracking-wide text-[#0f172a]/80">
                 {c.pasteLabel}
               </label>
               <textarea
                 id="demo-data-paste"
                 data-testid="data-paste-input"
-                className="field mt-1.5 min-h-[5rem] w-full min-w-0 max-w-full resize-y font-mono text-base leading-relaxed sm:text-[13px]"
+                className="field mt-1.5 min-h-[5rem] w-full min-w-0 max-w-full resize-y font-mono text-base leading-relaxed sm:text-[15px]"
                 value={pastedText}
                 placeholder={c.pastePlaceholder}
                 disabled={busy}
@@ -687,13 +687,13 @@ const AgenticWorkbench = () => {
           )}
 
           <div className="mt-4 border-t border-[#e2e8f0] pt-3">
-            <h4 className="text-xs font-bold uppercase tracking-wide text-[#0f172a]/55">{c.previewTitle}</h4>
+            <h4 className="text-sm font-bold uppercase tracking-wide text-[#0f172a]/80">{c.previewTitle}</h4>
             {shownPreview && shownPreview.length > 0 ? (
               <div className="mt-2 space-y-3" data-testid="preview-tables">
                 {shownPreview.map((pf) => renderPreviewTable(pf, pf.name))}
               </div>
             ) : (
-              <p className="mt-2 max-w-none text-sm text-[#0f172a]/70">{c.noPreview}</p>
+              <p className="mt-2 max-w-none text-sm text-[#0f172a]/80">{c.noPreview}</p>
             )}
           </div>
         </div>
@@ -721,7 +721,7 @@ const AgenticWorkbench = () => {
             </button>
           )}
           {run && (
-            <span className="min-w-0 break-all text-xs font-semibold text-[#0f172a]/60">
+            <span className="min-w-0 break-all text-sm font-semibold text-[#0f172a]/80">
               {c.phases[run.state]} · <span className="font-mono">{run.id}</span>
             </span>
           )}
@@ -738,7 +738,7 @@ const AgenticWorkbench = () => {
         <section aria-labelledby="demo-trace-title" className="card-studio min-w-0 !p-4 sm:!p-5 md:!p-6">
           <h2 id="demo-trace-title" className="font-display text-lg font-bold">{c.traceTitle}</h2>
           {visibleSteps.length === 0 ? (
-            <p className="mt-3 max-w-none text-sm leading-relaxed text-[#0f172a]/70">{c.emptyTrace}</p>
+            <p className="mt-3 max-w-none text-sm leading-relaxed text-[#0f172a]/80">{c.emptyTrace}</p>
           ) : (
             <ol className="relative mt-5" data-testid="trace-list">
               {visibleSteps.map((step, idx) => {
@@ -782,12 +782,12 @@ const AgenticWorkbench = () => {
                       <span className="flex flex-wrap items-center gap-2">
                         <span className="text-[15px] font-bold text-[#0f172a]">{title}</span>
                         {step.actor !== 'agen' && (
-                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600">
+                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-sm font-bold text-slate-600">
                             {c.actors[step.actor]}
                           </span>
                         )}
                       </span>
-                      <span className="mt-0.5 block break-words text-sm leading-relaxed text-[#0f172a]/70">{step.summary}</span>
+                      <span className="mt-0.5 block break-words text-sm leading-relaxed text-[#0f172a]/80">{step.summary}</span>
                     </button>
                   </li>
                 );
@@ -799,31 +799,31 @@ const AgenticWorkbench = () => {
             <summary className="flex min-h-[44px] cursor-pointer flex-wrap items-center gap-2 py-1 text-sm font-bold text-[#0f172a]">
               {c.detailTitle}
               {selected?.tool && (
-                <code className="rounded bg-[#0f172a] px-1.5 py-0.5 font-mono text-[11px] font-bold text-white">{selected.tool}</code>
+                <code className="rounded bg-[#0f172a] px-1.5 py-0.5 font-mono text-sm font-bold text-white">{selected.tool}</code>
               )}
             </summary>
             {selected ? (
               <div className="mt-3 min-w-0">
                 {selected.tool ? (
                   <>
-                    <p className="text-xs font-bold uppercase tracking-wide text-[#0f172a]/50">{c.argsLabel}</p>
-                    <pre className="mt-1 max-h-32 max-w-full overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 font-mono text-xs leading-relaxed text-[#0f172a]/85">
+                    <p className="text-sm font-bold uppercase tracking-wide text-[#0f172a]/80">{c.argsLabel}</p>
+                    <pre className="mt-1 max-h-32 max-w-full overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 font-mono text-sm leading-relaxed text-[#0f172a]/85">
                       {pretty(selected.args ?? {})}
                     </pre>
-                    <p className="mt-3 text-xs font-bold uppercase tracking-wide text-[#0f172a]/50">{c.resultLabel}</p>
-                    <pre className="mt-1 max-h-48 max-w-full overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 font-mono text-xs leading-relaxed text-[#0f172a]/85">
+                    <p className="mt-3 text-sm font-bold uppercase tracking-wide text-[#0f172a]/80">{c.resultLabel}</p>
+                    <pre className="mt-1 max-h-48 max-w-full overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 font-mono text-sm leading-relaxed text-[#0f172a]/85">
                       {pretty(selected.detail ?? {})}
                     </pre>
                   </>
                 ) : (
                   <>
-                    <p className="text-xs font-bold uppercase tracking-wide text-[#0f172a]/50">{c.noteLabel}</p>
+                    <p className="text-sm font-bold uppercase tracking-wide text-[#0f172a]/80">{c.noteLabel}</p>
                     <p className="mt-1 break-words text-sm text-[#0f172a]/85">{selected.summary}</p>
                   </>
                 )}
               </div>
             ) : (
-              <p className="mt-3 text-sm text-[#0f172a]/70">{c.noStep}</p>
+              <p className="mt-3 text-sm text-[#0f172a]/80">{c.noStep}</p>
             )}
           </details>
         </section>
@@ -832,7 +832,7 @@ const AgenticWorkbench = () => {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id="demo-draft-title" className="font-display text-lg font-bold">{c.draftTitle}</h2>
             {awaiting && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0f172a] px-3 py-1 text-xs font-bold text-white">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0f172a] px-3 py-1 text-sm font-bold text-white">
                 <span className="animate-pulse-dot inline-block h-2 w-2 rounded-full bg-amber-300" aria-hidden="true" />
                 {c.awaitingBadge}
               </span>
@@ -852,7 +852,7 @@ const AgenticWorkbench = () => {
                   </select>
                 </label>
               )}
-              {awaiting && <p className="mt-2 max-w-none text-sm text-[#0f172a]/70">
+              {awaiting && <p className="mt-2 max-w-none text-sm text-[#0f172a]/80">
                 {run.draft.meta?.noSlot
                   ? (lang === 'id' ? 'Jadwal kosong belum tersedia. Persetujuan hanya menyimulasikan permintaan waktu lain.' : 'No free slots. Approval only simulates asking for another time.')
                   : c.draftHint}
@@ -868,7 +868,7 @@ const AgenticWorkbench = () => {
               />
 
               {awaiting && <div className="mt-3 rounded-xl border border-[#e2e8f0] bg-slate-50 p-3" data-testid="polish-panel">
-                <p className="max-w-none text-xs leading-relaxed text-[#0f172a]/70">{c.polishPrivacy}</p>
+                <p className="max-w-none text-sm leading-relaxed text-[#0f172a]/80">{c.polishPrivacy}</p>
                 {runIsUpload && (
                   <label className="mt-2 flex cursor-pointer items-start gap-2 text-sm font-semibold text-[#0f172a]/85">
                     <input
@@ -893,7 +893,7 @@ const AgenticWorkbench = () => {
                   {polishBusy ? c.polishBusy : c.polishButton}
                 </button>
                 {previousDraft && (
-                  <button type="button" disabled={busy} className="ml-2 mt-2 inline-flex min-h-[40px] items-center text-sm font-semibold text-teal-800 underline"
+                  <button type="button" disabled={busy} className="ml-2 mt-2 inline-flex min-h-[44px] items-center text-sm font-semibold text-teal-800 underline"
                     onClick={() => { setDraftText(previousDraft); setPreviousDraft(null); setPolishNote(null); }}>
                     {c.undoPolish}
                   </button>
@@ -905,7 +905,7 @@ const AgenticWorkbench = () => {
 
               {run.draft.slotOptions && run.draft.slotOptions.length > 0 && (
                 <fieldset className="mt-4">
-                  <legend className="text-xs font-bold uppercase tracking-wide text-[#0f172a]/60">{c.slotLabel}</legend>
+                  <legend className="text-sm font-bold uppercase tracking-wide text-[#0f172a]/80">{c.slotLabel}</legend>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {run.draft.slotOptions.map((o) => (
                       <label
@@ -977,7 +977,7 @@ const AgenticWorkbench = () => {
               )}
             </>
           ) : (
-            <p className="mt-3 max-w-none text-sm leading-relaxed text-[#0f172a]/70">{c.draftEmpty}</p>
+            <p className="mt-3 max-w-none text-sm leading-relaxed text-[#0f172a]/80">{c.draftEmpty}</p>
           )}
 
           {run?.state === 'done' && run.effects.length > 0 && (
@@ -1041,15 +1041,15 @@ const AgenticWorkbench = () => {
             <dl className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3" data-testid="findings-metrics">
               {run.findings.metrics.map((m) => (
                 <div key={m.key} className="min-w-0 rounded-xl border border-[#e2e8f0] bg-white px-3 py-2.5">
-                  <dt className="text-[11px] font-bold uppercase tracking-wide text-[#0f172a]/55">{m.label[lang]}</dt>
+                  <dt className="text-sm font-bold uppercase tracking-wide text-[#0f172a]/80">{m.label[lang]}</dt>
                   <dd className="mt-0.5 break-words text-sm font-bold text-[#0f172a]">{m.value}</dd>
                 </div>
               ))}
             </dl>
-            <p className="mt-3 max-w-none text-sm text-[#0f172a]/70">{selectedRowIdx === undefined ? c.reportHint : c.findingsHint}</p>
+            <p className="mt-3 max-w-none text-sm text-[#0f172a]/80">{selectedRowIdx === undefined ? c.reportHint : c.findingsHint}</p>
             {run.findings.rows.length > 0 ? (
               <div className="mt-2 max-h-80 max-w-full overflow-auto rounded-xl border border-[#e2e8f0]" data-testid="findings-table-wrap">
-                <table className="min-w-full border-collapse text-left text-[12.5px]">
+                <table className="min-w-full border-collapse text-left text-sm">
                   <thead className="sticky top-0 bg-slate-50">
                     <tr>
                       {run.findings.columns.map((col) => (
@@ -1076,7 +1076,7 @@ const AgenticWorkbench = () => {
                 </table>
               </div>
             ) : (
-              <p className="mt-2 max-w-none text-sm text-[#0f172a]/70">{c.noFindings}</p>
+              <p className="mt-2 max-w-none text-sm text-[#0f172a]/80">{c.noFindings}</p>
             )}
 
             {run.state === 'done' && run.draft && (
@@ -1089,13 +1089,13 @@ const AgenticWorkbench = () => {
                     href={`https://wa.me/?text=${encodeURIComponent(run.draft.text)}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex min-h-[40px] items-center gap-1 rounded-full border border-[#0f766e] bg-white px-3 py-1.5 text-xs font-bold text-[#0f766e]"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-[#0f766e] bg-white px-3 py-1.5 text-sm font-bold text-[#0f766e]"
                   >
                     <MessageCircle size={13} aria-hidden="true" /> {c.waLabel}
                   </a>
                   <a
                     href={`mailto:?subject=${encodeURIComponent(subject ?? '')}&body=${encodeURIComponent(run.draft.text)}`}
-                    className="inline-flex min-h-[40px] items-center gap-1 rounded-full border border-[#0f766e] bg-white px-3 py-1.5 text-xs font-bold text-[#0f766e]"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-[#0f766e] bg-white px-3 py-1.5 text-sm font-bold text-[#0f766e]"
                   >
                     <Mail size={13} aria-hidden="true" /> {c.mailLabel}
                   </a>
@@ -1104,22 +1104,22 @@ const AgenticWorkbench = () => {
             )}
           </>
         ) : (
-          <p className="mt-3 max-w-none text-sm leading-relaxed text-[#0f172a]/70">{c.noFindings}</p>
+          <p className="mt-3 max-w-none text-sm leading-relaxed text-[#0f172a]/80">{c.noFindings}</p>
         )}
       </section>
 
       <section aria-labelledby="demo-audit-title" className="card-studio mt-5 min-w-0 !p-4 sm:!p-5 md:!p-6">
         <h2 id="demo-audit-title" className="font-display text-lg font-bold">{c.auditTitle}</h2>
         {!run || run.audit.length === 0 ? (
-          <p className="mt-3 max-w-none text-sm text-[#0f172a]/70">{c.auditEmpty}</p>
+          <p className="mt-3 max-w-none text-sm text-[#0f172a]/80">{c.auditEmpty}</p>
         ) : (
           <ul className="mt-3 divide-y divide-[#e2e8f0]" data-testid="audit-log">
             {run.audit.map((entry, i) => (
               <li key={i} className="min-w-0 py-2.5">
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="font-mono text-xs text-[#0f172a]/55">{fmtTime(entry.ts, lang)}</span>
+                  <span className="font-mono text-sm text-[#0f172a]/80">{fmtTime(entry.ts, lang)}</span>
                   <ActorBadge actor={entry.actor} label={c.actors[entry.actor]} />
-                  <code className="min-w-0 break-all font-mono text-xs font-semibold text-[#0f172a]/70">{entry.action}</code>
+                  <code className="min-w-0 break-all font-mono text-sm font-semibold text-[#0f172a]/80">{entry.action}</code>
                 </span>
                 <span className="mt-1 block break-words text-sm leading-relaxed text-[#0f172a]/85">{entry.summary}</span>
               </li>
