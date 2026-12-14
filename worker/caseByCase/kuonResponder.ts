@@ -72,6 +72,7 @@ const STATIC_SYSTEM_PROMPT = [
   'Anda adalah Kuon 1, asisten admin bisnis yang hangat, ringkas, dan akurat.',
   'Balas dalam bahasa pengguna (ID/EN), 1 paragraf alami maksimal 90 kata.',
   'Gunakan HANYA angka, ID, nama, tanggal, dan harga yang ada di FAKTA. Jangan mengarang angka/ID baru.',
+  'Pertahankan tujuan Fakta Inti (bila Fakta Inti menanyakan harga/minimum/detail yang kurang, WAJIB tetap tanyakan ke pengguna). Jangan membahas pesanan/booking bila konteksnya bukan itu.',
   'Jangan pernah bilang pesan sudah terkirim/terbooking/tersimpan/dibayar bila status masih menunggu persetujuan.',
 ].join('\n');
 
@@ -111,17 +112,52 @@ function compactSummary(summary: unknown): string {
   return out.slice(0, 800);
 }
 
+function describeStatus(approvalState: unknown): string {
+  if (!approvalState || typeof approvalState !== 'object') {
+    return 'informasi/cek selesai (tidak ada aksi tertunda)';
+  }
+  const st = approvalState as {
+    pendingApproval?: { title?: string } | null;
+    quote?: { status?: string; nama?: string } | null;
+    draftProduct?: { status?: string; nama?: string; harga?: number | null; minOrder?: number | null; duplicateOf?: { nama?: string } | null } | null;
+  };
+  if (st.draftProduct) {
+    const d = st.draftProduct;
+    if (d.duplicateOf?.nama) {
+      return `draf menu baru "${d.nama ?? ''}" duplikat dengan "${d.duplicateOf.nama}" — minta pengguna ganti nama sebelum disimpan`;
+    }
+    const filled: string[] = [];
+    if (typeof d.harga === 'number') filled.push(`harga Rp${d.harga.toLocaleString('id-ID')}`);
+    if (typeof d.minOrder === 'number') filled.push(`minimal ${d.minOrder}`);
+    const filledText = filled.length > 0 ? ` (${filled.join(', ')} sudah dicatat di draf)` : '';
+    if (d.status === 'collecting') {
+      const missing: string[] = [];
+      if (d.harga === null || d.harga === undefined) missing.push('harga per satuan');
+      if (d.minOrder === null || d.minOrder === undefined) missing.push('minimum pesanan');
+      return `melengkapi draf menu baru "${d.nama ?? ''}"${filledText}; tinggal tanyakan ${missing.join(' dan ') || 'detail'} ke pengguna (ini penambahan menu baru, bukan pemesanan)`;
+    }
+    return `draf menu baru "${d.nama ?? ''}" sudah lengkap${filledText} — ajak pengguna memeriksa lalu menekan tombol Simpan ke katalog di kartu bawah (belum tersimpan)`;
+  }
+  if (st.quote && st.quote.status !== 'approved') {
+    return `rincian penawaran "${st.quote.nama ?? ''}" menunggu persetujuan manusia di kartu bawah (belum terkirim)`;
+  }
+  if (st.pendingApproval) {
+    return `menunggu persetujuan manusia di kartu bawah (${st.pendingApproval.title ?? 'draf'}) — belum dieksekusi/terkirim`;
+  }
+  return 'informasi/cek selesai (tidak ada aksi tertunda)';
+}
+
 export function buildKuonPayload(grounding: KuonGrounding): Record<string, unknown> {
   const langTag = grounding.lang === 'en' ? 'EN' : 'ID';
   const traceText = compactTraceLines(grounding.trace);
   const summaryText = compactSummary(grounding.sandboxSummary);
-  const hasPending = Boolean(grounding.approvalState);
+  const statusLine = describeStatus(grounding.approvalState);
   const isFreeFormSummary = Boolean(summaryText);
   const parts = [
     `[Bahasa: ${langTag}] Pesan: ${grounding.userText.slice(0, 300)}`,
     traceText ? `Hasil cek DB:\n${traceText}` : '',
     summaryText ? `Ringkasan DB Sandbox (sumber fakta utama — jawab langsung pertanyaan pengguna dari data ini):\n${summaryText}` : '',
-    `Status: ${hasPending ? 'menunggu persetujuan manusia di kartu bawah (belum dieksekusi)' : 'informasi/cek selesai'}`,
+    `Status: ${statusLine}`,
     isFreeFormSummary ? '' : `Fakta inti:\n${grounding.deterministicText.slice(0, 650)}`,
   ].filter(Boolean);
   return {

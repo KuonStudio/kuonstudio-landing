@@ -1972,22 +1972,33 @@ function refreshDraft(session: ChatSession, store: Store): ChatTraceStep[] {
   const draft = session.draftProduct;
   if (!draft) return [];
   const trace: ChatTraceStep[] = [];
+  const dup = findDuplicate(session.catalog, draft.nama);
+  draft.duplicateOf = dup ? { id: dup.id, nama: dup.nama, harga: dup.harga, minOrder: dup.minOrder, satuan: dup.satuan } : null;
   let searchCount = session.catalog.length;
   try {
     const res = callReadTool(store, sessionDataset(session), 'cari_katalog', { query: draft.nama }, session);
-    const items = (res.items as unknown[]) ?? [];
+    const items = (res.items as Array<{ name?: string }>) ?? [];
     searchCount = items.length;
+    const similarNames = items.map((it) => it.name).filter(Boolean).slice(0, 2).join(', ');
+    const summaryId = dup
+      ? `Mencari “${trunc(draft.nama, 40)}” di katalog (${session.catalog.length} menu): ditemukan duplikat persis “${dup.nama}”.`
+      : items.length > 0
+        ? `Mencari “${trunc(draft.nama, 40)}” di katalog (${session.catalog.length} menu): belum ada duplikat persis (hanya menu mirip: ${similarNames}).`
+        : `Mencari “${trunc(draft.nama, 40)}” di katalog (${session.catalog.length} menu): belum ada di katalog.`;
+    const summaryEn = dup
+      ? `Searching “${trunc(draft.nama, 40)}” in catalog (${session.catalog.length} items): exact duplicate found “${dup.nama}”.`
+      : items.length > 0
+        ? `Searching “${trunc(draft.nama, 40)}” in catalog (${session.catalog.length} items): no exact duplicate (similar only: ${similarNames}).`
+        : `Searching “${trunc(draft.nama, 40)}” in catalog (${session.catalog.length} items): not in catalog yet.`;
     trace.push({
       tool: 'cari_katalog',
       sql: resolveSandboxDb(session, store) ? SQL.catalogSearch : undefined,
-      summary: L(session.lang, `Mencari “${trunc(draft.nama, 40)}” di katalog sesi: ${items.length} hasil dari ${session.catalog.length} menu.`, `Searching “${trunc(draft.nama, 40)}” in the session catalog: ${items.length} result(s) out of ${session.catalog.length} items.`),
+      summary: L(session.lang, summaryId, summaryEn),
       detail: res,
     });
   } catch {
     trace.push({ tool: 'cari_katalog', summary: L(session.lang, 'Pencarian katalog gagal dibaca.', 'Catalog search could not be read.') });
   }
-  const dup = findDuplicate(session.catalog, draft.nama);
-  draft.duplicateOf = dup ? { id: dup.id, nama: dup.nama, harga: dup.harga, minOrder: dup.minOrder, satuan: dup.satuan } : null;
   draft.missing = [];
   if (draft.harga === null) draft.missing.push('harga');
   if (draft.minOrder === null) draft.missing.push('minOrder');
@@ -3080,6 +3091,7 @@ export async function processChatTurn(
     draftProduct: session.draftProduct ? {
       id: session.draftProduct.id, status: session.draftProduct.status, nama: session.draftProduct.nama,
       harga: session.draftProduct.harga, minOrder: session.draftProduct.minOrder,
+      duplicateOf: session.draftProduct.duplicateOf ? { nama: session.draftProduct.duplicateOf.nama } : null,
     } : null,
   };
   const aiText = await generateGroundedReply({
