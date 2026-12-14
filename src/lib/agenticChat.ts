@@ -186,7 +186,9 @@ export class ChatSessionExpiredError extends Error {
 async function chatRequest<T extends ChatStateView>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(path, { ...init, signal: AbortSignal.timeout(15000) });
+    // Harus lebih panjang dari KUON_TIMEOUT_MS Worker (18 detik) + overhead jaringan,
+    // supaya browser tidak memutus koneksi sebelum Kuon 1 / fallback selesai menjawab.
+    res = await fetch(path, { ...init, signal: AbortSignal.timeout(30000) });
   } catch {
     throw new ChatServerUnavailableError();
   }
