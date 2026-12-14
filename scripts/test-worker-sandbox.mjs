@@ -74,7 +74,7 @@ async function bundleWorker() {
         "export { createDemoState, handleDemoRequest } from './worker/caseByCase/handler.ts';",
         "export { SandboxDB, SQL } from './worker/caseByCase/db.ts';",
         "export { ChatSessions, buildSandboxSeed } from './worker/caseByCase/chat.ts';",
-        "export { generateGroundedReply, isKuonConfigured, numericGuardOk } from './worker/caseByCase/kuonResponder.ts';",
+        "export { generateGroundedReply, isKuonConfigured, numericGuardOk, buildKuonPayload } from './worker/caseByCase/kuonResponder.ts';",
       ].join('\n'),
     },
     bundle: true,
@@ -104,7 +104,7 @@ function makeClient(demo) {
 
 async function main() {
   const W = await bundleWorker();
-  const { CaseByCaseDemo, SandboxDB, ChatSessions, buildSandboxSeed, generateGroundedReply, isKuonConfigured, numericGuardOk } = W;
+  const { CaseByCaseDemo, SandboxDB, ChatSessions, buildSandboxSeed, generateGroundedReply, isKuonConfigured, numericGuardOk, buildKuonPayload } = W;
 
   section('1. Skema SQLite + isolasi per sesi (langsung di SandboxDB)');
   {
@@ -297,15 +297,21 @@ async function main() {
     const r = await mem.req('POST', `/api/demo/chat/sessions/${sid}/messages`, { text: 'Ada menu rendang apa saja di katalog?' });
     check('memori: pencarian katalog tetap bekerja', /rendang/i.test(mem.lastAssistant(r.json)?.text ?? ''));
     check('memori: trace tanpa sql', !(mem.lastAssistant(r.json)?.trace ?? []).some((t) => t.sql));
+    await mem.req('POST', `/api/demo/chat/sessions/${sid}/context`, { context: 'chat-katering' });
+    const stockMem = await mem.req('POST', `/api/demo/chat/sessions/${sid}/messages`, { text: 'stok bahan apa aja?' });
+    const stockMemMsg = mem.lastAssistant(stockMem.json);
+    check('memori: stok bahan tetap terbaca tanpa SQLite', /Rendang|Kemasan/i.test(stockMemMsg?.text ?? '') && !(stockMemMsg?.trace ?? []).some((t) => t.sql), stockMemMsg?.text);
   }
 
   section('3. Kuon 1 grounded responder (mock HTTP lokal)');
   let mockMode = 'ok';
+  const capturedPayloads = [];
   const mockServer = http.createServer(async (req, res) => {
     const chunks = [];
     for await (const c of req) chunks.push(c);
     let payload = {};
     try { payload = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { /* kosong */ }
+    capturedPayloads.push(payload);
     if (mockMode === 'slow') {
       await sleep(2000);
       if (res.destroyed) return;
@@ -316,12 +322,25 @@ async function main() {
       return;
     }
     const promptText = (payload.messages ?? []).map((m) => m.content ?? '').join('\n');
-    const userLine = ((payload.messages ?? [])[1]?.content ?? '').split('\n')[0] ?? '';
+    const userPrompt = (payload.messages ?? [])[1]?.content ?? '';
+    const userLine = userPrompt.split('\n')[0] ?? '';
     let content;
     if (mockMode === 'hallucinate') {
       content = 'Pesanan #842 totalnya Rp999999999, sudah pasti beres.';
     } else if (userLine.includes('#842')) {
       content = 'Halo, pesanan #842 untuk Sari Wulandari sudah saya cek di data contoh. Status terakhirnya dalam perjalanan, janji kirim 2026-12-10 lewat JNE, dan paket ini sudah lewat janji. Draf balasan untuk pelanggan sudah saya siapkan di kartu bawah, belum terkirim.';
+    } else if (userPrompt.includes('Konteks aktif: reservasi-salon')) {
+      content = 'Jadwal contoh salon disusun per hari (Sabtu, Minggu, Senin). Ada permintaan bentrok untuk Maya Kusuma (Rani, Sabtu 10.00) dan Tania Wijaya (Dewi, Minggu 09.00). Silakan pilih staf Rani, Dewi, atau Sinta untuk cek slot kosong.';
+    } else if (userPrompt.includes('Konteks aktif: chat-katering')) {
+      content = 'Dari data katering sesi ini: katalog berisi 15 menu dan stok bahan serta kapasitas dapur tersedia untuk dicek.';
+    } else if (userPrompt.includes('Konteks aktif: keluhan-toko-online')) {
+      content = 'Dari data pesanan sesi ini: ada pesanan terlambat seperti #842 Sari Wulandari yang sudah melewati janji kirim.';
+    } else if (userPrompt.includes('Konteks aktif: pengadaan-restoran')) {
+      content = 'Dari pencocokan dokumen pengadaan: ada selisih tagihan Rp2.925.000 pada PO-2026-0148.';
+    } else if (userPrompt.includes('Konteks aktif: ulasan-kedai-kopi')) {
+      content = 'Dari ringkasan ulasan kedai kopi: cabang Tebet memiliki 24 ulasan dan perlu ditindaklanjuti lebih dulu.';
+    } else if (userPrompt.includes('Konteks aktif: tanya-sdm')) {
+      content = 'Dari panduan karyawan: tersedia beberapa bab aturan seperti cuti sakit, lembur, dan reimburse.';
     } else {
       const catalogCount = promptText.match(/"catalogCount":(\d+)/)?.[1] ?? '?';
       const delayed = promptText.match(/"delayedOrders":(\d+)/)?.[1] ?? '?';
@@ -383,6 +402,155 @@ async function main() {
     });
     check('kuon angka karangan: null oleh numeric guard', hallucinated === null);
     mockMode = 'ok';
+
+    section('4. Isolasi konteks, buildKuonPayload modes & pertanyaan eksploratif');
+    {
+      // 4a. Unit test buildKuonPayload modes
+      const matchedPayload = buildKuonPayload({
+        mode: 'matched',
+        activeContext: 'reservasi-salon',
+        userText: 'jadwal hari ini apa aja?',
+        lang: 'id',
+        deterministicText: 'Ringkasan jadwal salon: Rani Sabtu 14.00 kosong.',
+        trace: [{ tool: 'cek_kalender', summary: 'Slot dicek' }],
+        sandboxSummary: { catalogCount: 15 },
+      });
+      const matchedUser = matchedPayload.messages[1].content;
+      check('buildKuonPayload matched: wajib memuat Fakta inti', /Fakta inti:\nRingkasan jadwal salon/.test(matchedUser), matchedUser);
+      check('buildKuonPayload matched: tidak membuang Ringkasan DB Sandbox global', !/Ringkasan DB Sandbox/.test(matchedUser), matchedUser);
+
+      const ctxPayload = buildKuonPayload({
+        mode: 'context-exploratory',
+        activeContext: 'reservasi-salon',
+        userText: 'bisa bantu apa di sini?',
+        lang: 'id',
+        deterministicText: 'Saya belum paham pesan itu.',
+        trace: [{ tool: 'context_db', summary: 'DB salon dibaca' }],
+        contextData: { totalRows: 12, unresolvedConflictRequests: [{ nama: 'Maya Kusuma' }] },
+      });
+      const ctxUser = ctxPayload.messages[1].content;
+      check('buildKuonPayload context-exploratory: memuat Data DB konteks aktif', /Data DB konteks aktif:/.test(ctxUser) && /Maya Kusuma/.test(ctxUser), ctxUser);
+      check('buildKuonPayload context-exploratory: membuang helpText generik', !/Saya belum paham/.test(ctxUser), ctxUser);
+
+      const ctxEnPayload = buildKuonPayload({
+        mode: 'context-exploratory',
+        activeContext: 'reservasi-salon',
+        userText: 'what schedule do we have?',
+        lang: 'en',
+        deterministicText: 'I could not catch that. Write it like one of these examples:\n• Salon: ...',
+        contextData: { unresolvedConflictRequests: ['Maya Kusuma: Rani Sabtu 10.00'] },
+      });
+      check('buildKuonPayload context-exploratory EN: membuang helpText Inggris', !/could not catch that/i.test(ctxEnPayload.messages[1].content), ctxEnPayload.messages[1].content);
+
+      const globalPayload = buildKuonPayload({
+        mode: 'global-exploratory',
+        activeContext: 'all',
+        userText: 'halo apa kabar',
+        lang: 'id',
+        deterministicText: 'Saya belum paham pesan itu.',
+        sandboxSummary: { catalogCount: 15 },
+      });
+      const globalUser = globalPayload.messages[1].content;
+      check('buildKuonPayload global-exploratory: memuat Ringkasan DB Sandbox', /Ringkasan DB Sandbox/.test(globalUser) && /"catalogCount":15/.test(globalUser), globalUser);
+      check('buildKuonPayload global-exploratory: membuang helpText generik', !/Saya belum paham/.test(globalUser), globalUser);
+
+      // 4b. Exact bug repro: Katering unfinished draft ("Roti Bolognese" + "Rp40.000") -> switch to Salon -> "jadwal hari ini apa aja?"
+      // Uji rule-based dulu
+      const sReproRb = (await api.req('POST', '/api/demo/chat/sessions', { lang: 'id' })).json.sessionId;
+      await api.req('POST', `/api/demo/chat/sessions/${sReproRb}/messages`, { text: 'Buat menu Roti Bolognese' });
+      await api.req('POST', `/api/demo/chat/sessions/${sReproRb}/messages`, { text: 'Rp40.000' });
+      await api.req('POST', `/api/demo/chat/sessions/${sReproRb}/context`, { context: 'reservasi-salon' });
+      const reproRbRes = await api.req('POST', `/api/demo/chat/sessions/${sReproRb}/messages`, { text: 'jadwal hari ini apa aja?' });
+      const reproRbMsg = api.lastAssistant(reproRbRes.json);
+      check('repro rule-based: trace sandbox_bookings SQL ada', (reproRbMsg?.trace ?? []).some((t) => /sandbox_bookings/.test(t.sql ?? '')), JSON.stringify(reproRbMsg?.trace));
+      check('repro rule-based: menyebut konflik Maya Kusuma & slot kosong Sabtu Rani (konsisten panel)', /Maya Kusuma/.test(reproRbMsg?.text ?? '') && /Slot kosong terdekat/i.test(reproRbMsg?.text ?? '') && /Sabtu 11\.00/.test(reproRbMsg?.text ?? ''), reproRbMsg?.text);
+      check('repro rule-based: Dewi tidak menawarkan Minggu 09.00 saat konflik Tania 60 menit', !/Dewi:\s*Minggu 09\.00/.test(reproRbMsg?.text ?? ''), reproRbMsg?.text);
+      check('repro rule-based: nol kebocoran Roti Bolognese', !/Roti Bolognese|40\.000/i.test(reproRbMsg?.text ?? ''), reproRbMsg?.text);
+
+      // Uji Kuon 1 mock + inspeksi prompt yang dikirim
+      const sReproK = (await k.req('POST', '/api/demo/chat/sessions', { lang: 'id' })).json.sessionId;
+      await k.req('POST', `/api/demo/chat/sessions/${sReproK}/messages`, { text: 'Buat menu Roti Bolognese' });
+      await k.req('POST', `/api/demo/chat/sessions/${sReproK}/messages`, { text: 'Rp40.000' });
+      await k.req('POST', `/api/demo/chat/sessions/${sReproK}/context`, { context: 'reservasi-salon' });
+      const beforeReproLen = capturedPayloads.length;
+      const reproKRes = await k.req('POST', `/api/demo/chat/sessions/${sReproK}/messages`, { text: 'jadwal hari ini apa aja?' });
+      const reproKMsg = k.lastAssistant(reproKRes.json);
+      const reproPrompt = capturedPayloads.slice(beforeReproLen).at(-1)?.messages?.[1]?.content ?? '';
+      check('repro kuon: prompt memuat Konteks aktif: reservasi-salon', /Konteks aktif: reservasi-salon/.test(reproPrompt), reproPrompt);
+      check('repro kuon: prompt memuat Fakta inti dengan konflik salon', /Fakta inti:[\s\S]*Maya Kusuma/.test(reproPrompt), reproPrompt);
+      check('repro kuon: prompt nol Roti Bolognese / draftProduct Katering', !/Roti Bolognese|40\.000|minimum pesanan/i.test(reproPrompt), reproPrompt);
+      check('repro kuon: balasan nol Roti Bolognese & menyebut jadwal salon', !/Roti Bolognese/i.test(reproKMsg?.text ?? '') && /Maya Kusuma/.test(reproKMsg?.text ?? ''), reproKMsg?.text);
+      check('repro kuon: trace sandbox_bookings SQL ada', (reproKMsg?.trace ?? []).some((t) => /sandbox_bookings/.test(t.sql ?? '')), JSON.stringify(reproKMsg?.trace));
+
+      // 4c. Isolasi memori percakapan lintas konteks (recentTurns)
+      await k.req('POST', `/api/demo/chat/sessions/${sReproK}/messages`, { text: 'Cek jadwal Rani Sabtu 14.00' });
+      const latestSalonPrompt = capturedPayloads.at(-1)?.messages?.[1]?.content ?? '';
+      check('isolasi recentTurns: percakapan salon sebelumnya masuk', /Percakapan terakhir \(reservasi-salon\):[\s\S]*jadwal hari ini apa aja\?/.test(latestSalonPrompt), latestSalonPrompt);
+      check('isolasi recentTurns: percakapan katering TIDAK masuk di salon', !/Buat menu Roti Bolognese/.test(latestSalonPrompt), latestSalonPrompt);
+
+      // 4d. Pertanyaan bebas tak dikenal di dalam konteks spesifik -> mode context-exploratory (bukan sandbox_summary)
+      const sCtxFree = (await k.req('POST', '/api/demo/chat/sessions', { lang: 'id' })).json.sessionId;
+      await k.req('POST', `/api/demo/chat/sessions/${sCtxFree}/messages`, { text: 'Buat menu Roti Bolognese' });
+      await k.req('POST', `/api/demo/chat/sessions/${sCtxFree}/context`, { context: 'reservasi-salon' });
+      const beforeCtxFree = capturedPayloads.length;
+      const ctxFreeRes = await k.req('POST', `/api/demo/chat/sessions/${sCtxFree}/messages`, { text: 'bisa bantu apa di sini?' });
+      const ctxFreeMsg = k.lastAssistant(ctxFreeRes.json);
+      const ctxFreePrompt = capturedPayloads.slice(beforeCtxFree).at(-1)?.messages?.[1]?.content ?? '';
+      check('context-exploratory: trace context_db dengan SQL sandbox_bookings', (ctxFreeMsg?.trace ?? []).some((t) => t.tool === 'context_db' && /sandbox_bookings/.test(t.sql ?? '')), JSON.stringify(ctxFreeMsg?.trace));
+      check('context-exploratory: tidak memakai sandbox_summary global', !(ctxFreeMsg?.trace ?? []).some((t) => t.tool === 'sandbox_summary'));
+      check('context-exploratory: prompt memuat Data DB konteks aktif, konflik Maya Kusuma, Sabtu 11.00 & bebas Roti Bolognese', /Data DB konteks aktif:/.test(ctxFreePrompt) && /Maya Kusuma/.test(ctxFreePrompt) && /Sabtu 11\.00/.test(ctxFreePrompt) && !/Roti Bolognese/.test(ctxFreePrompt), ctxFreePrompt);
+      const ctxDataLine = ctxFreePrompt.match(/Data DB konteks aktif:\n([^\n]+)/)?.[1] ?? '';
+      let ctxDataParsed = null;
+      try { ctxDataParsed = JSON.parse(ctxDataLine); } catch { ctxDataParsed = null; }
+      check('context-exploratory: Data DB salon berupa JSON utuh tanpa terpotong & Dewi tidak bentrok Minggu 09.00', Boolean(ctxDataParsed && typeof ctxDataParsed.bookedSlots === 'number' && ctxDataParsed.nearestFreeSlots && !ctxDataParsed.nearestFreeSlots.Dewi?.includes('Minggu 09.00')), ctxDataLine);
+
+      // Katering context-exploratory tanpa terpotong: memuat catalog, stock, dan production
+      const sKatFree = (await k.req('POST', '/api/demo/chat/sessions', { lang: 'id' })).json.sessionId;
+      await k.req('POST', `/api/demo/chat/sessions/${sKatFree}/context`, { context: 'chat-katering' });
+      const beforeKatFree = capturedPayloads.length;
+      await k.req('POST', `/api/demo/chat/sessions/${sKatFree}/messages`, { text: 'bisa bantu apa di sini?' });
+      const katFreePrompt = capturedPayloads.slice(beforeKatFree).at(-1)?.messages?.[1]?.content ?? '';
+      check('context-exploratory katering: memuat catalog, stock, & production utuh', /"catalogCount":15/.test(katFreePrompt) && /"stock":\[/.test(katFreePrompt) && /"production":\[/.test(katFreePrompt), katFreePrompt);
+
+      // Isolasi routing lintas konteks: tidak dibajak konteks asal / kata "selisih"
+      const sRoute = (await api.req('POST', '/api/demo/chat/sessions', { lang: 'id' })).json.sessionId;
+      await api.req('POST', `/api/demo/chat/sessions/${sRoute}/context`, { context: 'keluhan-toko-online' });
+      const rUlasan = await api.req('POST', `/api/demo/chat/sessions/${sRoute}/messages`, { text: 'Lihat ulasan keluhan cabang Tebet' });
+      const mUlasan = api.lastAssistant(rUlasan.json);
+      check('routing lintas konteks: ulasan Tebet di konteks toko pindah ke ulasan-kedai-kopi', rUlasan.json?.activeContext === 'ulasan-kedai-kopi' && /Tebet/.test(mUlasan?.text ?? '') && (mUlasan?.trace ?? []).some((t) => /sandbox_reviews/.test(t.sql ?? '')), JSON.stringify({ ctx: rUlasan.json?.activeContext, text: mUlasan?.text }));
+
+      await api.req('POST', `/api/demo/chat/sessions/${sRoute}/context`, { context: 'reservasi-salon' });
+      const rSelisih = await api.req('POST', `/api/demo/chat/sessions/${sRoute}/messages`, { text: 'berapa selisih jam kosong?' });
+      const mSelisih = api.lastAssistant(rSelisih.json);
+      check('routing lintas konteks: selisih jam kosong di salon tetap di reservasi-salon', rSelisih.json?.activeContext === 'reservasi-salon' && (mSelisih?.trace ?? []).some((t) => /sandbox_bookings/.test(t.sql ?? '')) && !/pengadaan/i.test(mSelisih?.text ?? ''), JSON.stringify({ ctx: rSelisih.json?.activeContext, text: mSelisih?.text }));
+
+      // 4e. Pertanyaan eksploratif di 6 konteks (rule-based + kuon)
+      const exploratoryCases = [
+        { ctx: 'reservasi-salon', q: 'slot kosong?', sqlRe: /sandbox_bookings/, textRe: /Rani|Dewi|Sinta/ },
+        { ctx: 'chat-katering', q: 'stok bahan apa aja?', sqlRe: /sandbox_stock/, textRe: /Rendang|Kemasan/i },
+        { ctx: 'chat-katering', q: 'kapasitas dapur?', sqlRe: /sandbox_production/, textRe: /Jumat|Sabtu/i },
+        { ctx: 'chat-katering', q: 'menu apa aja?', sqlRe: /sandbox_catalog/, textRe: /menu/i },
+        { ctx: 'chat-katering', q: 'menu paling murah?', sqlRe: /sandbox_catalog/, textRe: /Bubur|22\.000/i },
+        { ctx: 'keluhan-toko-online', q: 'pesanan mana yang telat?', sqlRe: /sandbox_orders/, textRe: /#842|Sari Wulandari/ },
+        { ctx: 'pengadaan-restoran', q: 'ada selisih apa?', sqlRe: /sandbox_procurement/, textRe: /2\.925\.000/ },
+        { ctx: 'ulasan-kedai-kopi', q: 'cabang mana paling banyak komplain?', sqlRe: /sandbox_reviews/, textRe: /Tebet/ },
+        { ctx: 'tanya-sdm', q: 'aturan apa aja?', sqlRe: /sandbox_hr_docs/, textRe: /Bab 1/ },
+      ];
+      for (const tc of exploratoryCases) {
+        const sidRb = (await api.req('POST', '/api/demo/chat/sessions', { lang: 'id' })).json.sessionId;
+        await api.req('POST', `/api/demo/chat/sessions/${sidRb}/context`, { context: tc.ctx });
+        const rRb = await api.req('POST', `/api/demo/chat/sessions/${sidRb}/messages`, { text: tc.q });
+        const mRb = api.lastAssistant(rRb.json);
+        check(`eksploratif RB [${tc.ctx}] "${tc.q}": trace SQL`, (mRb?.trace ?? []).some((t) => tc.sqlRe.test(t.sql ?? '')), JSON.stringify(mRb?.trace));
+        check(`eksploratif RB [${tc.ctx}] "${tc.q}": data relevan`, tc.textRe.test(mRb?.text ?? ''), mRb?.text);
+
+        const sidK = (await k.req('POST', '/api/demo/chat/sessions', { lang: 'id' })).json.sessionId;
+        await k.req('POST', `/api/demo/chat/sessions/${sidK}/context`, { context: tc.ctx });
+        const rK = await k.req('POST', `/api/demo/chat/sessions/${sidK}/messages`, { text: tc.q });
+        const mK = k.lastAssistant(rK.json);
+        check(`eksploratif Kuon [${tc.ctx}] "${tc.q}": engine kuon-1 + SQL`, rK.json?.engine === 'kuon-1' && (mK?.trace ?? []).some((t) => tc.sqlRe.test(t.sql ?? '')), JSON.stringify({ e: rK.json?.engine, trace: mK?.trace }));
+      }
+    }
   } finally {
     mockServer.closeAllConnections?.();
     await new Promise((r) => mockServer.close(r));

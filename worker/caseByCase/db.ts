@@ -154,6 +154,7 @@ export const SQL = {
   reviewsByBranch: 'SELECT review_id, branch, rating, theme, text FROM sandbox_reviews WHERE session_id = ? AND lower(branch) = lower(?) ORDER BY rating ASC',
   reviewsBySession: 'SELECT review_id, branch, rating, theme, text FROM sandbox_reviews WHERE session_id = ?',
   reviewStats: 'SELECT branch, COUNT(*) AS count, AVG(rating) AS avg_rating, SUM(CASE WHEN rating <= 2 THEN 1 ELSE 0 END) AS low_count FROM sandbox_reviews WHERE session_id = ? GROUP BY branch',
+  reviewLowSamples: 'SELECT review_id, branch, rating, theme, text FROM sandbox_reviews WHERE session_id = ? AND rating <= 2 ORDER BY rating ASC LIMIT 5',
   hrDocsSearch: 'SELECT section_id, title, content FROM sandbox_hr_docs WHERE lower(title) LIKE ? OR lower(content) LIKE ?',
   hrDocsList: 'SELECT section_id, title, content FROM sandbox_hr_docs ORDER BY section_id',
   auditInsert: 'INSERT INTO sandbox_audit_log (session_id, context, tool_name, sql_preview, summary, actor, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
@@ -448,6 +449,99 @@ export class SandboxDB {
       id: num(r.id), session_id: str(r.session_id), context: str(r.context), tool_name: str(r.tool_name),
       sql_preview: str(r.sql_preview), summary: str(r.summary), actor: str(r.actor), created_at: str(r.created_at),
     }));
+  }
+
+  /** Data SQLite terlingkup untuk satu konteks bisnis aktif (dipakai grounding & exploratory). */
+  queryContextData(sessionId: string, context: string): { data: Record<string, unknown>; sql: string[] } {
+    switch (context) {
+      case 'reservasi-salon': {
+        const bookings = this.listBookings(sessionId);
+        let bookedSlots = 0;
+        for (const b of bookings) {
+          if (b.status === 'seed_booked' || b.status === 'blocked') bookedSlots += 1;
+        }
+        const confirmedBookings = bookings
+          .filter((b) => b.status === 'confirmed')
+          .map((b) => ({ slotId: b.slot_id, staff: b.staff, day: b.day, timeLabel: b.time_label, customer: b.customer, service: b.service }));
+        return {
+          sql: [SQL.bookingsBySession],
+          data: {
+            bookedSlots,
+            confirmedCount: confirmedBookings.length,
+            confirmedBookings,
+          },
+        };
+      }
+      case 'chat-katering': {
+        const catalogRows = this.listCatalog(sessionId);
+        const cheapestRow = [...catalogRows].sort((a, b) => a.harga - b.harga)[0];
+        const catalog = catalogRows.slice(0, 6).map((c) => `${c.nama} Rp${c.harga} min ${c.min_order} ${c.satuan}`);
+        const stock = this.listStock(sessionId).map((s) => `${s.label}: ${s.available} ${s.unit}`);
+        const production = this.listProduction(sessionId).map((p) => `${p.day} sisa ${p.capacity - p.booked}/${p.capacity}`);
+        return {
+          sql: [SQL.catalogBySession, SQL.stockBySession, SQL.productionBySession],
+          data: {
+            catalogCount: catalogRows.length,
+            cheapest: cheapestRow ? `${cheapestRow.nama} Rp${cheapestRow.harga} min ${cheapestRow.min_order} ${cheapestRow.satuan}` : null,
+            catalog,
+            stock,
+            production,
+          },
+        };
+      }
+      case 'keluhan-toko-online': {
+        const ordersTotal = this.countOrders(sessionId);
+        const late = this.listLateOrders(sessionId);
+        return {
+          sql: [SQL.ordersCount, SQL.lateOrders],
+          data: {
+            ordersTotal,
+            delayedOrders: late.length,
+            lateOrders: late.slice(0, 6).map((o) => `#${o.order_id} ${o.customer_name} (${o.courier}, telat ${o.delayed_days}h)`),
+          },
+        };
+      }
+      case 'pengadaan-restoran': {
+        const pen = this.getProcurement(sessionId);
+        const correctAmount = pen ? pen.received_qty * pen.po_price : 0;
+        const billedAmount = pen ? pen.billed_price * pen.ordered_qty : 0;
+        return {
+          sql: [SQL.procurementBySession],
+          data: {
+            procurement: pen ? {
+              poId: pen.po_id, supplier: pen.supplier, item: pen.item,
+              orderedQty: pen.ordered_qty, receivedQty: pen.received_qty,
+              poPrice: pen.po_price, billedPrice: pen.billed_price,
+              sjId: pen.sj_id, invoiceId: pen.invoice_id,
+              correctAmount, billedAmount, gap: billedAmount - correctAmount,
+            } : null,
+          },
+        };
+      }
+      case 'ulasan-kedai-kopi': {
+        const reviewStats = this.reviewStats(sessionId);
+        const lowSamples = this.queryAll(SQL.reviewLowSamples, sessionId).slice(0, 3).map((r) => ({
+          branch: str(r.branch), rating: num(r.rating), text: str(r.text).slice(0, 80),
+        }));
+        return {
+          sql: [SQL.reviewStats, SQL.reviewLowSamples],
+          data: { reviewsByBranch: reviewStats, lowReviewSamples: lowSamples },
+        };
+      }
+      case 'tanya-sdm': {
+        const hrDocs = this.listHrDocs().map((h) => ({
+          title: h.title, excerpt: h.content.slice(0, 80),
+        }));
+        return {
+          sql: [SQL.hrDocsList],
+          data: { hrSections: hrDocs },
+        };
+      }
+      default: {
+        const summarized = this.summarize(sessionId);
+        return { sql: summarized.sql, data: summarized.summary };
+      }
+    }
   }
 
   /** Ringkasan padat sesi untuk grounding Kuon 1 (semua angka dari query SQLite sesi ini). */

@@ -14,18 +14,24 @@ export interface KuonResponderEnv {
   KUON_API_KEY?: string;
 }
 
+export type KuonGroundingMode = 'matched' | 'context-exploratory' | 'global-exploratory';
+
 export interface KuonGrounding {
   userText: string;
   lang?: string;
   deterministicText: string;
+  mode?: KuonGroundingMode;
+  activeContext?: string;
   /** Langkah trace deterministik (tool, summary, detail, sql bila ada). */
   trace?: unknown;
+  contextData?: unknown;
   sandboxSummary?: unknown;
   approvalState?: unknown;
   computed?: unknown;
+  recentTurns?: Array<{ role: 'user' | 'assistant'; text: string }>;
 }
 
-export const KUON_TIMEOUT_MS = 18000;
+export const KUON_TIMEOUT_MS = 24000;
 export const KUON_MAX_TOKENS = 160;
 
 export function isKuonConfigured(env?: KuonResponderEnv | null): boolean {
@@ -66,14 +72,15 @@ export function numericGuardOk(reply: string, allowedText: string): boolean {
   return extractNumbers(reply).every((n) => allowed.has(n) || (Number.isInteger(n) && n >= 0 && n <= 3));
 }
 
-const ACTION_CLAIM_RE = /(sudah|telah)\s+(saya\s+)?(mengirim|terkirim|mencatat|tercatat|menyimpan|tersimpan|memesan|terbooking|melunasi|dibayar|diterima|membuat\s+booking)|berhasil\s+(mengirim|mencatat|booking)/i;
+const ACTION_CLAIM_RE = /(sudah|telah)\s+(saya\s+)?(mengirim|terkirim|mencatat|tercatat|menyimpan|tersimpan|memesan|melunasi|dibayar|diterima|membuat\s+booking|mencatat\s+janji|dikonfirmasi\s+booking)|berhasil\s+(mengirim|mencatat|booking)/i;
 
 const STATIC_SYSTEM_PROMPT = [
   'Anda adalah Kuon 1, asisten admin bisnis yang hangat, ringkas, dan akurat.',
-  'Balas dalam bahasa pengguna (ID/EN), 1 paragraf alami maksimal 90 kata.',
-  'Gunakan HANYA angka, ID, nama, tanggal, dan harga yang ada di FAKTA. Jangan mengarang angka/ID baru.',
-  'Pertahankan tujuan Fakta Inti (bila Fakta Inti menanyakan harga/minimum/detail yang kurang, WAJIB tetap tanyakan ke pengguna). Jangan membahas pesanan/booking bila konteksnya bukan itu.',
-  'Jangan pernah bilang pesan sudah terkirim/terbooking/tersimpan/dibayar bila status masih menunggu persetujuan.',
+  'Balas dalam bahasa pengguna (ID/EN), ringkas maksimal ~95 kata.',
+  'Tetap ketat di Konteks aktif; dilarang menyebut draf/menu/pesanan/booking dari konteks lain.',
+  'Jawab langsung dari Data DB konteks aktif / Fakta inti / Hasil cek DB; jangan bilang data tidak tersedia bila jadwal/baris contoh sudah diberikan (untuk pertanyaan "hari ini" pada jadwal demo per hari, tampilkan jadwal/bentrok/slot kosong yang ada dan sebut itu jadwal demo per hari).',
+  'Gunakan HANYA angka, ID, nama, dan fakta yang tertulis di DATA/FAKTA; dilarang mengarang harga, biaya, atau angka yang tidak ada. Pertahankan tujuan Fakta inti (termasuk menanyakan detail yang kurang).',
+  'Jangan klaim pesan/booking/simpan/bayar sudah selesai dieksekusi bila status masih menunggu persetujuan.',
 ].join('\n');
 
 function compactTraceLines(trace: unknown): string {
@@ -147,19 +154,64 @@ function describeStatus(approvalState: unknown): string {
   return 'informasi/cek selesai (tidak ada aksi tertunda)';
 }
 
+function compactContextData(data: unknown): string {
+  if (data === undefined || data === null) return '';
+  try {
+    const raw = JSON.stringify(data);
+    return raw === 'null' || raw === '{}' ? '' : raw.slice(0, 800);
+  } catch {
+    return '';
+  }
+}
+
+function compactRecentTurns(turns: KuonGrounding['recentTurns']): string {
+  if (!Array.isArray(turns) || turns.length === 0) return '';
+  return turns
+    .slice(-4)
+    .map((t) => `${t.role === 'user' ? 'User' : 'Admin'}: ${String(t.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 140)}`)
+    .filter((line) => line.length > 7)
+    .join('\n');
+}
+
+function isGenericHelpText(text: string): boolean {
+  const t = text.trim();
+  return t === '' || /^(Saya belum paham|I could not catch that|I did not catch that)/i.test(t);
+}
+
 export function buildKuonPayload(grounding: KuonGrounding): Record<string, unknown> {
   const langTag = grounding.lang === 'en' ? 'EN' : 'ID';
+  const mode: KuonGroundingMode = grounding.mode ?? 'matched';
+  const activeContext = grounding.activeContext || (mode === 'global-exploratory' ? 'all' : 'all');
   const traceText = compactTraceLines(grounding.trace);
-  const summaryText = compactSummary(grounding.sandboxSummary);
+  const contextDataText = compactContextData(grounding.contextData);
+  const summaryText = mode === 'global-exploratory' ? compactSummary(grounding.sandboxSummary) : '';
   const statusLine = describeStatus(grounding.approvalState);
-  const isFreeFormSummary = Boolean(summaryText);
-  const parts = [
+  const turnsText = compactRecentTurns(grounding.recentTurns);
+  const det = (grounding.deterministicText ?? '').trim();
+
+  const parts: string[] = [
     `[Bahasa: ${langTag}] Pesan: ${grounding.userText.slice(0, 300)}`,
+    `Konteks aktif: ${mode === 'global-exploratory' ? 'all' : activeContext}`,
     traceText ? `Hasil cek DB:\n${traceText}` : '',
-    summaryText ? `Ringkasan DB Sandbox (sumber fakta utama — jawab langsung pertanyaan pengguna dari data ini):\n${summaryText}` : '',
-    `Status: ${statusLine}`,
-    isFreeFormSummary ? '' : `Fakta inti:\n${grounding.deterministicText.slice(0, 650)}`,
-  ].filter(Boolean);
+  ];
+
+  if (mode === 'matched') {
+    if (contextDataText) parts.push(`Data DB konteks aktif:\n${contextDataText}`);
+    parts.push(`Status: ${statusLine}`);
+    if (turnsText) parts.push(`Percakapan terakhir (${activeContext}):\n${turnsText}`);
+    parts.push(`Fakta inti:\n${det.slice(0, 650)}`);
+  } else if (mode === 'context-exploratory') {
+    if (contextDataText) parts.push(`Data DB konteks aktif:\n${contextDataText}`);
+    parts.push(`Status: ${statusLine}`);
+    if (turnsText) parts.push(`Percakapan terakhir (${activeContext}):\n${turnsText}`);
+    if (!isGenericHelpText(det)) parts.push(`Fakta inti:\n${det.slice(0, 650)}`);
+  } else {
+    if (summaryText) {
+      parts.push(`Ringkasan DB Sandbox (sumber fakta utama — jawab langsung pertanyaan pengguna dari data ini):\n${summaryText}`);
+    }
+    parts.push(`Status: ${statusLine}`);
+  }
+
   return {
     model: 'kuon-1',
     x_kuon_mode: 'direct',
@@ -168,7 +220,7 @@ export function buildKuonPayload(grounding: KuonGrounding): Record<string, unkno
     max_tokens: KUON_MAX_TOKENS,
     messages: [
       { role: 'system', content: STATIC_SYSTEM_PROMPT },
-      { role: 'user', content: parts.join('\n\n') },
+      { role: 'user', content: parts.filter(Boolean).join('\n\n') },
     ],
   };
 }
@@ -178,9 +230,11 @@ function allowedNumbersText(grounding: KuonGrounding): string {
     grounding.userText,
     grounding.deterministicText,
     JSON.stringify(grounding.trace ?? []),
+    JSON.stringify(grounding.contextData ?? null),
     JSON.stringify(grounding.sandboxSummary ?? null),
     JSON.stringify(grounding.computed ?? null),
     JSON.stringify(grounding.approvalState ?? null),
+    JSON.stringify(grounding.recentTurns ?? []),
   ].join('\n');
 }
 
