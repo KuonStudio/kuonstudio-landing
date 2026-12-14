@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
-  AlertTriangle, ArrowUp, BarChart3, BookOpen, Bot, Building2, Calculator, Check, ChevronDown, ClipboardCheck, Copy,
-  Download, History, Loader2, MessageCircle, MessageSquare, RotateCcw, Scissors, ChefHat, ShoppingBag, Sparkles, Star, Upload, X,
+  AlertTriangle, ArrowUp, BarChart3, BookOpen, Bot, Building2, Calculator, Check, ChevronDown, ClipboardCheck, ClipboardList, Copy,
+  Download, Factory, History, Landmark, Loader2, MessageCircle, MessageSquare, Receipt, RotateCcw, Scissors, ChefHat, ShoppingBag, Sparkles, Star, Truck, Upload, Wallet, X,
   type LucideIcon,
 } from 'lucide-react';
 import { useCopy, useLang } from '@/lib/i18n';
@@ -193,17 +193,29 @@ const CASE_ICONS: Record<CaseId, LucideIcon> = {
   'evaluasi-rfq': Building2,
   'ulasan-kedai-kopi': Star,
   'tanya-sdm': BookOpen,
+  'purchase-request': ClipboardList,
+  'goods-receipt': Truck,
+  'production-order': Factory,
+  'sales-pos': Receipt,
+  'budget-control': Wallet,
+  'fixed-assets': Landmark,
 };
 
 const ALL_VALID_CASES: readonly CaseId[] = [...BACK_OFFICE_CASES, ...ADMIN_CHAT_CASES];
 
 const CASE_SHORT_LABELS: Record<CaseId, { id: string; en: string }> = {
-  'pengadaan-restoran': { id: 'Cek tagihan pemasok', en: 'Check supplier bill' },
-  'tutup-buku-gl': { id: 'Rapikan pembukuan', en: 'Tidy the books' },
-  'food-cost-fnb': { id: 'Cek bahan boros', en: 'Check wasted ingredients' },
-  'evaluasi-rfq': { id: 'Bandingkan penawaran', en: 'Compare offers' },
-  'ulasan-kedai-kopi': { id: 'Baca ulasan', en: 'Read reviews' },
-  'tanya-sdm': { id: 'Tanya aturan kerja', en: 'Ask work rules' },
+  'purchase-request': { id: 'Permintaan Beli (PR)', en: 'Purchase Request (PR)' },
+  'goods-receipt': { id: 'Terima & Kirim (GR/GD)', en: 'Receipt & Dispatch (GR/GD)' },
+  'production-order': { id: 'Produksi Dapur', en: 'Kitchen Production' },
+  'sales-pos': { id: 'Penjualan & Kasir', en: 'Sales & Cashier' },
+  'budget-control': { id: 'Anggaran Bulanan', en: 'Monthly Budget' },
+  'fixed-assets': { id: 'Aset & Peralatan', en: 'Assets & Equipment' },
+  'pengadaan-restoran': { id: 'Cek Tagihan', en: 'Check supplier bill' },
+  'tutup-buku-gl': { id: 'Pembukuan Bulanan', en: 'Tidy the books' },
+  'food-cost-fnb': { id: 'Bahan Baku & Stok', en: 'Check wasted ingredients' },
+  'evaluasi-rfq': { id: 'Bandingkan Penawaran', en: 'Compare offers' },
+  'ulasan-kedai-kopi': { id: 'Ulasan Cabang', en: 'Read reviews' },
+  'tanya-sdm': { id: 'Aturan Kerja', en: 'Ask work rules' },
   'chat-katering': { id: 'Katering', en: 'Catering' },
   'keluhan-toko-online': { id: 'Toko online', en: 'Online store' },
   'reservasi-salon': { id: 'Salon', en: 'Salon' },
@@ -234,8 +246,9 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
   const [mobileTab, setMobileTab] = useState<'chat' | 'catalog'>('catalog');
   const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>('back-office');
   const [canvasTab, setCanvasTab] = useState<'data' | 'audit'>('data');
+  const [copilotOpen, setCopilotOpen] = useState(true);
   const lastContextByModeRef = useRef<Record<WorkspaceMode, CaseId>>({
-    'back-office': 'pengadaan-restoran',
+    'back-office': 'purchase-request',
     'admin-chat': 'chat-katering',
   });
   const [confirmReset, setConfirmReset] = useState(false);
@@ -281,12 +294,12 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
       if (!sessionState) {
         sessionState = await createChatSession(lang);
       }
-      const targetContext: ChatContext = requestedCase
+      const targetContext: CaseId = requestedCase
         ?? (sessionState.activeContext && sessionState.activeContext !== 'all'
           ? (sessionState.activeContext as CaseId)
-          : 'all');
+          : 'purchase-request');
       const nextMode = modeForContext(targetContext);
-      if (targetContext !== 'all') lastContextByModeRef.current[nextMode] = targetContext;
+      lastContextByModeRef.current[nextMode] = targetContext;
       setWorkspaceMode(nextMode);
       setMobileTab(nextMode === 'back-office' ? 'catalog' : 'chat');
       if (sessionState.activeContext !== targetContext) {
@@ -520,7 +533,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
 
   const onReset = () => {
     if (!state || busy) return;
-    const defaultCtx: CaseId = workspaceMode === 'back-office' ? 'pengadaan-restoran' : 'chat-katering';
+    const defaultCtx: CaseId = workspaceMode === 'back-office' ? 'purchase-request' : 'chat-katering';
     lastContextByModeRef.current[workspaceMode] = defaultCtx;
     void runChat(async () => {
       const resetted = await resetChatSession(state.sessionId, lang);
@@ -557,7 +570,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
     if (!state || busy || nextMode === workspaceMode) return;
     if (context !== 'all') lastContextByModeRef.current[workspaceMode] = context;
     const nextCtx = lastContextByModeRef.current[nextMode]
-      ?? (nextMode === 'back-office' ? 'pengadaan-restoran' : 'chat-katering');
+      ?? (nextMode === 'back-office' ? 'purchase-request' : 'chat-katering');
     setWorkspaceMode(nextMode);
     setCanvasTab('data');
     setMobileTab(nextMode === 'back-office' ? 'catalog' : 'chat');
@@ -602,6 +615,11 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
       <section aria-labelledby="pending-approval-title" className="scroll-mt-2 min-w-0 rounded-2xl border-2 border-[#d97706] bg-white p-3.5 shadow-[0_8px_24px_rgba(217,119,6,0.10)] sm:p-4" data-testid="pending-approval-card">
         <h3 id="pending-approval-title" className="break-words text-base font-bold text-[#0f172a]">{pa.title}</h3>
         <pre className="mt-2 max-h-56 max-w-full overflow-y-auto whitespace-pre-wrap break-words rounded-xl bg-[#fbfaf7] px-3 py-2.5 font-sans text-[15px] leading-relaxed text-[#0f172a]" data-testid="pending-approval-text">{pa.text}</pre>
+        {(pa.scenarioId === 'purchase-request' || pa.scenarioId === 'goods-receipt' || pa.scenarioId === 'production-order' || pa.scenarioId === 'sales-pos' || pa.scenarioId === 'budget-control' || pa.scenarioId === 'fixed-assets') && (
+          <p className="mt-2 text-sm font-bold text-amber-900" data-testid="pending-erp-guardrail">
+            {lang === 'id' ? 'Tidak ada data ERP yang berubah sebelum Anda setuju.' : 'No ERP data changes before you approve.'}
+          </p>
+        )}
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
           <button type="button" data-testid="pending-approve-button" onClick={() => onDecideApproval('approve')} disabled={busy}
             className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#b45309] px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#92400e] disabled:cursor-not-allowed disabled:opacity-50">
@@ -630,6 +648,12 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
       ? `${c.catalogTab} (${catalog.length})`
       : context === 'keluhan-toko-online' ? (lang === 'id' ? 'Pesanan' : 'Orders')
       : context === 'reservasi-salon' ? (lang === 'id' ? 'Jadwal' : 'Schedule')
+      : context === 'purchase-request' ? (lang === 'id' ? 'Permintaan Beli (PR)' : 'Purchase Request (PR)')
+      : context === 'goods-receipt' ? (lang === 'id' ? 'Terima & Kirim (GR/GD)' : 'Receipt & Dispatch (GR/GD)')
+      : context === 'production-order' ? (lang === 'id' ? 'Produksi Dapur (WO)' : 'Kitchen Production (WO)')
+      : context === 'sales-pos' ? (lang === 'id' ? 'Penjualan & Kasir (POS)' : 'Sales & POS Recon')
+      : context === 'budget-control' ? (lang === 'id' ? 'Anggaran & Realisasi' : 'Budget & Transfer')
+      : context === 'fixed-assets' ? (lang === 'id' ? 'Aset Tetap' : 'Fixed Assets')
       : context === 'pengadaan-restoran' ? (lang === 'id' ? 'Tagihan pemasok' : 'Supplier bill')
       : context === 'tutup-buku-gl' ? (lang === 'id' ? 'Pembukuan' : 'Books')
       : context === 'food-cost-fnb' ? (lang === 'id' ? 'Bahan baku' : 'Ingredients')
@@ -1220,7 +1244,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
               className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold transition-colors disabled:opacity-50 ${workspaceMode === 'back-office' ? 'bg-[#0f172a] text-white shadow-sm' : 'text-[#0f172a]/80 hover:text-[#0f766e]'}`}
             >
               <Building2 size={13} aria-hidden="true" />
-              <span>{lang === 'id' ? 'Urusan kantor & dokumen' : 'Office & documents'}</span>
+              <span>{lang === 'id' ? 'Sistem ERP Perusahaan' : 'Company ERP System'}</span>
               <span className={`rounded-full px-1.5 py-0.5 text-sm leading-none ${workspaceMode === 'back-office' ? 'bg-white/20 text-white' : 'bg-[#e7e2d9] text-[#0f172a]/80'}`}>
                 {BACK_OFFICE_CASES.length}
               </span>
@@ -1267,7 +1291,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
           </div>
         </div>
 
-        <div className="relative">
+        <div className={`relative ${workspaceMode === 'back-office' ? 'xl:hidden' : ''}`}>
           <div className="max-lg:[mask-image:linear-gradient(to_right,black_88%,transparent)] no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto px-3 py-1.5 sm:px-4 lg:flex-wrap lg:overflow-x-visible" data-testid="context-chips" aria-label={lang === 'id' ? 'Pilih kasus bisnis' : 'Choose a business case'}>
             {visibleModeCases.map((cs) => {
               const Icon = CASE_ICONS[cs.id];
@@ -1285,6 +1309,34 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
           <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-white to-transparent lg:hidden" />
         </div>
       </div>
+
+      {workspaceMode === 'back-office' && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#0f766e] bg-[#0f172a] px-3 py-2 text-white sm:px-4" data-testid="erp-app-header">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 text-base font-bold">
+              <Building2 size={17} aria-hidden="true" />
+              <span className="truncate">Nusa Rasa ERP</span>
+            </span>
+            <span className="hidden rounded-full bg-teal-500/25 px-2.5 py-1 text-sm font-bold text-teal-100 sm:inline-flex">
+              {lang === 'id' ? 'Sistem aktif · data contoh' : 'Live system · sample data'}
+            </span>
+            <span className="hidden rounded-full bg-white/15 px-2.5 py-1 text-sm font-bold text-white md:inline-flex">
+              {lang === 'id' ? 'Manajer Operasional' : 'Operations Manager'}
+            </span>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 text-sm font-bold text-teal-100" data-testid="erp-kuon-active">
+              <span className="h-2.5 w-2.5 rounded-full bg-teal-300" aria-hidden="true" />
+              {lang === 'id' ? 'Kuon AI aktif' : 'Kuon AI active'}
+            </span>
+            <button type="button" data-testid="toggle-copilot" aria-pressed={copilotOpen}
+              onClick={() => setCopilotOpen((v) => !v)}
+              className="hidden min-h-[44px] items-center rounded-full bg-white px-3.5 py-1.5 text-sm font-bold text-[#0f172a] transition-colors hover:bg-teal-50 lg:inline-flex">
+              {copilotOpen ? (lang === 'id' ? 'Sembunyikan Kuon' : 'Hide Kuon') : (lang === 'id' ? 'Buka Kuon' : 'Open Kuon')}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Tab mobile: menyesuaikan mode aktif */}
       <div className="grid grid-cols-2 border-b border-[#e7e2d9] bg-[#fbfaf7] lg:hidden" role="tablist" aria-label={`${c.chatTab} / ${panelTabLabel}`}>
@@ -1317,11 +1369,11 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
         )}
       </div>
 
-      <div className={`grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] ${workspaceMode === 'back-office' ? 'lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_430px]' : 'lg:grid-cols-[430px_minmax(0,1fr)] xl:grid-cols-[470px_minmax(0,1fr)]'}`}>
+      <div className={`grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] ${workspaceMode === 'back-office' ? (copilotOpen ? 'lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_430px]' : 'lg:grid-cols-[minmax(0,1fr)]') : 'lg:grid-cols-[430px_minmax(0,1fr)] xl:grid-cols-[470px_minmax(0,1fr)]'}`}>
         {/* Kolom asisten: di KANAN pada mode Back-Office, di KIRI pada mode Admin Chat */}
         <section
           aria-label={workspaceMode === 'back-office' ? 'Kuon' : c.assistantName}
-          className={`min-h-0 min-w-0 flex-col border-[#e7e2d9] bg-[#fbfaf7] lg:flex ${workspaceMode === 'back-office' ? 'lg:order-2 lg:border-l' : 'lg:order-1 lg:border-r'} ${mobileTab === 'chat' ? 'flex' : 'hidden'}`}
+          className={`min-h-0 min-w-0 flex-col border-[#e7e2d9] bg-[#fbfaf7] ${workspaceMode === 'back-office' && !copilotOpen ? 'lg:hidden' : 'lg:flex'} ${workspaceMode === 'back-office' ? 'lg:order-2 lg:border-l' : 'lg:order-1 lg:border-r'} ${mobileTab === 'chat' ? 'flex' : 'hidden'}`}
         >
           <div className="flex items-center justify-between gap-2 border-b border-[#e7e2d9] bg-white px-3 py-2 sm:px-4 sm:py-2.5">
             <div className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -1335,6 +1387,11 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
                 <p className="truncate text-sm leading-tight text-[#0f172a]/80">
                   {context === 'all' ? state?.contextMeta?.greeting[lang] : state?.cases?.find(cs => cs.id === context)?.fact[lang]}
                 </p>
+                {workspaceMode === 'back-office' && context !== 'all' && (
+                  <p className="truncate text-sm font-semibold leading-tight text-[#0f766e]" data-testid="copilot-context-badge">
+                    {lang === 'id' ? 'Terhubung ke: Nusa Rasa ERP · ' : 'Connected to: Nusa Rasa ERP · '}{state?.cases?.find(cs => cs.id === context)?.title[lang] ?? CASE_SHORT_LABELS[context as CaseId]?.[lang] ?? context}
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -1419,9 +1476,60 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
         {/* Panel data / Panel + Tab Riwayat keputusan */}
         <section
           aria-label={panelTabLabel}
-          className={`min-h-0 min-w-0 flex-col bg-white lg:flex ${workspaceMode === 'back-office' ? 'lg:order-1' : 'lg:order-2'} ${mobileTab === 'catalog' ? 'flex' : 'hidden'}`}
+          className={`min-h-0 min-w-0 flex-col bg-white lg:flex xl:flex-row ${workspaceMode === 'back-office' ? 'lg:order-1' : 'lg:order-2'} ${mobileTab === 'catalog' ? 'flex' : 'hidden'}`}
           data-testid="side-panel"
         >
+          {workspaceMode === 'back-office' && (
+            <nav className="hidden w-[220px] shrink-0 flex-col gap-4 overflow-y-auto border-r border-[#e7e2d9] bg-[#fbfaf7] px-3 py-3 xl:flex" aria-label={lang === 'id' ? 'Modul ERP Nusa Rasa' : 'Nusa Rasa ERP modules'} data-testid="erp-module-sidebar">
+              {([
+                { heading: { id: 'Pembelian', en: 'Purchasing' }, ids: ['purchase-request', 'evaluasi-rfq', 'pengadaan-restoran'] as CaseId[] },
+                { heading: { id: 'Gudang & Produksi', en: 'Warehouse & Production' }, ids: ['goods-receipt', 'production-order', 'food-cost-fnb'] as CaseId[] },
+                { heading: { id: 'Penjualan & Keuangan', en: 'Sales & Finance' }, ids: ['sales-pos', 'tutup-buku-gl', 'budget-control', 'fixed-assets'] as CaseId[] },
+                { heading: { id: 'Operasional & Tim', en: 'Operations & Team' }, ids: ['ulasan-kedai-kopi', 'tanya-sdm'] as CaseId[] },
+              ]).map((group) => (
+                <div key={group.heading.id}>
+                  <p className="px-2 text-sm font-bold uppercase tracking-wide text-[#0f172a]/70">{group.heading[lang]}</p>
+                  <div className="mt-1.5 flex flex-col gap-1">
+                    {group.ids.map((id) => {
+                      const cs = state?.cases?.find((item) => item.id === id);
+                      const Icon = CASE_ICONS[id];
+                      const badge = id === 'purchase-request'
+                        ? state?.panels?.pr?.lowStockCount
+                        : id === 'goods-receipt'
+                          ? state?.panels?.gr?.openPoCount
+                          : id === 'production-order'
+                            ? (state?.panels?.production?.waitingCount ?? 0) + (state?.panels?.production?.scheduledCount ?? 0)
+                            : id === 'sales-pos'
+                              ? state?.panels?.sales?.selisihCount
+                              : id === 'budget-control'
+                                ? state?.panels?.budget?.alertCount
+                                : id === 'fixed-assets'
+                                  ? state?.panels?.assets?.serviceCount
+                                  : id === 'food-cost-fnb'
+                                    ? state?.panels?.foodCost?.overCount
+                                    : id === 'tutup-buku-gl'
+                                      ? (state?.panels?.gl?.anomalyCount ?? 0) + (state?.panels?.gl?.missingEvidenceCount ?? 0)
+                                      : id === 'ulasan-kedai-kopi'
+                                        ? state?.panels?.ulasan?.lowCount
+                                        : undefined;
+                      return (
+                        <button key={id} type="button" data-testid={`context-chip-${id}`} aria-pressed={context === id} aria-label={cs?.title[lang] ?? CASE_SHORT_LABELS[id][lang]}
+                          onClick={() => selectContext(id)} disabled={busy}
+                          className={`inline-flex min-h-[44px] w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-sm font-bold transition-colors disabled:opacity-50 ${context === id ? 'bg-[#0f766e] text-white' : 'text-[#0f172a]/85 hover:bg-teal-50 hover:text-[#0f766e]'}`}>
+                          <Icon size={16} className="shrink-0" aria-hidden="true" />
+                          <span className="min-w-0 flex-1 break-words">{CASE_SHORT_LABELS[id][lang]}</span>
+                          {badge !== undefined && badge > 0 && (
+                            <span className={`shrink-0 rounded-full px-2 py-0.5 text-sm font-bold ${context === id ? 'bg-white/25 text-white' : 'bg-amber-100 text-amber-900'}`}>{badge}</span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </nav>
+          )}
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <div className="flex items-center justify-between gap-2 border-b border-[#e7e2d9] bg-[#fbfaf7] px-3 py-1.5 sm:px-5" role="tablist" aria-label={lang === 'id' ? 'Tampilan panel' : 'Panel view'}>
             <div className="flex items-center gap-1.5">
               <button
@@ -1453,7 +1561,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
             </div>
             <span className="hidden text-sm font-medium text-[#0f172a]/80 sm:inline">
               {workspaceMode === 'back-office'
-                ? (lang === 'id' ? 'Ketuk baris untuk cek dengan Kuon' : 'Tap a row to check with Kuon')
+                ? (lang === 'id' ? 'Klik baris mana saja untuk minta Kuon mengecek' : 'Click any row to ask Kuon to check it')
                 : (lang === 'id' ? 'Data contoh sesi ini' : 'This session’s sample data')}
             </span>
           </div>
@@ -1461,6 +1569,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
           {canvasTab === 'audit'
             ? <AgenticAuditLogPanel auditLog={state?.auditLog ?? []} lang={lang} />
             : renderPanel()}
+          </div>
         </section>
       </div>
     </div>

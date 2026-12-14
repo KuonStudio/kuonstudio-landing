@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import {
-  AlertTriangle, CheckCircle2, ClipboardCheck, History, ShieldAlert, ShieldCheck,
+  AlertTriangle, CheckCircle2, ClipboardCheck, History, ShieldAlert, ShieldCheck, Sparkles,
 } from 'lucide-react';
 import { AgenticDetailPanel } from '@/components/AgenticSidePanels';
+import { AgenticErpSuiteCanvas } from '@/components/AgenticErpSuitePanels';
 import type {
   CaseId,
   ChatAuditEntryView,
@@ -14,8 +15,14 @@ import type { Lang } from '@/lib/i18n';
 export type WorkspaceMode = 'back-office' | 'admin-chat';
 
 export const BACK_OFFICE_CASES: CaseId[] = [
+  'purchase-request',
+  'goods-receipt',
   'pengadaan-restoran',
+  'production-order',
+  'sales-pos',
   'tutup-buku-gl',
+  'budget-control',
+  'fixed-assets',
   'food-cost-fnb',
   'evaluasi-rfq',
   'ulasan-kedai-kopi',
@@ -57,6 +64,24 @@ export function AgenticBackOfficeCanvas({
 }: AgenticBackOfficeCanvasProps) {
   const [foodOutletFilter, setFoodOutletFilter] = useState<string>('all');
   const p = state?.panels;
+
+  if (
+    (context === 'production-order' && p?.production)
+    || (context === 'sales-pos' && p?.sales)
+    || (context === 'budget-control' && p?.budget)
+    || (context === 'fixed-assets' && p?.assets)
+  ) {
+    return (
+      <AgenticErpSuiteCanvas
+        state={state}
+        context={context}
+        lang={lang}
+        busy={busy}
+        assistantName={assistantName}
+        onSendText={onSendText}
+      />
+    );
+  }
 
   const head = (subtitle?: string) => (
     <div className="border-b border-[#e7e2d9] bg-white px-4 py-3 sm:px-5">
@@ -470,6 +495,264 @@ export function AgenticBackOfficeCanvas({
     );
   }
 
+  if (context === 'purchase-request' && p?.pr) {
+    const pr = p.pr;
+    const newBadge = lang === 'id' ? 'Baru dicatat Kuon' : 'Just recorded by Kuon';
+    const statusPill = (status: string) => {
+      if (status === 'Disetujui' || status.startsWith('Tercatat')) return 'bg-teal-100 text-[#0f766e]';
+      if (status === 'Menunggu ACC') return 'bg-amber-100 text-amber-900';
+      return 'bg-slate-100 text-slate-700';
+    };
+    return (
+      <>
+        {head(lang === 'id' ? 'Stok Gudang Pusat · daftar PR langsung dari ERP perusahaan' : 'Central warehouse stock · PR list straight from the company ERP')}
+        <div className={scrollCls} data-testid="panel-pr">
+          <div className="grid gap-2.5 sm:grid-cols-3">
+            <div className="rounded-xl border border-red-200 bg-red-50/70 p-3">
+              <p className="text-sm font-bold uppercase text-red-800">{lang === 'id' ? 'Bahan stok menipis' : 'Low-stock items'}</p>
+              <p className="mt-1 text-lg font-bold text-red-900">{pr.lowStockCount} {lang === 'id' ? 'bahan' : 'items'}</p>
+            </div>
+            <div className="rounded-xl border border-[#e7e2d9] bg-[#fbfaf7] p-3">
+              <p className="text-sm font-bold uppercase text-[#0f172a]/80">{lang === 'id' ? 'Total PR tercatat' : 'Recorded PRs'}</p>
+              <p className="mt-1 text-lg font-bold text-[#0f172a]">{pr.requests.length} <span className="text-sm font-semibold text-[#0f172a]/80">· {pr.openPrCount} {lang === 'id' ? 'menunggu' : 'waiting'}</span></p>
+            </div>
+            <div className="rounded-xl border border-[#e7e2d9] bg-[#fbfaf7] p-3">
+              <p className="text-sm font-bold uppercase text-[#0f172a]/80">{lang === 'id' ? 'Batas ACC Manajer (Rp15 jt)' : 'Manager limit (Rp15M)'}</p>
+              <p className="mt-1 text-lg font-bold text-[#0f172a]">{pr.totalBudgetLabel}</p>
+              <p className="mt-0.5 text-sm text-[#0f172a]/80">{lang === 'id' ? 'Total semua PR di tabel' : 'Total of all PRs in the table'}</p>
+            </div>
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-teal-300 bg-teal-50 px-3.5 py-3" data-testid="pr-insight-banner">
+            <div className="flex min-w-0 items-start gap-2 text-sm text-teal-950">
+              <Sparkles size={18} className="mt-0.5 shrink-0 text-[#0f766e]" aria-hidden="true" />
+              <p className="font-semibold">
+                {lang === 'id'
+                  ? `Kuon mendeteksi ${pr.lowStockCount} bahan di bawah batas aman — siapkan draf PR sekarang.`
+                  : `Kuon detected ${pr.lowStockCount} items below the safe limit — prepare a PR draft now.`}
+              </p>
+            </div>
+            <button type="button" data-testid="pr-bulk-action" disabled={busy}
+              onClick={() => onSendText(lang === 'id' ? 'Buatkan PR untuk semua bahan yang stoknya menipis' : 'Create a PR for all low-stock items')}
+              className="min-h-[44px] rounded-xl bg-[#0f766e] px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-[#115e59] disabled:opacity-50">
+              {lang === 'id' ? 'Siapkan draf PR stok menipis' : 'Prepare low-stock PR draft'}
+            </button>
+          </div>
+
+          <h3 className="mt-4 text-base font-bold text-[#0f172a]">{lang === 'id' ? 'Daftar Permintaan Beli (PR) di ERP' : 'Purchase Requests (PR) in the ERP'}</h3>
+          <div className="mt-2 overflow-x-auto rounded-2xl border border-[#e7e2d9] bg-white">
+            <table className="w-full min-w-[560px] text-left text-[15px]">
+              <thead className="border-b border-[#e7e2d9] bg-[#fbfaf7] text-sm font-bold uppercase tracking-wide text-[#0f172a]/80">
+                <tr>
+                  <th className="px-3 py-2.5">PR</th>
+                  <th className="px-3 py-2.5">{lang === 'id' ? 'Bahan & tujuan' : 'Item & destination'}</th>
+                  <th className="px-3 py-2.5">{lang === 'id' ? 'Jumlah' : 'Qty'}</th>
+                  <th className="px-3 py-2.5">{lang === 'id' ? 'Perkiraan' : 'Estimated'}</th>
+                  <th className="px-3 py-2.5">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#eef2f7]">
+                {pr.requests.map((r) => (
+                  <tr key={r.prId} data-testid="pr-row" className={r.isNew ? 'bg-teal-100/70' : ''}>
+                    <td className="px-3 py-2.5 align-top">
+                      <span className="font-mono font-bold text-[#0f172a]">{r.prId}</span>
+                      {r.isNew && (
+                        <span className="mt-1 inline-flex rounded-full bg-[#0f766e] px-2 py-0.5 text-sm font-bold text-white">{newBadge}</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-2.5 align-top">
+                      <span className="font-semibold text-[#0f172a]">{r.itemName}</span>
+                      <span className="mt-0.5 block text-sm text-[#0f172a]/80">{r.outlet} · {r.requester} · {r.vendor}</span>
+                    </td>
+                    <td className="px-3 py-2.5 align-top whitespace-nowrap font-semibold text-[#0f172a]">{r.qtyLabel}</td>
+                    <td className="px-3 py-2.5 align-top whitespace-nowrap font-bold text-[#0f172a]">{r.estTotalLabel}</td>
+                    <td className="px-3 py-2.5 align-top whitespace-nowrap">
+                      <span className={`inline-flex rounded-full px-2 py-0.5 text-sm font-bold ${statusPill(r.status)}`}>{r.status}</span>
+                      <span className="mt-0.5 block text-sm text-[#0f172a]/80">{r.approvalLevel}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <h3 className="mt-4 text-base font-bold text-[#0f172a]">{lang === 'id' ? 'Stok Gudang Menipis' : 'Running-low warehouse stock'}</h3>
+          <div className="mt-2 overflow-x-auto rounded-2xl border border-[#e7e2d9] bg-white">
+            <table className="w-full min-w-[560px] text-left text-[15px]">
+              <thead className="border-b border-[#e7e2d9] bg-[#fbfaf7] text-sm font-bold uppercase tracking-wide text-[#0f172a]/80">
+                <tr>
+                  <th className="px-3 py-2.5">{lang === 'id' ? 'Bahan' : 'Item'}</th>
+                  <th className="px-3 py-2.5">{lang === 'id' ? 'Stok sekarang' : 'Stock now'}</th>
+                  <th className="px-3 py-2.5">{lang === 'id' ? 'Batas aman' : 'Safe limit'}</th>
+                  <th className="px-3 py-2.5">{lang === 'id' ? 'Harga satuan' : 'Unit price'}</th>
+                  <th className="px-3 py-2.5">{lang === 'id' ? 'Aksi Kuon' : 'Kuon action'}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#eef2f7]">
+                {pr.inventory.map((r) => {
+                  const suggested = r.lowStock ? r.minStock - r.stockQty : r.minStock;
+                  return (
+                    <tr key={r.sku} data-testid="pr-inventory-row" className={r.lowStock ? 'bg-red-50/60' : ''}>
+                      <td className="px-3 py-2.5 align-top">
+                        <span className="font-semibold text-[#0f172a]">{r.itemName}</span>
+                        <span className="mt-0.5 block text-sm text-[#0f172a]/80">{r.preferredVendor} · {r.warehouse}</span>
+                      </td>
+                      <td className="px-3 py-2.5 align-top whitespace-nowrap font-bold text-[#0f172a]">{r.stockLabel}</td>
+                      <td className="px-3 py-2.5 align-top whitespace-nowrap text-[#0f172a]/80">{r.minStock} {r.unit}{r.lowStock ? <span className="ml-1.5 inline-flex rounded-full bg-red-100 px-2 py-0.5 text-sm font-bold text-red-800">{lang === 'id' ? 'Menipis' : 'Low'}</span> : null}</td>
+                      <td className="px-3 py-2.5 align-top whitespace-nowrap text-[#0f172a]/80">{r.unitPriceLabel}</td>
+                      <td className="px-3 py-2.5 align-top">
+                        <button type="button" data-testid="pr-row-action" disabled={busy}
+                          onClick={() => onSendText(lang === 'id' ? `Buat PR ${r.itemName} ${suggested} ${r.unit}` : `Create a PR for ${r.itemName} ${suggested} ${r.unit}`)}
+                          className="inline-flex min-h-[44px] items-center rounded-full bg-[#0f766e] px-3 py-1.5 text-sm font-bold text-white transition-colors hover:bg-[#115e59] disabled:opacity-50">
+                          {lang === 'id' ? 'Buat PR' : 'Create PR'}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-2.5 text-sm leading-relaxed text-[#0f172a]/80">
+            {lang === 'id' ? 'Stok di tabel ini berubah langsung setelah terima barang atau kirim ke outlet dicatat Kuon di tabel GR/GD.' : 'Stock in this table changes right after Kuon records a goods receipt or outlet dispatch in the GR/GD table.'}
+          </p>
+        </div>
+      </>
+    );
+  }
+
+  if (context === 'goods-receipt' && p?.gr) {
+    const gr = p.gr;
+    const newBadge = lang === 'id' ? 'Baru dicatat Kuon' : 'Just recorded by Kuon';
+    const statusPill = (status: string) => {
+      if (status === 'Diterima penuh' || status.startsWith('Diterima penuh')) return 'bg-teal-100 text-[#0f766e]';
+      if (status.startsWith('Diterima sebagian')) return 'bg-amber-100 text-amber-900';
+      if (status === 'Terkirim ke outlet') return 'bg-teal-100 text-[#0f766e]';
+      if (status.startsWith('Menunggu')) return 'bg-amber-100 text-amber-900';
+      return 'bg-slate-100 text-slate-700';
+    };
+    const po118 = gr.rows.find((r) => r.docId === 'PO-2026-118');
+    const po120 = gr.rows.find((r) => r.docId === 'PO-2026-120');
+    const show118Action = po118?.docType === 'PO_OPEN' && po118.receivedQty === 0;
+    const show120Action = po120?.docType === 'PO_OPEN' && po120.receivedQty === 0;
+    const docTypeLabel = (t: string) => t === 'PO_OPEN' ? (lang === 'id' ? 'PO terbuka' : 'Open PO') : t === 'GR' ? (lang === 'id' ? 'Terima barang' : 'Goods receipt') : (lang === 'id' ? 'Kirim outlet' : 'Dispatch');
+    return (
+      <>
+        {head(lang === 'id' ? 'PO terbuka, terima barang (GR), dan kirim ke outlet (GD) langsung dari ERP' : 'Open POs, goods receipts (GR), and outlet dispatches (GD) straight from the ERP')}
+        <div className={scrollCls} data-testid="panel-gr">
+          <div className="grid gap-2.5 sm:grid-cols-3">
+            <div className="rounded-xl border border-amber-300 bg-amber-50/70 p-3">
+              <p className="text-sm font-bold uppercase text-amber-900">{lang === 'id' ? 'Pesanan belum datang' : 'Orders awaiting goods'}</p>
+              <p className="mt-1 text-lg font-bold text-amber-950">{gr.openPoCount} PO</p>
+            </div>
+            <div className="rounded-xl border border-[#e7e2d9] bg-[#fbfaf7] p-3">
+              <p className="text-sm font-bold uppercase text-[#0f172a]/80">{lang === 'id' ? 'Barang diterima (GR)' : 'Goods received (GR)'}</p>
+              <p className="mt-1 text-lg font-bold text-[#0f172a]">{gr.grCount} {lang === 'id' ? 'catatan' : 'records'}</p>
+            </div>
+            <div className="rounded-xl border border-[#e7e2d9] bg-[#fbfaf7] p-3">
+              <p className="text-sm font-bold uppercase text-[#0f172a]/80">{lang === 'id' ? 'Kirim ke outlet (GD)' : 'Outlet dispatches (GD)'}</p>
+              <p className="mt-1 text-lg font-bold text-[#0f172a]">{gr.gdCount} {lang === 'id' ? 'catatan' : 'records'}</p>
+            </div>
+          </div>
+
+          <div className="mt-3 rounded-2xl border border-amber-300 bg-amber-50 px-3.5 py-3" data-testid="gr-insight-banner">
+            <div className="flex items-start gap-2 text-sm text-amber-950">
+              <Sparkles size={18} className="mt-0.5 shrink-0 text-amber-800" aria-hidden="true" />
+              <p className="font-semibold">
+                {lang === 'id'
+                  ? `${gr.openPoCount} PO sedang menunggu pencatatan terima barang (GR) di gudang${gr.discrepancyCount > 0 ? ` — ada ${gr.discrepancyCount} penerimaan yang kurang dari pesanan` : ''}.`
+                  : `${gr.openPoCount} PO(s) are waiting to be recorded as goods receipts (GR) at the warehouse${gr.discrepancyCount > 0 ? ` — ${gr.discrepancyCount} receipt(s) arrived short of the order` : ''}.`}
+              </p>
+            </div>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              {show118Action && (
+                <button type="button" data-testid="gr-quick-partial" disabled={busy}
+                  onClick={() => onSendText(lang === 'id' ? 'Barang PO-2026-118 datang 92 sak dari 100 sak, catat terima barang' : 'Goods for PO-2026-118 arrived 92 sacks of 100 sacks, record the receipt')}
+                  className="min-h-[44px] rounded-xl bg-amber-800 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-amber-900 disabled:opacity-50">
+                  {lang === 'id' ? 'Catat terima sebagian PO-2026-118 (92/100)' : 'Record partial receipt PO-2026-118 (92/100)'}
+                </button>
+              )}
+              {show120Action && (
+                <button type="button" data-testid="gr-quick-full" disabled={busy}
+                  onClick={() => onSendText(lang === 'id' ? 'Catat terima penuh PO-2026-120' : 'Record full receipt PO-2026-120')}
+                  className="min-h-[44px] rounded-xl bg-[#0f766e] px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-[#115e59] disabled:opacity-50">
+                  {lang === 'id' ? 'Catat terima penuh PO-2026-120' : 'Record full receipt PO-2026-120'}
+                </button>
+              )}
+              <button type="button" data-testid="gr-quick-gd" disabled={busy}
+                onClick={() => onSendText(lang === 'id' ? 'Catat kirim 5 sak beras ke Outlet Bintaro' : 'Record dispatch of 5 sacks of rice to Outlet Bintaro')}
+                className="min-h-[44px] rounded-xl border border-[#0f766e] bg-white px-4 py-2 text-sm font-bold text-[#0f766e] transition-colors hover:bg-teal-50 disabled:opacity-50">
+                {lang === 'id' ? 'Catat kirim ke outlet (GD)' : 'Record outlet dispatch (GD)'}
+              </button>
+            </div>
+          </div>
+
+          <h3 className="mt-4 text-base font-bold text-[#0f172a]">{lang === 'id' ? 'Daftar PO Terbuka, Terima Barang (GR), & Kirim Outlet (GD)' : 'Open POs, Goods Receipts (GR), & Outlet Dispatches (GD)'}</h3>
+          <div className="mt-2 overflow-x-auto rounded-2xl border border-[#e7e2d9] bg-white">
+            <table className="w-full min-w-[580px] text-left text-[15px]">
+              <thead className="border-b border-[#e7e2d9] bg-[#fbfaf7] text-sm font-bold uppercase tracking-wide text-[#0f172a]/80">
+                <tr>
+                  <th className="px-3 py-2.5">{lang === 'id' ? 'Dokumen' : 'Document'}</th>
+                  <th className="px-3 py-2.5">{lang === 'id' ? 'Barang & pihak' : 'Item & party'}</th>
+                  <th className="px-3 py-2.5">{lang === 'id' ? 'Jumlah' : 'Quantity'}</th>
+                  <th className="px-3 py-2.5">Status</th>
+                  <th className="px-3 py-2.5">{lang === 'id' ? 'Aksi Kuon' : 'Kuon action'}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#eef2f7]">
+                {gr.rows.map((r) => {
+                  const shortfall = r.orderedQty - r.receivedQty;
+                  const isPartialDoc = r.docType === 'GR' && shortfall > 0;
+                  return (
+                    <tr key={r.docId} data-testid="gr-row" className={r.isNew ? 'bg-teal-100/70' : ''}>
+                      <td className="px-3 py-2.5 align-top">
+                        <span className="font-mono font-bold text-[#0f172a]">{r.docId}</span>
+                        <span className="mt-0.5 block text-sm text-[#0f172a]/80">{docTypeLabel(r.docType)}{r.docType !== 'PO_OPEN' ? ` · ${r.refPo}` : ''}</span>
+                        {r.isNew && (
+                          <span className="mt-1 inline-flex rounded-full bg-[#0f766e] px-2 py-0.5 text-sm font-bold text-white">{newBadge}</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5 align-top">
+                        <span className="font-semibold text-[#0f172a]">{r.itemName}</span>
+                        <span className="mt-0.5 block text-sm text-[#0f172a]/80">{r.counterparty}</span>
+                        {r.note && <span className="mt-0.5 block text-sm text-[#0f172a]/80">{r.note}</span>}
+                      </td>
+                      <td className="px-3 py-2.5 align-top whitespace-nowrap">
+                        <span className="font-bold text-[#0f172a]">{r.qtyLabel}</span>
+                        {isPartialDoc && (
+                          <span className="mt-0.5 block font-bold text-amber-800">−{shortfall} {r.unit}</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5 align-top whitespace-nowrap">
+                        <span className={`inline-flex rounded-full px-2 py-0.5 text-sm font-bold ${statusPill(r.status)}`}>{r.status}</span>
+                      </td>
+                      <td className="px-3 py-2.5 align-top">
+                        {r.docType === 'PO_OPEN' && r.receivedQty === 0 ? (
+                          <button type="button" data-testid="gr-row-action" disabled={busy}
+                            onClick={() => onSendText(r.docId === 'PO-2026-118'
+                              ? (lang === 'id' ? 'Barang PO-2026-118 datang 92 sak dari 100 sak, catat terima barang' : 'Goods for PO-2026-118 arrived 92 sacks of 100 sacks, record the receipt')
+                              : (lang === 'id' ? `Catat terima penuh ${r.docId}` : `Record full receipt ${r.docId}`))}
+                            className="inline-flex min-h-[44px] items-center whitespace-nowrap rounded-full bg-[#0f766e] px-3 py-1.5 text-sm font-bold text-white transition-colors hover:bg-[#115e59] disabled:opacity-50">
+                            {lang === 'id' ? 'Catat GR' : 'Record GR'}
+                          </button>
+                        ) : (
+                          <span className="text-sm text-[#0f172a]/80">{lang === 'id' ? 'Sudah tercatat' : 'Recorded'}</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-2.5 text-sm leading-relaxed text-[#0f172a]/80">
+            {lang === 'id' ? 'Setelah GR/GD disetujui, stok gudang di tabel Permintaan Beli (PR) berubah langsung — coba pindah modulnya.' : 'After a GR/GD is approved, warehouse stock in the Purchase Request (PR) table changes right away — try switching modules.'}
+          </p>
+        </div>
+      </>
+    );
+  }
+
   return (
     <AgenticDetailPanel
       state={state}
@@ -483,6 +766,12 @@ export function AgenticBackOfficeCanvas({
 }
 
 const CONTEXT_PLAIN_LABELS: Record<string, { id: string; en: string }> = {
+  'purchase-request': { id: 'Permintaan Beli (PR)', en: 'Purchase Request (PR)' },
+  'goods-receipt': { id: 'Terima & Kirim Barang (GR/GD)', en: 'Goods Receipt & Dispatch (GR/GD)' },
+  'production-order': { id: 'Produksi Dapur', en: 'Kitchen Production' },
+  'sales-pos': { id: 'Penjualan & Kasir', en: 'Sales & Cashier' },
+  'budget-control': { id: 'Anggaran Bulanan', en: 'Monthly Budget' },
+  'fixed-assets': { id: 'Aset & Peralatan', en: 'Assets & Equipment' },
   'chat-katering': { id: 'Katering', en: 'Catering' },
   'keluhan-toko-online': { id: 'Toko online', en: 'Online store' },
   'reservasi-salon': { id: 'Salon', en: 'Salon' },

@@ -13,19 +13,61 @@ import {
 import { attachSandboxDb, sandboxDbFor, SQL, type SandboxDB, type SandboxSeed } from './db';
 import { generateGroundedTurn, generateGroundedTurnStream, isKuonConfigured, type KuonResponderEnv } from './kuonResponder';
 import {
+  approvalLevelFor,
   buildFoodCostPanel,
   buildGlPanel,
+  buildGrPanel,
+  buildPrPanel,
   buildRfqPanel,
   evaluateFoodCostQuery,
   evaluateGlQuery,
+  evaluateGrQuery,
+  evaluatePrQuery,
   evaluateRfqQuery,
+  seedErpInventory,
   seedFoodCost,
   seedGlJournals,
+  seedGoodsReceipts,
+  seedPurchaseRequests,
   seedRfqQuotes,
+  type ErpInventorySeedRow,
   type FoodCostPanelView,
   type GlPanelView,
+  type GoodsReceiptSeedRow,
+  type GrAction,
+  type GrPanelView,
+  type PrDraftLine,
+  type PrPanelView,
+  type PurchaseRequestSeedRow,
   type RfqPanelView,
 } from './backOfficeData';
+import {
+  buildBudgetPanel,
+  buildFixedAssetsPanel,
+  buildProductionPanel,
+  buildSalesPanel,
+  budgetStatusFor,
+  evaluateBudgetQuery,
+  evaluateFixedAssetQuery,
+  evaluateProductionQuery,
+  evaluateSalesQuery,
+  seedBudgets,
+  seedFixedAssets,
+  seedProductionOrders,
+  seedSalesDaily,
+  type AssetDeprAction,
+  type BudgetPanelView,
+  type BudgetSeedRow,
+  type BudgetTransferAction,
+  type FixedAssetSeedRow,
+  type FixedAssetsPanelView,
+  type ProductionAction,
+  type ProductionOrderSeedRow,
+  type ProductionPanelView,
+  type SalesAction,
+  type SalesDailySeedRow,
+  type SalesPanelView,
+} from './erpSuiteData';
 
 /**
  * Percakapan chat sesi untuk ruang kerja utama /demo-agentic.
@@ -55,7 +97,7 @@ export interface ChatTraceStep {
   tool: string;
   summary: string;
   detail?: unknown;
-  /** Query SQLite sandbox yang benar-benar dijalankan langkah ini. */
+  /** Query basis data sesi yang benar-benar dijalankan langkah ini. */
   sql?: string;
 }
 
@@ -127,7 +169,8 @@ export interface ProductionDayView {
 export const CASE_IDS = [
   'chat-katering', 'keluhan-toko-online', 'reservasi-salon',
   'pengadaan-restoran', 'tutup-buku-gl', 'food-cost-fnb', 'evaluasi-rfq',
-  'ulasan-kedai-kopi', 'tanya-sdm',
+  'ulasan-kedai-kopi', 'tanya-sdm', 'purchase-request', 'goods-receipt',
+  'production-order', 'sales-pos', 'budget-control', 'fixed-assets',
 ] as const;
 export type CaseId = (typeof CASE_IDS)[number];
 export type ChatContext = CaseId | 'all';
@@ -195,6 +238,12 @@ export interface ChatPanelsView {
   gl?: GlPanelView;
   foodCost?: FoodCostPanelView;
   rfq?: RfqPanelView;
+  pr?: PrPanelView;
+  gr?: GrPanelView;
+  production?: ProductionPanelView;
+  sales?: SalesPanelView;
+  budget?: BudgetPanelView;
+  assets?: FixedAssetsPanelView;
 }
 
 export interface ChatSessionView {
@@ -229,7 +278,7 @@ export interface SalonBookingRec {
 
 export interface PendingApprovalState {
   id: string;
-  kind: 'toko-tiket' | 'salon-booking' | 'pengadaan-klarifikasi' | 'ulasan-response' | 'sdm-answer' | 'sdm-hr' | 'katering-tanya' | 'gl-checklist' | 'food-cost-action' | 'rfq-award';
+  kind: 'toko-tiket' | 'salon-booking' | 'pengadaan-klarifikasi' | 'ulasan-response' | 'sdm-answer' | 'sdm-hr' | 'katering-tanya' | 'gl-checklist' | 'food-cost-action' | 'rfq-award' | 'erp-pr' | 'erp-gr' | 'erp-gd' | 'erp-wo' | 'erp-sales' | 'erp-budget' | 'erp-asset-depr';
   scenarioId: CaseId;
   title: Record<Lang, string>;
   text: string;
@@ -243,6 +292,13 @@ export interface PendingApprovalState {
   branch?: string;
   question?: string;
   targetIds?: string[];
+  prItems?: PrDraftLine[];
+  prOutlet?: string;
+  grAction?: GrAction;
+  productionAction?: ProductionAction;
+  salesAction?: SalesAction;
+  budgetAction?: BudgetTransferAction;
+  assetAction?: AssetDeprAction;
 }
 
 export interface ChatSession {
@@ -290,6 +346,18 @@ export interface ChatSession {
   glReviewedIds: string[];
   foodCostReviewedIds: string[];
   rfqSelectedQuoteId: string | null;
+  /** Cadangan memori untuk ERP PR/GR bila SQLite tidak terikat (dbEngine memory). */
+  erpPrCreated: PurchaseRequestSeedRow[];
+  erpGrCreated: GoodsReceiptSeedRow[];
+  erpInventoryDelta: Record<string, number>;
+  erpPoUpdates: Record<string, { receivedQty: number; status: string; note: string }>;
+  /** Cadangan memori 4 modul ERP lanjutan bila SQLite tidak terikat (dbEngine memory). */
+  erpWoCreated: ProductionOrderSeedRow[];
+  erpWoCompleted: string[];
+  erpSalesUpdates: Record<string, { status: string; reconciled: boolean }>;
+  erpBudgetDelta: Record<string, number>;
+  erpBudgetNotes: Record<string, string>;
+  erpAssetPostedIds: string[];
   auditTrail: ChatAuditEntryView[];
   lastIntentKind: string | null;
   /** Engine balasan terakhir sesi ini; kosong = rule-based. */
@@ -664,6 +732,48 @@ export const CONTEXT_META: Record<ChatContext, { title: Record<Lang, string>; gr
       en: 'Ask about work rules. Kuon answers only from the sample guide.',
     },
   },
+  'purchase-request': {
+    title: { id: 'Kuon · Permintaan Beli (PR)', en: 'Kuon · Purchase Request (PR)' },
+    greeting: {
+      id: 'Lihat stok gudang di ERP, lalu minta Kuon siapkan PR. PR baru masuk ERP setelah Anda menyetujuinya.',
+      en: 'See warehouse stock in the ERP, then ask Kuon to prepare a PR. A new PR enters the ERP only after you approve it.',
+    },
+  },
+  'goods-receipt': {
+    title: { id: 'Kuon · Terima & Kirim Barang (GR/GD)', en: 'Kuon · Goods Receipt & Dispatch (GR/GD)' },
+    greeting: {
+      id: 'Catat barang yang datang dan kirim ke outlet lewat Kuon. Stok gudang berubah setelah Anda menyetujuinya.',
+      en: 'Record arriving goods and dispatch to outlets through Kuon. Warehouse stock changes after you approve it.',
+    },
+  },
+  'production-order': {
+    title: { id: 'Kuon · Produksi Dapur (WO)', en: 'Kuon · Kitchen Production (WO)' },
+    greeting: {
+      id: 'Buat perintah produksi dan catat hasilnya lewat Kuon. Bahan gudang dipotong setelah Anda menyetujuinya.',
+      en: 'Create production orders and record their results through Kuon. Warehouse ingredients are deducted after you approve it.',
+    },
+  },
+  'sales-pos': {
+    title: { id: 'Kuon · Penjualan & Kasir (POS)', en: 'Kuon · Sales & POS Recon' },
+    greeting: {
+      id: 'Cek selisih setoran kas dan void tiap shift cabang. Shift ditandai beres setelah Anda menyetujuinya.',
+      en: 'Check cash deposit variances and voids for each branch shift. A shift is marked done after you approve it.',
+    },
+  },
+  'budget-control': {
+    title: { id: 'Kuon · Anggaran & Realisasi', en: 'Kuon · Budget & Transfer' },
+    greeting: {
+      id: 'Lihat pos anggaran yang hampir habis atau melebihi batas, lalu geser anggarannya lewat Kuon setelah Anda setuju.',
+      en: 'See budget lines that are almost out or over the limit, then move budget through Kuon after you approve it.',
+    },
+  },
+  'fixed-assets': {
+    title: { id: 'Kuon · Aset Tetap & Penyusutan', en: 'Kuon · Fixed Assets & Depreciation' },
+    greeting: {
+      id: 'Hitung penyusutan bulanan aset dan siapkan jurnalnya lewat Kuon. Nilai buku berubah setelah Anda menyetujuinya.',
+      en: 'Calculate monthly asset depreciation and prepare its journal through Kuon. Book values change after you approve it.',
+    },
+  },
 };
 
 interface ApprovalGrant {
@@ -760,6 +870,16 @@ export class ChatSessions {
       glReviewedIds: [],
       foodCostReviewedIds: [],
       rfqSelectedQuoteId: null,
+      erpPrCreated: [],
+      erpGrCreated: [],
+      erpInventoryDelta: {},
+      erpPoUpdates: {},
+      erpWoCreated: [],
+      erpWoCompleted: [],
+      erpSalesUpdates: {},
+      erpBudgetDelta: {},
+      erpBudgetNotes: {},
+      erpAssetPostedIds: [],
       auditTrail: [],
       lastIntentKind: null,
     };
@@ -824,6 +944,16 @@ export class ChatSessions {
     s.glReviewedIds = [];
     s.foodCostReviewedIds = [];
     s.rfqSelectedQuoteId = null;
+    s.erpPrCreated = [];
+    s.erpGrCreated = [];
+    s.erpInventoryDelta = {};
+    s.erpPoUpdates = {};
+    s.erpWoCreated = [];
+    s.erpWoCompleted = [];
+    s.erpSalesUpdates = {};
+    s.erpBudgetDelta = {};
+    s.erpBudgetNotes = {};
+    s.erpAssetPostedIds = [];
     s.auditTrail = [];
     s.lastIntentKind = null;
     s.engine = undefined;
@@ -870,6 +1000,16 @@ export class ChatSessions {
         glReviewedIds: Array.isArray(s.glReviewedIds) ? s.glReviewedIds : [],
         foodCostReviewedIds: Array.isArray(s.foodCostReviewedIds) ? s.foodCostReviewedIds : [],
         rfqSelectedQuoteId: s.rfqSelectedQuoteId ?? null,
+        erpPrCreated: Array.isArray(s.erpPrCreated) ? s.erpPrCreated : [],
+        erpGrCreated: Array.isArray(s.erpGrCreated) ? s.erpGrCreated : [],
+        erpInventoryDelta: s.erpInventoryDelta && typeof s.erpInventoryDelta === 'object' ? s.erpInventoryDelta : {},
+        erpPoUpdates: s.erpPoUpdates && typeof s.erpPoUpdates === 'object' ? s.erpPoUpdates : {},
+        erpWoCreated: Array.isArray(s.erpWoCreated) ? s.erpWoCreated : [],
+        erpWoCompleted: Array.isArray(s.erpWoCompleted) ? s.erpWoCompleted : [],
+        erpSalesUpdates: s.erpSalesUpdates && typeof s.erpSalesUpdates === 'object' ? s.erpSalesUpdates : {},
+        erpBudgetDelta: s.erpBudgetDelta && typeof s.erpBudgetDelta === 'object' ? s.erpBudgetDelta : {},
+        erpBudgetNotes: s.erpBudgetNotes && typeof s.erpBudgetNotes === 'object' ? s.erpBudgetNotes : {},
+        erpAssetPostedIds: Array.isArray(s.erpAssetPostedIds) ? s.erpAssetPostedIds : [],
         auditTrail: Array.isArray(s.auditTrail) ? s.auditTrail : [],
         offeredActions: new Map(s.offeredActions ?? []),
         paused: new Map(s.paused ?? []) as ChatSession['paused'],
@@ -1110,6 +1250,54 @@ export function computeCases(session: ChatSession): CaseFactView[] {
       } : { id: 'Data contoh belum terbaca', en: 'Sample data unavailable' },
     },
     {
+      id: 'purchase-request',
+      title: { id: 'Permintaan Beli (PR)', en: 'Purchase Request (PR)' },
+      fact: {
+        id: '3 bahan di bawah batas aman di Gudang Pusat — Kuon siapkan draf PR, Anda setujui dulu sebelum masuk ERP',
+        en: '3 items below the safe limit at the central warehouse — Kuon prepares a PR draft, you approve it before it enters the ERP',
+      },
+    },
+    {
+      id: 'goods-receipt',
+      title: { id: 'Terima & Kirim Barang (GR/GD)', en: 'Goods Receipt & Dispatch (GR/GD)' },
+      fact: {
+        id: '2 PO menunggu barang datang — catat terima barang dan kirim ke outlet lewat Kuon, stok berubah setelah Anda setuju',
+        en: '2 POs waiting for goods — record receipts and outlet dispatches through Kuon, stock changes after you approve',
+      },
+    },
+    {
+      id: 'production-order',
+      title: { id: 'Produksi Dapur (WO)', en: 'Kitchen Production (WO)' },
+      fact: {
+        id: 'Ada perintah yang terjadwal dan yang menunggu bahan — buat perintah baru dan bahan gudang dipotong setelah Anda setuju',
+        en: 'A scheduled order and one waiting for ingredients — create a new order and warehouse ingredients are deducted after you approve',
+      },
+    },
+    {
+      id: 'sales-pos',
+      title: { id: 'Penjualan & Kasir (POS)', en: 'Sales & POS Recon' },
+      fact: {
+        id: 'Selisih kas terbesar Rp480.000 di Outlet Sudirman dengan 9 void — cek shiftnya sebelum dinyatakan beres',
+        en: 'Largest cash variance Rp480,000 at Outlet Sudirman with 9 voids — check its shift before marking it done',
+      },
+    },
+    {
+      id: 'budget-control',
+      title: { id: 'Anggaran & Realisasi', en: 'Budget & Transfer' },
+      fact: {
+        id: 'Pemeliharaan & Servis Dapur sudah 112,5% terpakai — geser anggaran dari pos yang masih punya sisa setelah Anda setuju',
+        en: 'Kitchen Maintenance & Service is already 112.5% spent — move budget from a line with room left after you approve',
+      },
+    },
+    {
+      id: 'fixed-assets',
+      title: { id: 'Aset Tetap & Penyusutan', en: 'Fixed Assets & Depreciation' },
+      fact: {
+        id: 'Penyusutan Mei 2026 empat aset total Rp4.000.000 dan dua aset perlu servis — posting jurnalnya setelah Anda setuju',
+        en: 'May 2026 depreciation for four assets totals Rp4,000,000 and two assets need servicing — post its journal after you approve',
+      },
+    },
+    {
       id: 'tutup-buku-gl',
       title: { id: 'Rapikan pembukuan akhir bulan', en: 'Tidy up the month-end books' },
       fact: {
@@ -1153,6 +1341,108 @@ export function computeCases(session: ChatSession): CaseFactView[] {
       } : { id: 'Data contoh belum terbaca', en: 'Sample data unavailable' },
     },
   ];
+}
+
+/** Stok gudang ERP sesi ini: dari SQLite bila terikat, selain itu seed + perubahan memori sesi. */
+function erpInventoryFor(session: ChatSession, store?: Store | null): ErpInventorySeedRow[] {
+  const db = resolveSandboxDb(session, store ?? null);
+  if (db) {
+    try { const rows = db.listErpInventory(session.id); if (rows.length > 0) return rows; } catch { /* jatuh ke seed */ }
+    return seedErpInventory();
+  }
+  const delta = session.erpInventoryDelta ?? {};
+  return seedErpInventory().map((r) => ({ ...r, stockQty: r.stockQty + (delta[r.sku] ?? 0) }));
+}
+
+function purchaseRequestsFor(session: ChatSession, store?: Store | null): PurchaseRequestSeedRow[] {
+  const db = resolveSandboxDb(session, store ?? null);
+  if (db) {
+    try { const rows = db.listPurchaseRequests(session.id); if (rows.length > 0) return rows; } catch { /* jatuh ke seed */ }
+    return [...seedPurchaseRequests(), ...(session.erpPrCreated ?? [])];
+  }
+  return [...seedPurchaseRequests(), ...(session.erpPrCreated ?? [])];
+}
+
+function goodsReceiptsFor(session: ChatSession, store?: Store | null): GoodsReceiptSeedRow[] {
+  const db = resolveSandboxDb(session, store ?? null);
+  let base: GoodsReceiptSeedRow[];
+  if (db) {
+    try { const rows = db.listGoodsReceipts(session.id); base = rows.length > 0 ? rows : [...seedGoodsReceipts(), ...(session.erpGrCreated ?? [])]; }
+    catch { base = [...seedGoodsReceipts(), ...(session.erpGrCreated ?? [])]; }
+  } else {
+    base = [...seedGoodsReceipts(), ...(session.erpGrCreated ?? [])];
+  }
+  if (db) return base;
+  const updates = session.erpPoUpdates ?? {};
+  return base.map((r) => {
+    const upd = updates[r.docId];
+    return upd ? { ...r, receivedQty: upd.receivedQty, status: upd.status, note: upd.note } : r;
+  });
+}
+
+/** Perintah produksi sesi ini: dari tabel sesi bila terikat, selain itu seed + perubahan memori sesi. */
+function productionOrdersFor(session: ChatSession, store?: Store | null): ProductionOrderSeedRow[] {
+  const db = resolveSandboxDb(session, store ?? null);
+  if (db) {
+    try { const rows = db.listProductionOrders(session.id); if (rows.length > 0) return rows; } catch { /* jatuh ke seed */ }
+    return [...seedProductionOrders(), ...(session.erpWoCreated ?? [])];
+  }
+  const completed = new Set(session.erpWoCompleted ?? []);
+  const base = [...seedProductionOrders(), ...(session.erpWoCreated ?? [])];
+  return base.map((r) => (completed.has(r.woId) ? { ...r, status: 'Selesai diproduksi', isNew: true } : r));
+}
+
+function salesFor(session: ChatSession, store?: Store | null): SalesDailySeedRow[] {
+  const db = resolveSandboxDb(session, store ?? null);
+  if (db) {
+    try { const rows = db.listSalesDaily(session.id); if (rows.length > 0) return rows; } catch { /* jatuh ke seed */ }
+    return seedSalesDaily();
+  }
+  const updates = session.erpSalesUpdates ?? {};
+  return seedSalesDaily().map((r) => {
+    const upd = updates[r.shiftId];
+    return upd ? { ...r, status: upd.status, reconciled: upd.reconciled } : r;
+  });
+}
+
+function budgetsFor(session: ChatSession, store?: Store | null): BudgetSeedRow[] {
+  const db = resolveSandboxDb(session, store ?? null);
+  if (db) {
+    try { const rows = db.listBudgets(session.id); if (rows.length > 0) return rows; } catch { /* jatuh ke seed */ }
+    return seedBudgets();
+  }
+  const delta = session.erpBudgetDelta ?? {};
+  const notes = session.erpBudgetNotes ?? {};
+  return seedBudgets().map((r) => {
+    const allocatedIdr = r.allocatedIdr + (delta[r.budgetId] ?? 0);
+    return {
+      ...r, allocatedIdr,
+      status: budgetStatusFor(allocatedIdr, r.spentIdr),
+      lastTransferNote: notes[r.budgetId] ?? r.lastTransferNote,
+    };
+  });
+}
+
+function fixedAssetsFor(session: ChatSession, store?: Store | null): FixedAssetSeedRow[] {
+  const db = resolveSandboxDb(session, store ?? null);
+  if (db) {
+    try { const rows = db.listFixedAssets(session.id); if (rows.length > 0) return rows; } catch { /* jatuh ke seed */ }
+    return seedFixedAssets();
+  }
+  const posted = new Set(session.erpAssetPostedIds ?? []);
+  return seedFixedAssets().map((r) => (posted.has(r.assetId)
+    ? { ...r, deprPosted: true, bookValueIdr: Math.max(0, r.bookValueIdr - r.monthlyDeprIdr) }
+    : r));
+}
+
+function nextSequentialId(ids: string[], prefix: string): string {
+  let max = 0;
+  for (const id of ids) {
+    if (!id.startsWith(prefix)) continue;
+    const n = Number(id.slice(prefix.length));
+    if (Number.isInteger(n) && n > max) max = n;
+  }
+  return `${prefix}${String(max + 1).padStart(3, '0')}`;
 }
 
 export function computePanels(session: ChatSession): ChatPanelsView {
@@ -1238,6 +1528,12 @@ export function computePanels(session: ChatSession): ChatPanelsView {
   panels.gl = buildGlPanel(glRows, session.glReviewedIds ?? []);
   panels.foodCost = buildFoodCostPanel(fcRows, session.foodCostReviewedIds ?? []);
   panels.rfq = buildRfqPanel(rfqRows, session.rfqSelectedQuoteId ?? null);
+  panels.pr = buildPrPanel(erpInventoryFor(session), purchaseRequestsFor(session));
+  panels.gr = buildGrPanel(goodsReceiptsFor(session));
+  panels.production = buildProductionPanel(productionOrdersFor(session));
+  panels.sales = buildSalesPanel(salesFor(session));
+  panels.budget = buildBudgetPanel(budgetsFor(session));
+  panels.assets = buildFixedAssetsPanel(fixedAssetsFor(session));
   return panels;
 }
 
@@ -1399,6 +1695,69 @@ export function computeRecommendations(session: ChatSession, lang: Lang): Recomm
         }
       });
       return out.slice(0, 3);
+    }
+    if (caseId === 'purchase-request') {
+      return [
+        rec('pr-bulk', caseId, 'pr:bulk',
+          ll('Siapkan draf PR untuk semua bahan yang stoknya menipis', 'Prepare a PR draft for all low-stock items'),
+          ll('Kuon hitung jumlah tambahan sampai batas aman dari stok Gudang Pusat di ERP, lalu siapkan draf PR-nya.', 'Kuon calculates the top-up to the safe limit from central warehouse stock in the ERP, then prepares the PR draft.')),
+        rec('pr-beras', caseId, 'pr:single:SKU-BRS-25:20',
+          ll('Buat PR Beras Pandan Wangi 20 sak untuk Outlet Sudirman', 'Create a PR for Pandan Wangi Rice 20 sacks for Outlet Sudirman'),
+          ll('Total Rp7.700.000 — dalam batas ACC Manajer Operasional.', 'Total Rp7,700,000 — within the Operations Manager limit.')),
+      ];
+    }
+    if (caseId === 'goods-receipt') {
+      return [
+        rec('gr-partial', caseId, 'gr:partial:PO-2026-118:92',
+          ll('Catat terima sebagian PO-2026-118 (92/100 sak)', 'Record partial receipt PO-2026-118 (92/100 sacks)'),
+          ll('Datang 92 dari 100 sak — selisih 8 sak ditahan dan stok gudang bertambah setelah Anda setuju.', 'Arrived 92 of 100 sacks — the 8-sack gap is held and warehouse stock rises after you approve.')),
+        rec('gr-full', caseId, 'gr:full:PO-2026-120',
+          ll('Catat terima penuh PO-2026-120 (25 jerigen)', 'Record full receipt PO-2026-120 (25 jerrycans)'),
+          ll('Minyak Goreng masuk penuh — stok gudang bertambah setelah Anda setuju.', 'Cooking Oil arrives in full — warehouse stock rises after you approve.')),
+        rec('gd-beras', caseId, 'gd:dispatch:SKU-BRS-25:5:Outlet%20Bintaro',
+          ll('Catat kirim 5 sak beras ke Outlet Bintaro', 'Record dispatch of 5 sacks of rice to Outlet Bintaro'),
+          ll('Cek stok gudang dulu — pengiriman ditahan bila jumlahnya melebihi stok.', 'Warehouse stock is checked first — dispatch is held if it exceeds stock.')),
+      ];
+    }
+    if (caseId === 'production-order') {
+      return [
+        rec('wo-create-150', caseId, 'wo:create',
+          ll('Buat perintah produksi 150 porsi Nasi Liwet untuk Dapur Pusat', 'Create a production order for 150 portions of Nasi Liwet for the central kitchen'),
+          ll('Butuh 3 sak beras — stok gudang 8 sak, jadi sisa 5 sak setelah bahannya dipotong.', 'Needs 3 sacks of rice — warehouse stock is 8 sacks, leaving 5 sacks after the ingredient is deducted.')),
+        rec('wo-complete-033', caseId, 'wo:complete:WO-2026-033',
+          ll('Catat hasil produksi WO-2026-033 selesai', 'Record production result WO-2026-033 as done'),
+          ll('Nasi Liwet 100 porsi yang terjadwal — bahan berasnya dipotong setelah Anda setuju.', 'Scheduled Nasi Liwet 100 portions — its rice ingredient is deducted after you approve.')),
+      ];
+    }
+    if (caseId === 'sales-pos') {
+      return [
+        rec('sales-audit-all', caseId, 'sales:audit',
+          ll('Cek selisih penjualan & kasir semua cabang', 'Check sales and cashier variances at all branches'),
+          ll('Total POS semua cabang dan selisih kas tiap shift — yang terbesar di Outlet Sudirman.', 'Total POS across all branches and each shift\'s cash variance — the largest is at Outlet Sudirman.')),
+        rec('sales-audit-201', caseId, 'sales:shift:SHF-2026-201',
+          ll('Audit shift SHF-2026-201 Outlet Sudirman', 'Audit shift SHF-2026-201 Outlet Sudirman'),
+          ll('Selisih kas Rp480.000 dengan 9 void — tahan shiftnya untuk dicek kasirnya.', 'Cash variance Rp480,000 with 9 voids — hold the shift for cashier verification.')),
+      ];
+    }
+    if (caseId === 'budget-control') {
+      return [
+        rec('budget-alerts', caseId, 'budget:alerts',
+          ll('Pos anggaran mana yang hampir habis atau melebihi batas?', 'Which budget lines are almost out or over the limit?'),
+          ll('Pemeliharaan & Servis Dapur 112,5% dan Bahan Baku Utama 93% — keduanya perlu diperhatikan.', 'Kitchen Maintenance & Service at 112.5% and Main Ingredients at 93% — both need attention.')),
+        rec('budget-transfer-5jt', caseId, 'budget:transfer',
+          ll('Geser anggaran Rp5.000.000 dari Promosi & Iklan ke Pemeliharaan & Servis Dapur', 'Move Rp5,000,000 from Promotion & Ads to Kitchen Maintenance & Service'),
+          ll('Promosi & Iklan masih punya sisa Rp14.000.000 — setelah digeser, Servis Dapur kembali aman.', 'Promotion & Ads still has Rp14,000,000 left — after the move, Kitchen Service is safe again.')),
+      ];
+    }
+    if (caseId === 'fixed-assets') {
+      return [
+        rec('asset-depr-may', caseId, 'asset:depr',
+          ll('Hitung & siapkan jurnal penyusutan aset bulan Mei 2026', 'Calculate & prepare the May 2026 asset depreciation journal'),
+          ll('Empat aset, total penyusutan Rp4.000.000 — postingnya menunggu persetujuan Anda.', 'Four assets, total depreciation Rp4,000,000 — posting it waits for your approval.')),
+        rec('asset-service', caseId, 'asset:service',
+          ll('Aset mana yang perlu servis?', 'Which assets need servicing?'),
+          ll('AST-002 Chiller Dapur dan AST-004 Motor Box — jadwal servisnya diatur terpisah.', 'AST-002 kitchen chiller and AST-004 box motorcycle — their service schedules are arranged separately.')),
+      ];
     }
     // katering
     const out: RecommendationView[] = [];
@@ -1697,6 +2056,48 @@ function computeContextualSuggestions(session: ChatSession): string[] {
       L(session.lang, 'Bandingkan semua 4 penawaran', 'Compare all 4 offers'),
       L(session.lang, 'Evaluasi PT Mitra Box Nusantara', 'Evaluate PT Mitra Box Nusantara'),
       L(session.lang, 'Kenapa UD Sentosa Pack ditolak?', 'Why is UD Sentosa Pack rejected?'),
+    ];
+  }
+  if (ctx === 'purchase-request') {
+    return [
+      L(session.lang, 'Stok apa saja yang menipis?', 'Which items are running low?'),
+      L(session.lang, 'Buatkan PR untuk semua bahan yang stoknya menipis', 'Create a PR for all low-stock items'),
+      L(session.lang, 'Cek daftar PR sekarang', 'Check the PR list now'),
+    ];
+  }
+  if (ctx === 'goods-receipt') {
+    return [
+      L(session.lang, 'Catat terima sebagian PO-2026-118 (92/100)', 'Record partial receipt PO-2026-118 (92/100)'),
+      L(session.lang, 'Catat terima penuh PO-2026-120', 'Record full receipt PO-2026-120'),
+      L(session.lang, 'Catat kirim 5 sak beras ke Outlet Bintaro', 'Record dispatch of 5 sacks of rice to Outlet Bintaro'),
+    ];
+  }
+  if (ctx === 'production-order') {
+    return [
+      L(session.lang, 'Buat perintah produksi 150 porsi Nasi Liwet untuk Dapur Pusat', 'Create a production order for 150 portions of Nasi Liwet for the central kitchen'),
+      L(session.lang, 'Catat hasil produksi WO-2026-033 selesai', 'Record production result WO-2026-033 as done'),
+      L(session.lang, 'Buat perintah produksi 40 kg Ayam Ungkep untuk Dapur Pusat', 'Create a production order for 40 kg of Ayam Ungkep for the central kitchen'),
+    ];
+  }
+  if (ctx === 'sales-pos') {
+    return [
+      L(session.lang, 'Cek selisih penjualan & kasir semua cabang', 'Check sales and cashier variances at all branches'),
+      L(session.lang, 'Audit shift SHF-2026-201 Outlet Sudirman', 'Audit shift SHF-2026-201 Outlet Sudirman'),
+      L(session.lang, 'Tutup shift Outlet Kemang SHF-2026-202', 'Close the Outlet Kemang shift SHF-2026-202'),
+    ];
+  }
+  if (ctx === 'budget-control') {
+    return [
+      L(session.lang, 'Pos anggaran mana yang hampir habis atau melebihi batas?', 'Which budget lines are almost out or over the limit?'),
+      L(session.lang, 'Geser anggaran Rp5.000.000 dari Promosi & Iklan ke Pemeliharaan & Servis Dapur', 'Move Rp5,000,000 from Promotion & Ads to Kitchen Maintenance & Service'),
+      L(session.lang, 'Relokasi Rp6.000.000 dari Pemasaran ke Bahan Baku Utama', 'Reallocate Rp6,000,000 from Marketing to Main Ingredients'),
+    ];
+  }
+  if (ctx === 'fixed-assets') {
+    return [
+      L(session.lang, 'Hitung & siapkan jurnal penyusutan aset bulan Mei 2026', 'Calculate & prepare the May 2026 asset depreciation journal'),
+      L(session.lang, 'Aset mana yang perlu servis?', 'Which assets need servicing?'),
+      L(session.lang, 'Cek aset AST-002 Chiller Dapur 4 Pintu', 'Check asset AST-002 Chiller Dapur 4 Pintu'),
     ];
   }
   // Global exploratory ('all'): 3 fresh session-aware chips across cases.
@@ -2314,6 +2715,220 @@ function doRfqQuery(session: ChatSession, store: Store, queryText: string): void
   else chips(session, res.suggestions);
 }
 
+function doPrQuery(session: ChatSession, store: Store, queryText: string): void {
+  focusCase(session, 'purchase-request');
+  session.lastIntentKind = 'pr';
+  const db = resolveSandboxDb(session, store);
+  const inventory = erpInventoryFor(session, store);
+  const requests = purchaseRequestsFor(session, store);
+  const res = evaluatePrQuery(inventory, requests, queryText, session.lang);
+  if (res.prItems && res.draftText && res.draftTitle && res.approveLabel) {
+    newPending(session, {
+      kind: 'erp-pr',
+      scenarioId: 'purchase-request',
+      title: { id: res.draftTitle, en: res.draftTitle },
+      text: res.draftText,
+      approveLabel: { id: res.approveLabel, en: res.approveLabel },
+      targetIds: res.targetIds,
+      prItems: res.prItems,
+      prOutlet: res.prOutlet,
+    });
+  }
+  pushAssistant(session, res.text, [{
+    tool: 'cek_pr_erp',
+    sql: db ? SQL.purchaseRequestsBySession : undefined,
+    summary: L(
+      session.lang,
+      res.prItems
+        ? `Membaca stok gudang dan daftar PR di ERP untuk menyiapkan draf PR (${res.prItems.length} bahan).`
+        : `Membaca stok gudang dan daftar PR di ERP sesi ini.`,
+      res.prItems
+        ? `Read warehouse stock and the PR list in the ERP to prepare a PR draft (${res.prItems.length} items).`
+        : `Read warehouse stock and the PR list in this session's ERP.`,
+    ),
+    detail: res.detail,
+  }]);
+  if (session.pendingApproval) session.suggestionsManual = false;
+  else chips(session, res.suggestions);
+}
+
+function doGrQuery(session: ChatSession, store: Store, queryText: string): void {
+  focusCase(session, 'goods-receipt');
+  session.lastIntentKind = 'gr';
+  const db = resolveSandboxDb(session, store);
+  const rows = goodsReceiptsFor(session, store);
+  const inventory = erpInventoryFor(session, store);
+  const res = evaluateGrQuery(rows, inventory, queryText, session.lang);
+  if (res.grAction && res.draftText && res.draftTitle && res.approveLabel) {
+    newPending(session, {
+      kind: res.grAction.type === 'gd' ? 'erp-gd' : 'erp-gr',
+      scenarioId: 'goods-receipt',
+      title: { id: res.draftTitle, en: res.draftTitle },
+      text: res.draftText,
+      approveLabel: { id: res.approveLabel, en: res.approveLabel },
+      targetIds: res.targetIds,
+      grAction: res.grAction,
+    });
+  }
+  pushAssistant(session, res.text, [{
+    tool: res.grAction?.type === 'gd' ? 'cek_kirim_gudang' : 'cek_terima_barang',
+    sql: db ? SQL.goodsReceiptsBySession : undefined,
+    summary: L(
+      session.lang,
+      res.grAction
+        ? `Membaca PO terbuka dan stok gudang di ERP untuk menyiapkan pencatatan ${res.grAction.type === 'gd' ? 'kirim barang' : 'terima barang'}.`
+        : `Membaca PO terbuka dan stok gudang di ERP sesi ini.`,
+      res.grAction
+        ? `Read open POs and warehouse stock in the ERP to prepare a ${res.grAction.type === 'gd' ? 'dispatch' : 'goods receipt'} record.`
+        : `Read open POs and warehouse stock in this session's ERP.`,
+    ),
+    detail: res.detail,
+  }]);
+  if (session.pendingApproval) session.suggestionsManual = false;
+  else chips(session, res.suggestions);
+}
+
+function doProductionQuery(session: ChatSession, store: Store, queryText: string): void {
+  focusCase(session, 'production-order');
+  session.lastIntentKind = 'wo';
+  const db = resolveSandboxDb(session, store);
+  const rows = productionOrdersFor(session, store);
+  const inventory = erpInventoryFor(session, store);
+  const res = evaluateProductionQuery(rows, inventory, queryText, session.lang);
+  if (res.productionAction && res.draftText && res.draftTitle && res.approveLabel) {
+    newPending(session, {
+      kind: 'erp-wo',
+      scenarioId: 'production-order',
+      title: { id: res.draftTitle, en: res.draftTitle },
+      text: res.draftText,
+      approveLabel: { id: res.approveLabel, en: res.approveLabel },
+      targetIds: res.targetIds,
+      productionAction: res.productionAction,
+    });
+  }
+  pushAssistant(session, res.text, [{
+    tool: 'cek_perintah_produksi',
+    sql: db ? SQL.productionOrdersBySession : undefined,
+    summary: L(
+      session.lang,
+      res.productionAction
+        ? 'Membaca perintah produksi dan stok bahan utama di ERP untuk menyiapkan usulan produksi.'
+        : 'Membaca perintah produksi dan stok bahan utama di ERP sesi ini.',
+      res.productionAction
+        ? 'Read production orders and main ingredient stock in the ERP to prepare the production proposal.'
+        : 'Read production orders and main ingredient stock in this session\'s ERP.',
+    ),
+    detail: res.detail,
+  }]);
+  if (session.pendingApproval) session.suggestionsManual = false;
+  else chips(session, res.suggestions);
+}
+
+function doSalesQuery(session: ChatSession, store: Store, queryText: string): void {
+  focusCase(session, 'sales-pos');
+  session.lastIntentKind = 'sales';
+  const db = resolveSandboxDb(session, store);
+  const rows = salesFor(session, store);
+  const res = evaluateSalesQuery(rows, queryText, session.lang);
+  if (res.salesAction && res.draftText && res.draftTitle && res.approveLabel) {
+    newPending(session, {
+      kind: 'erp-sales',
+      scenarioId: 'sales-pos',
+      title: { id: res.draftTitle, en: res.draftTitle },
+      text: res.draftText,
+      approveLabel: { id: res.approveLabel, en: res.approveLabel },
+      targetIds: res.targetIds,
+      salesAction: res.salesAction,
+    });
+  }
+  pushAssistant(session, res.text, [{
+    tool: 'cek_shift_pos',
+    sql: db ? SQL.salesBySession : undefined,
+    summary: L(
+      session.lang,
+      res.salesAction
+        ? 'Membaca shift penjualan, setoran kas, QRIS, dan void di ERP untuk menyiapkan rekonsiliasi.'
+        : 'Membaca shift penjualan, setoran kas, QRIS, dan void di ERP sesi ini.',
+      res.salesAction
+        ? 'Read sales shifts, cash deposits, QRIS, and voids in the ERP to prepare the reconciliation.'
+        : 'Read sales shifts, cash deposits, QRIS, and voids in this session\'s ERP.',
+    ),
+    detail: res.detail,
+  }]);
+  if (session.pendingApproval) session.suggestionsManual = false;
+  else chips(session, res.suggestions);
+}
+
+function doBudgetQuery(session: ChatSession, store: Store, queryText: string): void {
+  focusCase(session, 'budget-control');
+  session.lastIntentKind = 'budget';
+  const db = resolveSandboxDb(session, store);
+  const rows = budgetsFor(session, store);
+  const res = evaluateBudgetQuery(rows, queryText, session.lang);
+  if (res.budgetAction && res.draftText && res.draftTitle && res.approveLabel) {
+    newPending(session, {
+      kind: 'erp-budget',
+      scenarioId: 'budget-control',
+      title: { id: res.draftTitle, en: res.draftTitle },
+      text: res.draftText,
+      approveLabel: { id: res.approveLabel, en: res.approveLabel },
+      targetIds: res.targetIds,
+      budgetAction: res.budgetAction,
+    });
+  }
+  pushAssistant(session, res.text, [{
+    tool: 'cek_anggaran',
+    sql: db ? SQL.budgetsBySession : undefined,
+    summary: L(
+      session.lang,
+      res.budgetAction
+        ? 'Membaca alokasi dan realisasi anggaran di ERP untuk menyiapkan geser anggaran.'
+        : 'Membaca alokasi dan realisasi anggaran di ERP sesi ini.',
+      res.budgetAction
+        ? 'Read budget allocations and spending in the ERP to prepare the budget move.'
+        : 'Read budget allocations and spending in this session\'s ERP.',
+    ),
+    detail: res.detail,
+  }]);
+  if (session.pendingApproval) session.suggestionsManual = false;
+  else chips(session, res.suggestions);
+}
+
+function doFixedAssetQuery(session: ChatSession, store: Store, queryText: string): void {
+  focusCase(session, 'fixed-assets');
+  session.lastIntentKind = 'asset';
+  const db = resolveSandboxDb(session, store);
+  const rows = fixedAssetsFor(session, store);
+  const res = evaluateFixedAssetQuery(rows, queryText, session.lang);
+  if (res.assetAction && res.draftText && res.draftTitle && res.approveLabel) {
+    newPending(session, {
+      kind: 'erp-asset-depr',
+      scenarioId: 'fixed-assets',
+      title: { id: res.draftTitle, en: res.draftTitle },
+      text: res.draftText,
+      approveLabel: { id: res.approveLabel, en: res.approveLabel },
+      targetIds: res.targetIds,
+      assetAction: res.assetAction,
+    });
+  }
+  pushAssistant(session, res.text, [{
+    tool: 'cek_aset_penyusutan',
+    sql: db ? SQL.fixedAssetsBySession : undefined,
+    summary: L(
+      session.lang,
+      res.assetAction
+        ? 'Membaca aset tetap dan penyusutan bulanannya di ERP untuk menyiapkan jurnal penyusutan.'
+        : 'Membaca aset tetap dan penyusutan bulanannya di ERP sesi ini.',
+      res.assetAction
+        ? 'Read fixed assets and their monthly depreciation in the ERP to prepare the depreciation journal.'
+        : 'Read fixed assets and their monthly depreciation in this session\'s ERP.',
+    ),
+    detail: res.detail,
+  }]);
+  if (session.pendingApproval) session.suggestionsManual = false;
+  else chips(session, res.suggestions);
+}
+
 function doSdmQuestion(session: ChatSession, store: Store, question: string, index?: number): void {
   const sdm = sdmDataset();
   session.lastIntentKind = 'sdm';
@@ -2457,6 +3072,66 @@ export function executeChatAction(session: ChatSession, store: Store, actionId: 
       doRfqQuery(session, store, 'Bandingkan semua penawaran pemasok');
     } else if (ns === 'rfq' && verb === 'check') {
       doRfqQuery(session, store, `Evaluasi penawaran ${rest}`);
+    } else if (ns === 'pr' && verb === 'bulk') {
+      doPrQuery(session, store, session.lang === 'id' ? 'Buatkan PR untuk semua bahan yang stoknya menipis' : 'Create a PR for all low-stock items');
+    } else if (ns === 'pr' && verb === 'single') {
+      const parts = rest.split(':');
+      const sku = parts[0] ?? '';
+      const qty = Number(parts[1] ?? NaN);
+      const item = erpInventoryFor(session, store).find((r) => r.sku === sku);
+      if (!item) pushAssistant(session, L(session.lang, 'Bahan itu tidak ditemukan di stok gudang ERP.', 'That item was not found in ERP warehouse stock.'));
+      else doPrQuery(session, store, session.lang === 'id'
+        ? `Buat PR ${item.itemName} ${Number.isInteger(qty) && qty >= 1 ? qty : item.minStock - item.stockQty} ${item.unit} untuk Outlet Sudirman`
+        : `Create a PR for ${item.itemName} ${Number.isInteger(qty) && qty >= 1 ? qty : item.minStock - item.stockQty} ${item.unit} for Outlet Sudirman`);
+    } else if (ns === 'gr' && verb === 'partial') {
+      const parts = rest.split(':');
+      const poId = parts[0] ?? '';
+      const qty = Number(parts[1] ?? NaN);
+      doGrQuery(session, store, session.lang === 'id'
+        ? `Catat terima sebagian ${poId} (${Number.isInteger(qty) ? qty : 0} dari 100)`
+        : `Record partial receipt ${poId} (${Number.isInteger(qty) ? qty : 0} of 100)`);
+    } else if (ns === 'gr' && verb === 'full') {
+      doGrQuery(session, store, session.lang === 'id' ? `Catat terima penuh ${rest}` : `Record full receipt ${rest}`);
+    } else if (ns === 'gd' && verb === 'dispatch') {
+      const parts = rest.split(':');
+      const sku = parts[0] ?? '';
+      const qty = Number(parts[1] ?? NaN);
+      const outlet = decodeURIComponent(parts.slice(2).join(':') || 'Outlet Bintaro');
+      const item = erpInventoryFor(session, store).find((r) => r.sku === sku);
+      if (!item) pushAssistant(session, L(session.lang, 'Bahan itu tidak ditemukan di stok gudang ERP.', 'That item was not found in ERP warehouse stock.'));
+      else doGrQuery(session, store, session.lang === 'id'
+        ? `Catat kirim ${Number.isInteger(qty) && qty >= 1 ? qty : 0} ${item.unit} ${item.itemName} ke ${outlet}`
+        : `Record dispatch of ${Number.isInteger(qty) && qty >= 1 ? qty : 0} ${item.unit} of ${item.itemName} to ${outlet}`);
+    } else if (ns === 'wo' && verb === 'create') {
+      doProductionQuery(session, store, session.lang === 'id'
+        ? 'Buat perintah produksi 150 porsi Nasi Liwet untuk Dapur Pusat'
+        : 'Create a production order for 150 portions of Nasi Liwet for the central kitchen');
+    } else if (ns === 'wo' && verb === 'complete') {
+      doProductionQuery(session, store, session.lang === 'id'
+        ? `Catat hasil produksi ${rest} selesai`
+        : `Record production result ${rest} as done`);
+    } else if (ns === 'sales' && verb === 'audit') {
+      doSalesQuery(session, store, session.lang === 'id'
+        ? 'Cek selisih penjualan & kasir semua cabang'
+        : 'Check sales and cashier variances at all branches');
+    } else if (ns === 'sales' && verb === 'shift') {
+      doSalesQuery(session, store, session.lang === 'id' ? `Audit shift ${rest}` : `Audit shift ${rest}`);
+    } else if (ns === 'budget' && verb === 'alerts') {
+      doBudgetQuery(session, store, session.lang === 'id'
+        ? 'Pos anggaran mana yang hampir habis atau melebihi batas?'
+        : 'Which budget lines are almost out or over the limit?');
+    } else if (ns === 'budget' && verb === 'transfer') {
+      doBudgetQuery(session, store, session.lang === 'id'
+        ? 'Geser anggaran Rp5.000.000 dari Promosi & Iklan ke Pemeliharaan & Servis Dapur'
+        : 'Move Rp5,000,000 from Promotion & Ads to Kitchen Maintenance & Service');
+    } else if (ns === 'asset' && verb === 'depr') {
+      doFixedAssetQuery(session, store, session.lang === 'id'
+        ? 'Hitung & siapkan jurnal penyusutan aset bulan Mei 2026'
+        : 'Calculate & prepare the May 2026 asset depreciation journal');
+    } else if (ns === 'asset' && verb === 'service') {
+      doFixedAssetQuery(session, store, session.lang === 'id'
+        ? 'Aset mana yang perlu servis?'
+        : 'Which assets need servicing?');
     } else if (ns === 'ulasan' && verb === 'branch') {
       doUlasanBranch(session, store, rest);
     } else if (ns === 'ulasan' && verb === 'respond') {
@@ -2632,12 +3307,353 @@ export function decidePendingApproval(session: ChatSession, approvalId: string, 
     pushAssistant(session, L(session.lang, 'Pilihan pemasok ini sudah Anda setujui dan dicatat di riwayat keputusan sesi ini. Berkasnya siap diunduh — pesanan ke pemasok belum dibuat otomatis.', 'This supplier choice is approved and saved in this session’s decision history. The file is ready to download — no supplier order was made automatically.'), [
       { tool: 'rfq_rekomendasi_award', sql: dbRfq ? SQL.rfqMarkSelected : undefined, summary: L(session.lang, 'Pemasok ini ditandai sebagai pilihan di tabel perbandingan.', 'This supplier is marked as the choice in the comparison table.') },
     ]);
+  } else if (p.kind === 'erp-pr') {
+    const dbPr = resolveSandboxDb(session, null);
+    const lines = p.prItems ?? [];
+    const outlet = p.prOutlet ?? 'Gudang Pusat';
+    const total = lines.reduce((acc, l) => acc + l.estTotal, 0);
+    const level = approvalLevelFor(total);
+    const existing = purchaseRequestsFor(session);
+    const createdIds: string[] = [];
+    let nextNum = 0;
+    for (const id of existing.map((r) => r.prId)) {
+      const m = id.match(/^PR-2026-(\d+)$/);
+      if (m) nextNum = Math.max(nextNum, Number(m[1]));
+    }
+    for (const line of lines) {
+      nextNum += 1;
+      const prId = `PR-2026-${String(nextNum).padStart(3, '0')}`;
+      createdIds.push(prId);
+      const row: PurchaseRequestSeedRow = {
+        prId, requester: 'Manajer Operasional', outlet, itemName: line.itemName, sku: line.sku,
+        qty: line.qty, unit: line.unit, unitPrice: line.unitPrice, estTotal: line.estTotal,
+        vendor: line.vendor, status: 'Tercatat di ERP (Menunggu PO)', approvalLevel: level,
+        note: 'Dicatat dari usulan Kuon setelah Anda setujui', isNew: true, createdAt: nowIso(),
+      };
+      if (dbPr) {
+        try { dbPr.insertPurchaseRequest(session.id, row); } catch { session.erpPrCreated.push(row); }
+      } else {
+        session.erpPrCreated.push(row);
+      }
+    }
+    const resultText = L(session.lang,
+      `${p.text}\n\nHasil: ${createdIds.join(', ')} tercatat di ERP (Menunggu PO) — total perkiraan ${formatRupiah(total)}, persetujuan ${level}. Baris barunya terlihat di tabel Permintaan Beli (PR) di ERP.`,
+      `${p.text}\n\nResult: ${createdIds.join(', ')} recorded in the ERP (Waiting for PO) — estimated total ${formatRupiah(total)}, approval ${level}. The new row is visible in the Purchase Request (PR) table in the ERP.`);
+    markArtifact(session, 'pr', L(session.lang, `PR tercatat di ERP — ${createdIds.join(', ')}`, `PR recorded in ERP — ${createdIds.join(', ')}`), resultText);
+    logApprovalAudit(session, null, 'purchase-request', 'buat_pr_erp', `${createdIds.join(', ')} tercatat di ERP (Menunggu PO), total ${formatRupiah(total)}, setelah Anda setujui.`);
+    pushAssistant(session, L(session.lang,
+      `Sudah dicatat di ERP: **${createdIds.join(', ')}** (Menunggu PO), total perkiraan ${formatRupiah(total)}, persetujuan ${level}. Lihat baris barunya di tabel Permintaan Beli (PR) — tandanya “Baru dicatat Kuon”. Berkas PR-nya siap diunduh.`,
+      `Recorded in the ERP: **${createdIds.join(', ')}** (Waiting for PO), estimated total ${formatRupiah(total)}, approval ${level}. See the new row in the Purchase Request (PR) table — marked “Baru dicatat Kuon”. The PR file is ready to download.`), [
+      { tool: 'buat_pr_erp', sql: dbPr ? SQL.purchaseRequestInsert : undefined, summary: L(session.lang, `${createdIds.join(', ')} dimasukkan ke daftar PR di ERP sesi ini.`, `${createdIds.join(', ')} inserted into this session's ERP PR list.`), detail: { prIds: createdIds, total, approvalLevel: level } },
+    ]);
+  } else if (p.kind === 'erp-gr' || p.kind === 'erp-gd') {
+    const dbGr = resolveSandboxDb(session, null);
+    const action = p.grAction;
+    if (!action) {
+      pushAssistant(session, L(session.lang, 'Catatan gudang ini tidak lengkap, jadi tidak ada yang dicatat di ERP.', 'This warehouse record is incomplete, so nothing was recorded in the ERP.'));
+    } else if (action.type === 'gd') {
+      const invNow = erpInventoryFor(session).find((r) => r.sku === action.sku);
+      const current = invNow?.stockQty ?? 0;
+      if (action.receivedQty > current) {
+        pushAssistant(session, L(session.lang,
+          `Pengiriman ditahan saat dicatat ulang: minta ${action.receivedQty} ${action.unit}, stok gudang sekarang hanya ${current} ${action.unit}. Tidak ada GD yang dibuat dan stok tidak berubah.`,
+          `Dispatch held on recheck: requested ${action.receivedQty} ${action.unit}, warehouse stock is now only ${current} ${action.unit}. No GD was created and stock did not change.`));
+      } else {
+        const rowsNow = goodsReceiptsFor(session);
+        const docId = nextSequentialId(rowsNow.map((r) => r.docId), 'GD-2026-');
+        const row: GoodsReceiptSeedRow = {
+          docId, docType: 'GD', refPo: `REQ-${action.counterparty.replace(/\s+/g, '-').toUpperCase()}`, counterparty: action.counterparty,
+          itemName: action.itemName, sku: action.sku, orderedQty: action.receivedQty, receivedQty: action.receivedQty,
+          unit: action.unit, status: 'Terkirim ke outlet', note: `Kirim ${action.itemName} ke ${action.counterparty}`, isNew: true, createdAt: nowIso(),
+        };
+        if (dbGr) {
+          try {
+            dbGr.insertGoodsReceipt(session.id, row);
+            dbGr.adjustErpInventory(session.id, action.sku, -action.receivedQty);
+          } catch { session.erpGrCreated.push(row); session.erpInventoryDelta[action.sku] = (session.erpInventoryDelta[action.sku] ?? 0) - action.receivedQty; }
+        } else {
+          session.erpGrCreated.push(row);
+          session.erpInventoryDelta[action.sku] = (session.erpInventoryDelta[action.sku] ?? 0) - action.receivedQty;
+        }
+        const remaining = current - action.receivedQty;
+        const resultText = L(session.lang,
+          `${p.text}\n\nHasil: ${docId} tercatat di ERP — kirim ${action.receivedQty} ${action.unit} ${action.itemName} ke ${action.counterparty}. Stok gudang sekarang ${remaining} ${action.unit}.`,
+          `${p.text}\n\nResult: ${docId} recorded in the ERP — dispatched ${action.receivedQty} ${action.unit} of ${action.itemName} to ${action.counterparty}. Warehouse stock is now ${remaining} ${action.unit}.`);
+        markArtifact(session, 'gr', L(session.lang, `Kirim barang tercatat — ${docId}`, `Dispatch recorded — ${docId}`), resultText);
+        logApprovalAudit(session, null, 'goods-receipt', 'catat_gd_erp', `${docId} kirim ${action.receivedQty} ${action.unit} ${action.itemName} ke ${action.counterparty} tercatat di ERP, stok gudang jadi ${remaining} ${action.unit}.`);
+        pushAssistant(session, L(session.lang,
+          `Sudah dicatat di ERP: **${docId}** — kirim ${action.receivedQty} ${action.unit} ${action.itemName} ke ${action.counterparty}. Stok gudang sekarang ${remaining} ${action.unit}. Lihat baris barunya di tabel Terima & Kirim Barang (GR/GD).`,
+          `Recorded in the ERP: **${docId}** — dispatched ${action.receivedQty} ${action.unit} of ${action.itemName} to ${action.counterparty}. Warehouse stock is now ${remaining} ${action.unit}. See the new row in the Goods Receipt & Dispatch (GR/GD) table.`), [
+          { tool: 'catat_gd_erp', sql: dbGr ? SQL.goodsReceiptInsert : undefined, summary: L(session.lang, `${docId} dimasukkan dan stok ${action.sku} berkurang ${action.receivedQty} ${action.unit}.`, `${docId} inserted and ${action.sku} stock reduced by ${action.receivedQty} ${action.unit}.`), detail: { docId, sku: action.sku, qty: action.receivedQty, remaining } },
+        ]);
+      }
+    } else {
+      const rowsNow = goodsReceiptsFor(session);
+      const poNow = rowsNow.find((r) => r.docId === action.refPo);
+      const already = poNow?.receivedQty ?? 0;
+      const totalReceived = already + action.receivedQty;
+      const shortfall = Math.max(0, action.orderedQty - totalReceived);
+      const partial = shortfall > 0;
+      const statusLabel = partial ? `Diterima sebagian (${totalReceived}/${action.orderedQty})` : 'Diterima penuh';
+      const docId = nextSequentialId(rowsNow.map((r) => r.docId), 'GR-2026-');
+      const poNote = partial
+        ? `Kurang ${shortfall} ${action.unit} — sisa ditahan, minta pemasok kirim sisanya`
+        : 'Sudah masuk gudang';
+      const row: GoodsReceiptSeedRow = {
+        docId, docType: 'GR', refPo: action.refPo, counterparty: action.counterparty,
+        itemName: action.itemName, sku: action.sku, orderedQty: action.orderedQty, receivedQty: action.receivedQty,
+        unit: action.unit, status: statusLabel, note: poNote, isNew: true, createdAt: nowIso(),
+      };
+      if (dbGr) {
+        try {
+          dbGr.insertGoodsReceipt(session.id, row);
+          dbGr.updateGoodsReceiptPo(session.id, action.refPo, totalReceived, statusLabel, poNote);
+          dbGr.adjustErpInventory(session.id, action.sku, action.receivedQty);
+        } catch {
+          session.erpGrCreated.push(row);
+          session.erpPoUpdates[action.refPo] = { receivedQty: totalReceived, status: statusLabel, note: poNote };
+          session.erpInventoryDelta[action.sku] = (session.erpInventoryDelta[action.sku] ?? 0) + action.receivedQty;
+        }
+      } else {
+        session.erpGrCreated.push(row);
+        session.erpPoUpdates[action.refPo] = { receivedQty: totalReceived, status: statusLabel, note: poNote };
+        session.erpInventoryDelta[action.sku] = (session.erpInventoryDelta[action.sku] ?? 0) + action.receivedQty;
+      }
+      const invAfter = erpInventoryFor(session).find((r) => r.sku === action.sku);
+      const newStock = invAfter?.stockQty ?? action.currentStock + action.receivedQty;
+      const resultText = L(session.lang,
+        `${p.text}\n\nHasil: ${docId} tercatat di ERP untuk ${action.refPo} — terima ${action.receivedQty} ${action.unit}${partial ? `, kurang ${shortfall} ${action.unit}` : ', diterima penuh'}. Stok gudang sekarang ${newStock} ${action.unit}.`,
+        `${p.text}\n\nResult: ${docId} recorded in the ERP for ${action.refPo} — received ${action.receivedQty} ${action.unit}${partial ? `, short ${shortfall} ${action.unit}` : ', received in full'}. Warehouse stock is now ${newStock} ${action.unit}.`);
+      markArtifact(session, 'gr', L(session.lang, `Terima barang tercatat — ${docId}`, `Goods receipt recorded — ${docId}`), resultText);
+      logApprovalAudit(session, null, 'goods-receipt', 'catat_gr_erp', `${docId} terima ${action.receivedQty} ${action.unit} ${action.itemName} dari ${action.counterparty} untuk ${action.refPo} tercatat di ERP${partial ? ` (kurang ${shortfall} ${action.unit})` : ''}, stok gudang jadi ${newStock} ${action.unit}.`);
+      pushAssistant(session, L(session.lang,
+        `Sudah dicatat di ERP: **${docId}** — terima ${action.receivedQty} ${action.unit} ${action.itemName} untuk ${action.refPo}${partial ? `, kurang ${shortfall} ${action.unit} (dicatat sebagai terima sebagian)` : ', diterima penuh'}. Stok gudang sekarang ${newStock} ${action.unit} — terlihat di tabel stok Permintaan Beli (PR).`,
+        `Recorded in the ERP: **${docId}** — received ${action.receivedQty} ${action.unit} of ${action.itemName} for ${action.refPo}${partial ? `, short ${shortfall} ${action.unit} (recorded as a partial receipt)` : ', received in full'}. Warehouse stock is now ${newStock} ${action.unit} — visible in the Purchase Request (PR) stock table.`), [
+        { tool: 'catat_gr_erp', sql: dbGr ? SQL.goodsReceiptInsert : undefined, summary: L(session.lang, `${docId} dimasukkan, ${action.refPo} diperbarui, dan stok ${action.sku} bertambah ${action.receivedQty} ${action.unit}.`, `${docId} inserted, ${action.refPo} updated, and ${action.sku} stock increased by ${action.receivedQty} ${action.unit}.`), detail: { docId, refPo: action.refPo, receivedQty: action.receivedQty, shortfall, newStock } },
+      ]);
+    }
+  } else if (p.kind === 'erp-wo') {
+    const dbWo = resolveSandboxDb(session, null);
+    const action = p.productionAction;
+    if (!action) {
+      pushAssistant(session, L(session.lang, 'Perintah produksi ini tidak lengkap, jadi tidak ada yang dicatat di ERP.', 'This production order is incomplete, so nothing was recorded in the ERP.'));
+    } else {
+      const invNow = erpInventoryFor(session).find((r) => r.sku === action.ingredientSku);
+      const current = invNow?.stockQty ?? 0;
+      const required = Math.round(action.requiredQty * 100) / 100;
+      const alreadyDone = action.type === 'complete'
+        && (productionOrdersFor(session).find((r) => r.woId === action.woId)?.status === 'Selesai diproduksi');
+      if (alreadyDone) {
+        pushAssistant(session, L(session.lang,
+          `Perintah ${action.woId ?? ''} sudah berstatus “Selesai diproduksi” — hasil produksi tidak dicatat ganda dan bahan tidak dipotong lagi.`,
+          `Order ${action.woId ?? ''} is already “Selesai diproduksi” — the production result is not recorded twice and ingredients are not deducted again.`));
+      } else if (required > current) {
+        pushAssistant(session, L(session.lang,
+          `Perintah produksi ditahan saat dicatat ulang: butuh ${required} ${action.ingredientUnit} ${action.ingredientName}, stok gudang sekarang hanya tersedia ${current} ${action.ingredientUnit} (kurang ${Math.round((required - current) * 100) / 100} ${action.ingredientUnit}). Tidak ada perintah yang dibuat dan stok tidak berubah. Buat dulu PR di Permintaan Beli (PR) untuk bahan ini.`,
+          `Production order held on recheck: needs ${required} ${action.ingredientUnit} of ${action.ingredientName}, warehouse stock is now only ${current} ${action.ingredientUnit} available (short ${Math.round((required - current) * 100) / 100} ${action.ingredientUnit}). No order was created and stock did not change. First create a PR in Purchase Request (PR) for this ingredient.`));
+      } else {
+        const remaining = Math.round((current - required) * 100) / 100;
+        let woId = action.woId ?? '';
+        if (action.type === 'create') {
+          woId = nextSequentialId(productionOrdersFor(session).map((r) => r.woId), 'WO-2026-');
+          const row: ProductionOrderSeedRow = {
+            woId, productName: action.productName, targetQty: action.targetQty, unit: action.unit,
+            ingredientSku: action.ingredientSku, ingredientName: action.ingredientName,
+            ingredientPerUnit: action.ingredientPerUnit, ingredientUnit: action.ingredientUnit,
+            estCogsTotal: action.estCogsTotal, outlet: action.outlet,
+            status: 'Tercatat & bahan dipotong', note: 'Dicatat dari usulan Kuon setelah Anda setujui',
+            isNew: true, createdAt: nowIso(),
+          };
+          if (dbWo) {
+            try {
+              dbWo.insertProductionOrder(session.id, row);
+              dbWo.adjustErpInventory(session.id, action.ingredientSku, -required);
+            } catch { session.erpWoCreated.push(row); session.erpInventoryDelta[action.ingredientSku] = (session.erpInventoryDelta[action.ingredientSku] ?? 0) - required; }
+          } else {
+            session.erpWoCreated.push(row);
+            session.erpInventoryDelta[action.ingredientSku] = (session.erpInventoryDelta[action.ingredientSku] ?? 0) - required;
+          }
+        } else {
+          if (dbWo) {
+            try {
+              dbWo.completeProductionOrder(session.id, woId, 'Selesai diproduksi');
+              dbWo.adjustErpInventory(session.id, action.ingredientSku, -required);
+            } catch {
+              if (!session.erpWoCompleted.includes(woId)) session.erpWoCompleted.push(woId);
+              session.erpInventoryDelta[action.ingredientSku] = (session.erpInventoryDelta[action.ingredientSku] ?? 0) - required;
+            }
+          } else {
+            if (!session.erpWoCompleted.includes(woId)) session.erpWoCompleted.push(woId);
+            session.erpInventoryDelta[action.ingredientSku] = (session.erpInventoryDelta[action.ingredientSku] ?? 0) - required;
+          }
+        }
+        const isCreate = action.type === 'create';
+        const resultText = L(session.lang,
+          `${p.text}\n\nHasil: ${woId} tercatat di ERP — ${action.productName} ${action.targetQty} ${action.unit}${isCreate ? ', status “Tercatat & bahan dipotong”' : ', status “Selesai diproduksi”'}. Bahan ${action.ingredientName} dipotong ${required} ${action.ingredientUnit}; stok gudang sekarang ${remaining} ${action.ingredientUnit}. Estimasi HPP ${formatRupiah(action.estCogsTotal)}.`,
+          `${p.text}\n\nResult: ${woId} recorded in the ERP — ${action.productName} ${action.targetQty} ${action.unit}${isCreate ? ', status “Tercatat & bahan dipotong”' : ', status “Selesai diproduksi”'}. Ingredient ${action.ingredientName} deducted by ${required} ${action.ingredientUnit}; warehouse stock is now ${remaining} ${action.ingredientUnit}. Estimated cost ${formatRupiah(action.estCogsTotal)}.`);
+        markArtifact(session, 'wo', L(session.lang, `Perintah produksi tercatat — ${woId}`, `Production order recorded — ${woId}`), resultText);
+        logApprovalAudit(session, null, 'production-order', 'buat_wo_produksi', `${woId} ${action.productName} ${action.targetQty} ${action.unit} tercatat di ERP, bahan ${action.ingredientName} dipotong ${required} ${action.ingredientUnit}, stok gudang jadi ${remaining} ${action.ingredientUnit}, setelah Anda setujui.`);
+        pushAssistant(session, L(session.lang,
+          `Sudah dicatat di ERP: **${woId}** — ${action.productName} ${action.targetQty} ${action.unit}${isCreate ? ' (Tercatat & bahan dipotong)' : ' (Selesai diproduksi)'}. Bahan ${action.ingredientName} dipotong ${required} ${action.ingredientUnit}; stok gudang sekarang ${remaining} ${action.ingredientUnit} — terlihat di tabel stok Permintaan Beli (PR). Lihat barisnya di tabel Produksi Dapur (WO).`,
+          `Recorded in the ERP: **${woId}** — ${action.productName} ${action.targetQty} ${action.unit}${isCreate ? ' (Tercatat & bahan dipotong)' : ' (Selesai diproduksi)'}. Ingredient ${action.ingredientName} deducted by ${required} ${action.ingredientUnit}; warehouse stock is now ${remaining} ${action.ingredientUnit} — visible in the Purchase Request (PR) stock table. See its row in the Kitchen Production (WO) table.`), [
+          { tool: 'buat_wo_produksi', sql: dbWo ? (isCreate ? SQL.productionOrderInsert : SQL.productionOrderComplete) : undefined, summary: L(session.lang, `${woId} tercatat dan stok ${action.ingredientSku} berkurang ${required} ${action.ingredientUnit}.`, `${woId} recorded and ${action.ingredientSku} stock reduced by ${required} ${action.ingredientUnit}.`), detail: { woId, sku: action.ingredientSku, requiredQty: required, remaining, estCogsTotal: action.estCogsTotal } },
+        ]);
+      }
+    }
+  } else if (p.kind === 'erp-sales') {
+    const dbSales = resolveSandboxDb(session, null);
+    const action = p.salesAction;
+    if (!action) {
+      pushAssistant(session, L(session.lang, 'Rekonsiliasi POS ini tidak lengkap, jadi tidak ada yang dicatat di ERP.', 'This POS reconciliation is incomplete, so nothing was recorded in the ERP.'));
+    } else {
+      if (dbSales) {
+        try { dbSales.updateSalesRecon(session.id, action.shiftId, action.newStatus); }
+        catch { session.erpSalesUpdates[action.shiftId] = { status: action.newStatus, reconciled: true }; }
+      } else {
+        session.erpSalesUpdates[action.shiftId] = { status: action.newStatus, reconciled: true };
+      }
+      const isHold = action.newStatus === 'ditahan_cek_kasir';
+      const resultText = L(session.lang,
+        `${p.text}\n\nHasil: shift ${action.shiftId} (${action.outlet}) direkonsiliasi — status “${action.newStatus}”${isHold ? ' (ditahan untuk cek kasir)' : ' (tutup shift)'}, sudah dicatat di ERP sesi ini.`,
+        `${p.text}\n\nResult: shift ${action.shiftId} (${action.outlet}) reconciled — status “${action.newStatus}”${isHold ? ' (held for cashier check)' : ' (shift closed)'}, recorded in this session's ERP.`);
+      markArtifact(session, 'sales', L(session.lang, `Rekonsiliasi POS tercatat — ${action.shiftId}`, `POS reconciliation recorded — ${action.shiftId}`), resultText);
+      logApprovalAudit(session, null, 'sales-pos', 'rekonsiliasi_pos', `Shift ${action.shiftId} ${action.outlet} direkonsiliasi dengan status ${action.newStatus} setelah Anda setujui.`);
+      pushAssistant(session, L(session.lang,
+        `Sudah dicatat di ERP: shift **${action.shiftId}** (${action.outlet}) — status “${action.newStatus}”${isHold ? ', ditahan untuk dicek kasirnya dulu' : ', shift ditutup dan beres'}. Lihat barisnya di tabel Penjualan & Kasir (POS) dengan tanda “Sudah dicatat”.`,
+        `Recorded in the ERP: shift **${action.shiftId}** (${action.outlet}) — status “${action.newStatus}”${isHold ? ', held for cashier verification first' : ', shift closed and done'}. See its row in the Sales & POS table marked “Sudah dicatat”.`), [
+        { tool: 'rekonsiliasi_pos', sql: dbSales ? SQL.salesUpdateRecon : undefined, summary: L(session.lang, `Shift ${action.shiftId} diperbarui ke status ${action.newStatus} dan ditandai sudah direkonsiliasi.`, `Shift ${action.shiftId} updated to status ${action.newStatus} and marked as reconciled.`), detail: { shiftId: action.shiftId, newStatus: action.newStatus, reconciled: true } },
+      ]);
+    }
+  } else if (p.kind === 'erp-budget') {
+    const dbBudget = resolveSandboxDb(session, null);
+    const action = p.budgetAction;
+    if (!action) {
+      pushAssistant(session, L(session.lang, 'Geser anggaran ini tidak lengkap, jadi tidak ada yang dicatat di ERP.', 'This budget move is incomplete, so nothing was recorded in the ERP.'));
+    } else {
+      const rowsNow = budgetsFor(session);
+      const sourceNow = rowsNow.find((r) => r.budgetId === action.sourceBudgetId);
+      const targetNow = rowsNow.find((r) => r.budgetId === action.targetBudgetId);
+      if (!sourceNow || !targetNow) {
+        pushAssistant(session, L(session.lang, 'Pos anggaran sumber atau tujuan tidak ditemukan lagi, jadi geser anggaran tidak dicatat di ERP.', 'The source or destination budget line was not found again, so the budget move was not recorded in the ERP.'));
+      } else {
+        const remainingNow = sourceNow.allocatedIdr - sourceNow.spentIdr;
+        if (action.amountIdr > remainingNow) {
+          pushAssistant(session, L(session.lang,
+            `Geser anggaran ditahan saat dicatat ulang: minta ${formatRupiah(action.amountIdr)} dari ${sourceNow.category}, sisa pos itu sekarang hanya ${formatRupiah(remainingNow)}. Tidak ada alokasi yang berubah di ERP.`,
+            `Budget move held on recheck: requested ${formatRupiah(action.amountIdr)} from ${sourceNow.category}, that line's remaining budget is now only ${formatRupiah(remainingNow)}. No allocation changed in the ERP.`));
+        } else {
+          const sourceAfter = sourceNow.allocatedIdr - action.amountIdr;
+          const targetAfter = targetNow.allocatedIdr + action.amountIdr;
+          const sourceNote = L(session.lang, `Geser ${formatRupiah(action.amountIdr)} ke ${targetNow.category} — disetujui Anda`, `Moved ${formatRupiah(action.amountIdr)} to ${targetNow.category} — approved by you`);
+          const targetNote = L(session.lang, `Terima geser ${formatRupiah(action.amountIdr)} dari ${sourceNow.category} — disetujui Anda`, `Received move of ${formatRupiah(action.amountIdr)} from ${sourceNow.category} — approved by you`);
+          if (dbBudget) {
+            try {
+              dbBudget.updateBudgetAllocation(session.id, sourceNow.budgetId, sourceAfter, sourceNote, nowIso());
+              dbBudget.updateBudgetAllocation(session.id, targetNow.budgetId, targetAfter, targetNote, nowIso());
+            } catch {
+              session.erpBudgetDelta[sourceNow.budgetId] = (session.erpBudgetDelta[sourceNow.budgetId] ?? 0) - action.amountIdr;
+              session.erpBudgetDelta[targetNow.budgetId] = (session.erpBudgetDelta[targetNow.budgetId] ?? 0) + action.amountIdr;
+              session.erpBudgetNotes[sourceNow.budgetId] = sourceNote;
+              session.erpBudgetNotes[targetNow.budgetId] = targetNote;
+            }
+          } else {
+            session.erpBudgetDelta[sourceNow.budgetId] = (session.erpBudgetDelta[sourceNow.budgetId] ?? 0) - action.amountIdr;
+            session.erpBudgetDelta[targetNow.budgetId] = (session.erpBudgetDelta[targetNow.budgetId] ?? 0) + action.amountIdr;
+            session.erpBudgetNotes[sourceNow.budgetId] = sourceNote;
+            session.erpBudgetNotes[targetNow.budgetId] = targetNote;
+          }
+          const resultText = L(session.lang,
+            `${p.text}\n\nHasil: anggaran digeser di ERP — ${sourceNow.category} (${sourceNow.budgetId}) sekarang ${formatRupiah(sourceAfter)}, ${targetNow.category} (${targetNow.budgetId}) sekarang ${formatRupiah(targetAfter)}.`,
+            `${p.text}\n\nResult: budget moved in the ERP — ${sourceNow.category} (${sourceNow.budgetId}) is now ${formatRupiah(sourceAfter)}, ${targetNow.category} (${targetNow.budgetId}) is now ${formatRupiah(targetAfter)}.`);
+          markArtifact(session, 'budget', L(session.lang, `Geser anggaran tercatat — ${sourceNow.budgetId} ke ${targetNow.budgetId}`, `Budget move recorded — ${sourceNow.budgetId} to ${targetNow.budgetId}`), resultText);
+          logApprovalAudit(session, null, 'budget-control', 'relokasi_anggaran', `Anggaran ${formatRupiah(action.amountIdr)} digeser dari ${sourceNow.budgetId} ${sourceNow.category} (${formatRupiah(sourceNow.allocatedIdr)} → ${formatRupiah(sourceAfter)}) ke ${targetNow.budgetId} ${targetNow.category} (${formatRupiah(targetNow.allocatedIdr)} → ${formatRupiah(targetAfter)}) setelah Anda setujui.`);
+          pushAssistant(session, L(session.lang,
+            `Sudah digeser di ERP: **${formatRupiah(action.amountIdr)}** dari ${sourceNow.category} (${sourceNow.budgetId}: ${formatRupiah(sourceNow.allocatedIdr)} → ${formatRupiah(sourceAfter)}, status ${budgetStatusFor(sourceAfter, sourceNow.spentIdr)}) ke ${targetNow.category} (${targetNow.budgetId}: ${formatRupiah(targetNow.allocatedIdr)} → ${formatRupiah(targetAfter)}, status ${budgetStatusFor(targetAfter, targetNow.spentIdr)}). Lihat barisnya di tabel Anggaran & Realisasi.`,
+            `Moved in the ERP: **${formatRupiah(action.amountIdr)}** from ${sourceNow.category} (${sourceNow.budgetId}: ${formatRupiah(sourceNow.allocatedIdr)} → ${formatRupiah(sourceAfter)}, status ${budgetStatusFor(sourceAfter, sourceNow.spentIdr)}) to ${targetNow.category} (${targetNow.budgetId}: ${formatRupiah(targetNow.allocatedIdr)} → ${formatRupiah(targetAfter)}, status ${budgetStatusFor(targetAfter, targetNow.spentIdr)}). See the rows in the Budget & Realization table.`), [
+            { tool: 'relokasi_anggaran', sql: dbBudget ? SQL.budgetUpdateAllocated : undefined, summary: L(session.lang, `Alokasi ${sourceNow.budgetId} dan ${targetNow.budgetId} diperbarui sebesar ${formatRupiah(action.amountIdr)}.`, `Allocations of ${sourceNow.budgetId} and ${targetNow.budgetId} updated by ${formatRupiah(action.amountIdr)}.`), detail: { sourceBudgetId: sourceNow.budgetId, targetBudgetId: targetNow.budgetId, amountIdr: action.amountIdr, sourceAllocatedAfter: sourceAfter, targetAllocatedAfter: targetAfter } },
+          ]);
+        }
+      }
+    }
+  } else if (p.kind === 'erp-asset-depr') {
+    const dbAsset = resolveSandboxDb(session, null);
+    const action = p.assetAction;
+    if (!action) {
+      pushAssistant(session, L(session.lang, 'Jurnal penyusutan aset ini tidak lengkap, jadi tidak ada yang dicatat di ERP.', 'This asset depreciation journal is incomplete, so nothing was recorded in the ERP.'));
+    } else {
+      const unpostedNow = fixedAssetsFor(session).filter((r) => !r.deprPosted);
+      if (unpostedNow.length === 0) {
+        pushAssistant(session, L(session.lang,
+          `Penyusutan aset ${action.periodLabel} sudah diposting — jurnal tidak dibuat ganda dan nilai buku tidak berubah lagi.`,
+          `Asset depreciation for ${action.periodLabel} is already posted — the journal is not created twice and book values do not change again.`));
+      } else {
+        const postedIds = unpostedNow.map((r) => r.assetId);
+        const totalDepr = unpostedNow.reduce((acc, r) => acc + r.monthlyDeprIdr, 0);
+        if (dbAsset) {
+          try { dbAsset.postAssetDepreciation(session.id); }
+          catch { for (const id of postedIds) { if (!session.erpAssetPostedIds.includes(id)) session.erpAssetPostedIds.push(id); } }
+        } else {
+          for (const id of postedIds) { if (!session.erpAssetPostedIds.includes(id)) session.erpAssetPostedIds.push(id); }
+        }
+        const resultText = L(session.lang,
+          `${p.text}\n\nHasil: jurnal penyusutan aset ${action.periodLabel} diposting di ERP — total ${formatRupiah(totalDepr)} untuk ${postedIds.join(', ')}. Debit Beban Penyusutan Aset ${formatRupiah(totalDepr)} / Kredit Akumulasi Penyusutan ${formatRupiah(totalDepr)}.`,
+          `${p.text}\n\nResult: the ${action.periodLabel} asset depreciation journal is posted in the ERP — total ${formatRupiah(totalDepr)} for ${postedIds.join(', ')}. Debit Depreciation Expense ${formatRupiah(totalDepr)} / Credit Accumulated Depreciation ${formatRupiah(totalDepr)}.`);
+        markArtifact(session, 'asset', L(session.lang, `Jurnal penyusutan aset tercatat — ${action.periodLabel}`, `Asset depreciation journal recorded — ${action.periodLabel}`), resultText);
+        logApprovalAudit(session, null, 'fixed-assets', 'jurnal_penyusutan_aset', `Jurnal penyusutan aset ${action.periodLabel} sebesar ${formatRupiah(totalDepr)} untuk ${postedIds.join(', ')} diposting setelah Anda setujui.`);
+        pushAssistant(session, L(session.lang,
+          `Sudah diposting di ERP: jurnal penyusutan aset **${action.periodLabel}** sebesar **${formatRupiah(totalDepr)}** untuk ${postedIds.length} aset (${postedIds.join(', ')}) — Debit Beban Penyusutan Aset ${formatRupiah(totalDepr)} / Kredit Akumulasi Penyusutan ${formatRupiah(totalDepr)}. Nilai buku tiap aset berkurang sebesar penyusutan bulan ini; lihat tandanya “Sudah dicatat” di tabel Aset Tetap.`,
+          `Posted in the ERP: the **${action.periodLabel}** asset depreciation journal of **${formatRupiah(totalDepr)}** for ${postedIds.length} assets (${postedIds.join(', ')}) — Debit Depreciation Expense ${formatRupiah(totalDepr)} / Credit Accumulated Depreciation ${formatRupiah(totalDepr)}. Each asset's book value decreased by this month's depreciation; see the “Sudah dicatat” mark in the Fixed Assets table.`), [
+          { tool: 'jurnal_penyusutan_aset', sql: dbAsset ? SQL.fixedAssetPostDepr : undefined, summary: L(session.lang, `${postedIds.length} aset ditandai sudah diposting untuk ${action.periodLabel}, total ${formatRupiah(totalDepr)}.`, `${postedIds.length} assets marked as posted for ${action.periodLabel}, total ${formatRupiah(totalDepr)}.`), detail: { assetIds: postedIds, totalDeprIdr: totalDepr, periodLabel: action.periodLabel } },
+        ]);
+      }
+    }
   }
   finalizeRecommendations(session);
   return { ok: true, status: 200, message: 'Disetujui.' };
 }
 
-export function buildChatArtifact(session: ChatSession, kind: string): string {
+const csvCell = (v: string | number): string => {
+  const s = String(v);
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+
+export function buildChatArtifact(session: ChatSession, kind: string, format: 'md' | 'csv' = 'md'): string {
+  if (format === 'csv' && kind === 'pr') {
+    const rows = purchaseRequestsFor(session);
+    const head = 'pr_id,requester,outlet,item_name,sku,qty,unit,unit_price,est_total,vendor,status,approval_level,note,is_new';
+    const lines = rows.map((r) => [r.prId, r.requester, r.outlet, r.itemName, r.sku, r.qty, r.unit, r.unitPrice, r.estTotal, r.vendor, r.status, r.approvalLevel, r.note, r.isNew ? 1 : 0].map(csvCell).join(','));
+    return [head, ...lines].join('\n') + '\n';
+  }
+  if (format === 'csv' && kind === 'gr') {
+    const rows = goodsReceiptsFor(session);
+    const head = 'doc_id,doc_type,ref_po,counterparty,item_name,sku,ordered_qty,received_qty,unit,status,note,is_new';
+    const lines = rows.map((r) => [r.docId, r.docType, r.refPo, r.counterparty, r.itemName, r.sku, r.orderedQty, r.receivedQty, r.unit, r.status, r.note, r.isNew ? 1 : 0].map(csvCell).join(','));
+    return [head, ...lines].join('\n') + '\n';
+  }
+  if (format === 'csv' && kind === 'wo') {
+    const rows = productionOrdersFor(session);
+    const head = 'wo_id,product_name,target_qty,unit,ingredient_sku,ingredient_name,ingredient_per_unit,ingredient_unit,required_qty,est_cogs_total,outlet,status,note,is_new';
+    const lines = rows.map((r) => [r.woId, r.productName, r.targetQty, r.unit, r.ingredientSku, r.ingredientName, r.ingredientPerUnit, r.ingredientUnit, Math.round(r.targetQty * r.ingredientPerUnit * 100) / 100, r.estCogsTotal, r.outlet, r.status, r.note, r.isNew ? 1 : 0].map(csvCell).join(','));
+    return [head, ...lines].join('\n') + '\n';
+  }
+  if (format === 'csv' && kind === 'sales') {
+    const rows = salesFor(session);
+    const head = 'shift_id,shift_date,outlet,pos_total,cash_expected,cash_actual,qris_total,void_count,void_idr,variance_idr,status,note,reconciled';
+    const lines = rows.map((r) => [r.shiftId, r.shiftDate, r.outlet, r.posTotal, r.cashExpected, r.cashActual, r.qrisTotal, r.voidCount, r.voidIdr, r.varianceIdr, r.status, r.note, r.reconciled ? 1 : 0].map(csvCell).join(','));
+    return [head, ...lines].join('\n') + '\n';
+  }
+  if (format === 'csv' && kind === 'budget') {
+    const rows = budgetsFor(session);
+    const head = 'budget_id,department,category,period_label,allocated_idr,spent_idr,remaining_idr,status,last_transfer_note';
+    const lines = rows.map((r) => [r.budgetId, r.department, r.category, r.periodLabel, r.allocatedIdr, r.spentIdr, r.allocatedIdr - r.spentIdr, r.status, r.lastTransferNote].map(csvCell).join(','));
+    return [head, ...lines].join('\n') + '\n';
+  }
+  if (format === 'csv' && kind === 'asset') {
+    const rows = fixedAssetsFor(session);
+    const head = 'asset_id,asset_name,location,acquire_date,cost_idr,useful_life_months,monthly_depr_idr,book_value_idr,maintenance_due,depr_posted,status';
+    const lines = rows.map((r) => [r.assetId, r.assetName, r.location, r.acquireDate, r.costIdr, r.usefulLifeMonths, r.monthlyDeprIdr, r.bookValueIdr, r.maintenanceDue ? 1 : 0, r.deprPosted ? 1 : 0, r.status].map(csvCell).join(','));
+    return [head, ...lines].join('\n') + '\n';
+  }
   // Berkas unduhan berisi teks siap pakai saja; label simulasi tetap tampil di UI.
   const body = session.artifactTexts[kind] ?? '';
   const extra = kind === 'salon'
@@ -3676,6 +4692,53 @@ export function processChatTurnDeterministic(reg: ChatSessions, store: Store, se
     }
   }
 
+  // ERP lanjutan (WO/POS/anggaran/aset) mendahului GL/pengadaan/katering:
+  // "jurnal penyusutan" tidak boleh tertukar GL dan "selisih penjualan" tidak boleh tertukar pengadaan.
+  const woExplicit = /\bWO-\d{4}-\d{3}\b/i.test(text)
+    || /(perintah produksi|produksi dapur|catat hasil produksi)/i.test(text)
+    || (session.activeContext === 'production-order' && /(produksi|nasi liwet|ayam ungkep|saus sambal)/i.test(lower) && !/\b(menu|katalog|penawaran|quote)\b/i.test(lower));
+  const salesExplicit = /\bSHF-\d{4}-\d{3}\b/i.test(text)
+    || /(selisih penjualan|penjualan & kasir|audit shift|tutup shift|rekonsiliasi pos|selisih kasir)/i.test(text)
+    || (session.activeContext === 'sales-pos' && /(penjualan|kasir|shift|selisih|void|qris)/i.test(lower));
+  const budgetExplicit = (/anggaran|budget/i.test(text) && /(geser|relokasi|pindah|transfer|alihkan|hampir habis|melebihi|pos anggaran)/i.test(text))
+    || /\bBDG-0[1-4]\b/i.test(text)
+    || (session.activeContext === 'budget-control' && /(anggaran|geser|relokasi|melebihi|hampir habis|alokasi)/i.test(lower));
+  const assetExplicit = /(penyusutan|aset tetap|fixed asset|jurnal penyusutan|perlu servis)/i.test(text)
+    || /\bAST-\d{3}\b/i.test(text)
+    || (session.activeContext === 'fixed-assets' && /(aset|servis|service|penyusutan|nilai buku)/i.test(lower));
+  if (woExplicit) {
+    doProductionQuery(session, store, text);
+    return session;
+  }
+  if (salesExplicit) {
+    doSalesQuery(session, store, text);
+    return session;
+  }
+  if (budgetExplicit) {
+    doBudgetQuery(session, store, text);
+    return session;
+  }
+  if (assetExplicit) {
+    doFixedAssetQuery(session, store, text);
+    return session;
+  }
+
+  // ERP PR & GR/GD mendahului food-cost/pengadaan agar "Ayam Fillet"/"PO-2026-xxx" tidak tertukar kasus.
+  const prExplicit = /\bpr\b|permintaan beli|purchase request/i.test(text)
+    || (session.activeContext === 'purchase-request' && /\b(stok|menipis|gudang|bahan|daftar)\b/i.test(lower) && !/\b(menu|katalog|penawaran|quote)\b/i.test(lower));
+  const grBlockedByPengadaan = /tagihan|pemasok|supplier|invoice|faktur/i.test(text) && session.activeContext !== 'goods-receipt';
+  const grExplicit = !grBlockedByPengadaan && (/terima barang|goods receipt|catat kirim|kirim\b.*\boutlet\b|\bkirim\s+\d+\s*(sak|jerigen|kg|karton|pak)\b/i.test(text)
+    || /\b(?:GR|GD)-\d{4}-\d{3}\b/i.test(text)
+    || (session.activeContext === 'goods-receipt' && /\b(po|gr|gd|terima|kirim|gudang|stok)\b/i.test(lower)));
+  if (grExplicit) {
+    doGrQuery(session, store, text);
+    return session;
+  }
+  if (prExplicit) {
+    doPrQuery(session, store, text);
+    return session;
+  }
+
   const glExplicit = /\b(?:j-55\d\d|tutup\s+buku|month-end|9-9999|5-1100|7-1100)\b|\bjurnal\b/i.test(text);
   const glScoped = session.activeContext === 'tutup-buku-gl'
     && /\b(anomali|hpp|bukti|abstain|audit|cek|ringkas|summary|check|status|overview|selisih|akun|posting)\b/.test(lower)
@@ -3883,6 +4946,57 @@ function buildContextGroundingData(
     data = {
       rfqId: 'RFQ-2026-041',
       quotes: rfq.map((q) => `${q.vendor}: total sampai tempat Anda Rp${q.landedTotal}, ${q.certCompliant ? 'sertifikat berlaku' : 'sertifikat tidak berlaku'}`),
+    };
+  }
+  if (session.activeContext === 'purchase-request' && !db) {
+    const inventory = erpInventoryFor(session);
+    data = {
+      lowStock: inventory.filter((r) => r.stockQty < r.minStock).map((r) => `${r.itemName}: stok ${r.stockQty} ${r.unit} (batas ${r.minStock})`),
+      inventory: inventory.map((r) => `${r.itemName}: ${r.stockQty} ${r.unit} harga Rp${r.unitPrice} dari ${r.preferredVendor}`),
+      requests: purchaseRequestsFor(session).map((r) => `${r.prId} ${r.itemName} ${r.qty} ${r.unit} Rp${r.estTotal} ${r.status}`),
+      budgetLimitIdr: 15000000,
+    };
+  }
+  if (session.activeContext === 'goods-receipt' && !db) {
+    const rows = goodsReceiptsFor(session);
+    data = {
+      openPos: rows.filter((r) => r.docType === 'PO_OPEN').map((r) => `${r.docId} ${r.itemName} ${r.receivedQty}/${r.orderedQty} ${r.unit} ${r.status}`),
+      rows: rows.map((r) => `${r.docId} ${r.docType} ${r.itemName} ${r.receivedQty}/${r.orderedQty} ${r.unit} ${r.status}`),
+      inventory: erpInventoryFor(session).map((r) => `${r.itemName}: ${r.stockQty} ${r.unit}`),
+    };
+  }
+  if (session.activeContext === 'production-order' && !db) {
+    const orders = productionOrdersFor(session);
+    data = {
+      orderCount: orders.length,
+      rows: orders.map((r) => `${r.woId} ${r.productName} ${r.targetQty} ${r.unit} bahan ${r.ingredientName} (${r.ingredientSku}) ${r.status} HPP Rp${r.estCogsTotal}`),
+      inventory: erpInventoryFor(session).map((r) => `${r.itemName} (${r.sku}): ${r.stockQty} ${r.unit}`),
+    };
+  }
+  if (session.activeContext === 'sales-pos' && !db) {
+    const shifts = salesFor(session);
+    data = {
+      totalPosIdr: shifts.reduce((acc, r) => acc + r.posTotal, 0),
+      rows: shifts.map((r) => `${r.shiftId} ${r.outlet} POS Rp${r.posTotal} selisih Rp${r.varianceIdr} void ${r.voidCount} status ${r.status} reconciled ${r.reconciled ? 1 : 0}`),
+    };
+  }
+  if (session.activeContext === 'budget-control' && !db) {
+    const budgets = budgetsFor(session);
+    data = {
+      period: 'Mei 2026',
+      rows: budgets.map((r) => `${r.budgetId} ${r.category} (${r.department}) alokasi Rp${r.allocatedIdr} terpakai Rp${r.spentIdr} status ${r.status}`),
+      alerts: budgets.filter((r) => r.status !== 'aman').map((r) => `${r.budgetId} ${r.category} status ${r.status}`),
+    };
+  }
+  if (session.activeContext === 'fixed-assets' && !db) {
+    const assets = fixedAssetsFor(session);
+    const unposted = assets.filter((r) => !r.deprPosted);
+    data = {
+      assetCount: assets.length,
+      unpostedCount: unposted.length,
+      totalMonthlyDeprIdr: unposted.reduce((acc, r) => acc + r.monthlyDeprIdr, 0),
+      serviceAssets: assets.filter((r) => r.maintenanceDue).map((r) => `${r.assetId} ${r.assetName} (${r.location}) nilai buku Rp${r.bookValueIdr}`),
+      rows: assets.map((r) => `${r.assetId} ${r.assetName} nilai buku Rp${r.bookValueIdr} penyusutan Rp${r.monthlyDeprIdr} posted ${r.deprPosted ? 1 : 0}`),
     };
   }
   if (session.activeContext === 'reservasi-salon') {

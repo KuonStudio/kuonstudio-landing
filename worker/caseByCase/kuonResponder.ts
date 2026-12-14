@@ -118,6 +118,15 @@ function compactSummary(summary: unknown): string {
     'salonSeedBookedSlots',
     'procurement',
     'reviewsByBranch',
+    'erpLowStockCount',
+    'purchaseRequestCount',
+    'openPoCount',
+    'productionOrderCount',
+    'salesVarianceCount',
+    'salesTotalPosIdr',
+    'budgetAlertCount',
+    'assetsNeedingService',
+    'unpostedDeprTotalIdr',
   ]) {
     if (s[key] !== undefined) slim[key] = s[key];
   }

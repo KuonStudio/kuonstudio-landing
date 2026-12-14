@@ -267,7 +267,7 @@ export async function handleDemoRequest(
     }
   }
 
-  const chatMatch = path.match(/^\/api\/demo\/chat\/sessions\/([^/]+)(\/(messages|draft|quote|reset|quote\/download|action|approval|context|artifact))?$/);
+  const chatMatch = path.match(/^\/api\/demo\/chat\/sessions\/([^/]+)(\/(messages|draft|quote|reset|quote\/download|action|approval|context|artifact|artifact\/(pr|gr|wo|sales|budget|asset)))?$/);
   if (chatMatch) {
     const session = chatSessions.get(chatMatch[1]);
     if (!session) {
@@ -424,17 +424,19 @@ export async function handleDemoRequest(
       }
     }
 
-    if (method === 'GET' && action === 'artifact') {
-      const kind = url.searchParams.get('kind') ?? '';
-      if (!['toko', 'toko-reply', 'salon', 'pengadaan', 'ulasan', 'sdm', 'katering', 'gl', 'food-cost', 'rfq'].includes(kind) || !session.artifacts.includes(kind)) {
+    if (method === 'GET' && action !== undefined && action.startsWith('artifact')) {
+      const pathKind = action.startsWith('artifact/') ? action.slice('artifact/'.length) : '';
+      const kind = url.searchParams.get('kind') ?? pathKind ?? '';
+      const format = url.searchParams.get('format') === 'csv' ? 'csv' : 'md';
+      if (!['toko', 'toko-reply', 'salon', 'pengadaan', 'ulasan', 'sdm', 'katering', 'gl', 'food-cost', 'rfq', 'pr', 'gr', 'wo', 'sales', 'budget', 'asset'].includes(kind) || !session.artifacts.includes(kind)) {
         return errorResponse(403, 'approval_required', 'Berkas hasil baru tersedia setelah kartunya disetujui.');
       }
-      return new Response(buildChatArtifact(session, kind), {
+      return new Response(buildChatArtifact(session, kind, format), {
         status: 200,
         headers: {
           ...CORS_HEADERS,
-          'Content-Type': 'text/markdown; charset=utf-8',
-          'Content-Disposition': `attachment; filename="kuon-${kind}.md"`,
+          'Content-Type': format === 'csv' ? 'text/csv; charset=utf-8' : 'text/markdown; charset=utf-8',
+          'Content-Disposition': `attachment; filename="kuon-${kind}.${format}"`,
           'Cache-Control': 'no-store',
         },
       });

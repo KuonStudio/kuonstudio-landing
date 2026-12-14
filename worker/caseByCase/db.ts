@@ -14,13 +14,31 @@
  */
 
 import {
+  seedErpInventory,
   seedFoodCost,
   seedGlJournals,
+  seedGoodsReceipts,
+  seedPurchaseRequests,
   seedRfqQuotes,
+  type ErpInventorySeedRow,
   type FoodCostSeedRow,
   type GlJournalSeedRow,
+  type GoodsReceiptSeedRow,
+  type PurchaseRequestSeedRow,
   type RfqQuoteSeedRow,
 } from './backOfficeData';
+import {
+  budgetStatusFor,
+  budgetUtilizationPct,
+  seedBudgets,
+  seedFixedAssets,
+  seedProductionOrders,
+  seedSalesDaily,
+  type BudgetSeedRow,
+  type FixedAssetSeedRow,
+  type ProductionOrderSeedRow,
+  type SalesDailySeedRow,
+} from './erpSuiteData';
 
 export type SqlParam = string | number | null;
 
@@ -118,6 +136,55 @@ export interface HrDocRow {
   content: string;
 }
 
+export interface ErpInventoryDbRow {
+  sku: string;
+  session_id: string;
+  item_name: string;
+  unit: string;
+  stock_qty: number;
+  min_stock: number;
+  unit_price: number;
+  preferred_vendor: string;
+  warehouse: string;
+  updated_at: string;
+}
+
+export interface PurchaseRequestDbRow {
+  pr_id: string;
+  session_id: string;
+  requester: string;
+  outlet: string;
+  item_name: string;
+  sku: string;
+  qty: number;
+  unit: string;
+  unit_price: number;
+  est_total: number;
+  vendor: string;
+  status: string;
+  approval_level: string;
+  note: string;
+  is_new: number;
+  created_at: string;
+}
+
+export interface GoodsReceiptDbRow {
+  doc_id: string;
+  session_id: string;
+  doc_type: string;
+  ref_po: string;
+  counterparty: string;
+  item_name: string;
+  sku: string;
+  ordered_qty: number;
+  received_qty: number;
+  unit: string;
+  status: string;
+  note: string;
+  is_new: number;
+  created_at: string;
+}
+
 export interface AuditDbRow {
   id: number;
   session_id: string;
@@ -175,6 +242,27 @@ export const SQL = {
   rfqBySession: 'SELECT quote_id, vendor, item, qty, unit_price, tax_included, shipping_idr, landed_total, lead_time_days, payment_terms, cert_compliant, compliance_note, selected FROM sandbox_rfq_quotes WHERE session_id = ? ORDER BY quote_id',
   rfqById: 'SELECT quote_id, vendor, item, qty, unit_price, tax_included, shipping_idr, landed_total, lead_time_days, payment_terms, cert_compliant, compliance_note, selected FROM sandbox_rfq_quotes WHERE session_id = ? AND upper(quote_id) = upper(?)',
   rfqMarkSelected: 'UPDATE sandbox_rfq_quotes SET selected = CASE WHEN upper(quote_id) = upper(?) THEN 1 ELSE 0 END WHERE session_id = ?',
+  erpInventoryBySession: 'SELECT sku, item_name, unit, stock_qty, min_stock, unit_price, preferred_vendor, warehouse, updated_at FROM sandbox_erp_inventory WHERE session_id = ? ORDER BY sku',
+  erpInventoryBySku: 'SELECT sku, item_name, unit, stock_qty, min_stock, unit_price, preferred_vendor, warehouse, updated_at FROM sandbox_erp_inventory WHERE session_id = ? AND sku = ?',
+  purchaseRequestsBySession: 'SELECT pr_id, requester, outlet, item_name, sku, qty, unit, unit_price, est_total, vendor, status, approval_level, note, is_new, created_at FROM sandbox_purchase_requests WHERE session_id = ? ORDER BY pr_id',
+  purchaseRequestInsert: 'INSERT INTO sandbox_purchase_requests (pr_id, session_id, requester, outlet, item_name, sku, qty, unit, unit_price, est_total, vendor, status, approval_level, note, is_new, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+  goodsReceiptsBySession: 'SELECT doc_id, doc_type, ref_po, counterparty, item_name, sku, ordered_qty, received_qty, unit, status, note, is_new, created_at FROM sandbox_goods_receipts WHERE session_id = ? ORDER BY doc_id',
+  goodsReceiptById: 'SELECT doc_id, doc_type, ref_po, counterparty, item_name, sku, ordered_qty, received_qty, unit, status, note, is_new, created_at FROM sandbox_goods_receipts WHERE session_id = ? AND upper(doc_id) = upper(?)',
+  goodsReceiptInsert: 'INSERT INTO sandbox_goods_receipts (doc_id, session_id, doc_type, ref_po, counterparty, item_name, sku, ordered_qty, received_qty, unit, status, note, is_new, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+  goodsReceiptUpdatePo: 'UPDATE sandbox_goods_receipts SET received_qty = ?, status = ?, note = ? WHERE session_id = ? AND upper(doc_id) = upper(?)',
+  erpInventoryAdjust: 'UPDATE sandbox_erp_inventory SET stock_qty = stock_qty + ? WHERE session_id = ? AND sku = ?',
+  productionOrdersBySession: 'SELECT wo_id, product_name, target_qty, unit, ingredient_sku, ingredient_name, ingredient_per_unit, ingredient_unit, est_cogs_total, outlet, status, note, is_new, created_at FROM sandbox_production_orders WHERE session_id = ? ORDER BY wo_id',
+  productionOrderById: 'SELECT wo_id, product_name, target_qty, unit, ingredient_sku, ingredient_name, ingredient_per_unit, ingredient_unit, est_cogs_total, outlet, status, note, is_new, created_at FROM sandbox_production_orders WHERE session_id = ? AND upper(wo_id) = upper(?)',
+  productionOrderInsert: 'INSERT INTO sandbox_production_orders (wo_id, session_id, product_name, target_qty, unit, ingredient_sku, ingredient_name, ingredient_per_unit, ingredient_unit, est_cogs_total, outlet, status, note, is_new, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+  productionOrderComplete: 'UPDATE sandbox_production_orders SET status = ?, is_new = 1 WHERE session_id = ? AND upper(wo_id) = upper(?)',
+  salesBySession: 'SELECT shift_id, shift_date, outlet, pos_total, cash_expected, cash_actual, qris_total, void_count, void_idr, variance_idr, status, note, reconciled, created_at FROM sandbox_sales_daily WHERE session_id = ? ORDER BY shift_id',
+  salesByShift: 'SELECT shift_id, shift_date, outlet, pos_total, cash_expected, cash_actual, qris_total, void_count, void_idr, variance_idr, status, note, reconciled, created_at FROM sandbox_sales_daily WHERE session_id = ? AND upper(shift_id) = upper(?)',
+  salesUpdateRecon: 'UPDATE sandbox_sales_daily SET status = ?, reconciled = 1 WHERE session_id = ? AND upper(shift_id) = upper(?)',
+  budgetsBySession: 'SELECT budget_id, department, category, period_label, allocated_idr, spent_idr, status, last_transfer_note, updated_at FROM sandbox_budgets WHERE session_id = ? ORDER BY budget_id',
+  budgetsById: 'SELECT budget_id, department, category, period_label, allocated_idr, spent_idr, status, last_transfer_note, updated_at FROM sandbox_budgets WHERE session_id = ? AND upper(budget_id) = upper(?)',
+  budgetUpdateAllocated: 'UPDATE sandbox_budgets SET allocated_idr = ?, status = ?, last_transfer_note = ?, updated_at = ? WHERE session_id = ? AND upper(budget_id) = upper(?)',
+  fixedAssetsBySession: 'SELECT asset_id, asset_name, location, acquire_date, cost_idr, useful_life_months, monthly_depr_idr, book_value_idr, maintenance_due, depr_posted, status, updated_at FROM sandbox_fixed_assets WHERE session_id = ? ORDER BY asset_id',
+  fixedAssetPostDepr: 'UPDATE sandbox_fixed_assets SET depr_posted = 1, book_value_idr = ? WHERE session_id = ? AND upper(asset_id) = upper(?)',
   auditInsert: 'INSERT INTO sandbox_audit_log (session_id, context, tool_name, sql_preview, summary, actor, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
   auditBySession: 'SELECT id, session_id, context, tool_name, sql_preview, summary, actor, created_at FROM sandbox_audit_log WHERE session_id = ? ORDER BY id',
 } as const;
@@ -192,13 +280,21 @@ const SCHEMA: string[] = [
   'CREATE TABLE IF NOT EXISTS sandbox_food_cost (row_id TEXT NOT NULL, session_id TEXT NOT NULL, outlet TEXT NOT NULL, ingredient TEXT NOT NULL, unit TEXT NOT NULL, portions_sold REAL NOT NULL, theoretical_qty REAL NOT NULL, actual_qty REAL NOT NULL, variance_qty REAL NOT NULL, variance_pct REAL NOT NULL, unit_cost REAL NOT NULL, variance_idr REAL NOT NULL, recorded_waste REAL NOT NULL, status TEXT NOT NULL, reviewed INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (session_id, row_id))',
   'CREATE TABLE IF NOT EXISTS sandbox_rfq_quotes (quote_id TEXT NOT NULL, session_id TEXT NOT NULL, vendor TEXT NOT NULL, item TEXT NOT NULL, qty REAL NOT NULL, unit_price REAL NOT NULL, tax_included INTEGER NOT NULL, shipping_idr REAL NOT NULL, landed_total REAL NOT NULL, lead_time_days REAL NOT NULL, payment_terms TEXT NOT NULL, cert_compliant INTEGER NOT NULL, compliance_note TEXT NOT NULL, selected INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (session_id, quote_id))',
   'CREATE TABLE IF NOT EXISTS sandbox_audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT NOT NULL, context TEXT NOT NULL, tool_name TEXT NOT NULL, sql_preview TEXT NOT NULL, summary TEXT NOT NULL, actor TEXT NOT NULL, created_at TEXT NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS sandbox_erp_inventory (sku TEXT NOT NULL, session_id TEXT NOT NULL, item_name TEXT NOT NULL, unit TEXT NOT NULL, stock_qty REAL NOT NULL, min_stock REAL NOT NULL, unit_price REAL NOT NULL, preferred_vendor TEXT NOT NULL, warehouse TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (session_id, sku))',
+  'CREATE TABLE IF NOT EXISTS sandbox_purchase_requests (pr_id TEXT NOT NULL, session_id TEXT NOT NULL, requester TEXT NOT NULL, outlet TEXT NOT NULL, item_name TEXT NOT NULL, sku TEXT NOT NULL, qty REAL NOT NULL, unit TEXT NOT NULL, unit_price REAL NOT NULL, est_total REAL NOT NULL, vendor TEXT NOT NULL, status TEXT NOT NULL, approval_level TEXT NOT NULL, note TEXT NOT NULL, is_new INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, PRIMARY KEY (session_id, pr_id))',
+  'CREATE TABLE IF NOT EXISTS sandbox_goods_receipts (doc_id TEXT NOT NULL, session_id TEXT NOT NULL, doc_type TEXT NOT NULL, ref_po TEXT NOT NULL, counterparty TEXT NOT NULL, item_name TEXT NOT NULL, sku TEXT NOT NULL, ordered_qty REAL NOT NULL, received_qty REAL NOT NULL, unit TEXT NOT NULL, status TEXT NOT NULL, note TEXT NOT NULL, is_new INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, PRIMARY KEY (session_id, doc_id))',
+  'CREATE TABLE IF NOT EXISTS sandbox_production_orders (wo_id TEXT NOT NULL, session_id TEXT NOT NULL, product_name TEXT NOT NULL, target_qty REAL NOT NULL, unit TEXT NOT NULL, ingredient_sku TEXT NOT NULL, ingredient_name TEXT NOT NULL, ingredient_per_unit REAL NOT NULL, ingredient_unit TEXT NOT NULL, est_cogs_total REAL NOT NULL, outlet TEXT NOT NULL, status TEXT NOT NULL, note TEXT NOT NULL, is_new INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, PRIMARY KEY (session_id, wo_id))',
+  'CREATE TABLE IF NOT EXISTS sandbox_sales_daily (shift_id TEXT NOT NULL, session_id TEXT NOT NULL, shift_date TEXT NOT NULL, outlet TEXT NOT NULL, pos_total REAL NOT NULL, cash_expected REAL NOT NULL, cash_actual REAL NOT NULL, qris_total REAL NOT NULL, void_count REAL NOT NULL, void_idr REAL NOT NULL, variance_idr REAL NOT NULL, status TEXT NOT NULL, note TEXT NOT NULL, reconciled INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, PRIMARY KEY (session_id, shift_id))',
+  'CREATE TABLE IF NOT EXISTS sandbox_budgets (budget_id TEXT NOT NULL, session_id TEXT NOT NULL, department TEXT NOT NULL, category TEXT NOT NULL, period_label TEXT NOT NULL, allocated_idr REAL NOT NULL, spent_idr REAL NOT NULL, status TEXT NOT NULL, last_transfer_note TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (session_id, budget_id))',
+  'CREATE TABLE IF NOT EXISTS sandbox_fixed_assets (asset_id TEXT NOT NULL, session_id TEXT NOT NULL, asset_name TEXT NOT NULL, location TEXT NOT NULL, acquire_date TEXT NOT NULL, cost_idr REAL NOT NULL, useful_life_months REAL NOT NULL, monthly_depr_idr REAL NOT NULL, book_value_idr REAL NOT NULL, maintenance_due INTEGER NOT NULL DEFAULT 0, depr_posted INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (session_id, asset_id))',
 ];
 
 const SESSION_TABLES = [
   'sandbox_catalog', 'sandbox_stock', 'sandbox_production', 'sandbox_orders',
   'sandbox_bookings', 'sandbox_procurement', 'sandbox_reviews',
   'sandbox_gl_journals', 'sandbox_food_cost', 'sandbox_rfq_quotes',
-  'sandbox_audit_log',
+  'sandbox_audit_log', 'sandbox_erp_inventory', 'sandbox_purchase_requests', 'sandbox_goods_receipts',
+  'sandbox_production_orders', 'sandbox_sales_daily', 'sandbox_budgets', 'sandbox_fixed_assets',
 ] as const;
 
 const num = (v: unknown): number => {
@@ -303,6 +399,58 @@ export class SandboxDB {
         this.run(
           'INSERT OR IGNORE INTO sandbox_rfq_quotes (quote_id, session_id, vendor, item, qty, unit_price, tax_included, shipping_idr, landed_total, lead_time_days, payment_terms, cert_compliant, compliance_note, selected) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
           q.quoteId, sessionId, q.vendor, q.item, q.qty, q.unitPrice, q.taxIncluded ? 1 : 0, q.shippingIdr, q.landedTotal, q.leadTimeDays, q.paymentTerms, q.certCompliant ? 1 : 0, q.complianceNote, q.selected ? 1 : 0,
+        );
+      }
+    }
+    if (num(this.queryOne('SELECT COUNT(*) AS n FROM sandbox_erp_inventory WHERE session_id = ?', sessionId)?.n) === 0) {
+      for (const inv of seedErpInventory()) {
+        this.run(
+          'INSERT OR IGNORE INTO sandbox_erp_inventory (sku, session_id, item_name, unit, stock_qty, min_stock, unit_price, preferred_vendor, warehouse, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          inv.sku, sessionId, inv.itemName, inv.unit, inv.stockQty, inv.minStock, inv.unitPrice, inv.preferredVendor, inv.warehouse, inv.updatedAt,
+        );
+      }
+      for (const pr of seedPurchaseRequests()) {
+        this.run(
+          'INSERT OR IGNORE INTO sandbox_purchase_requests (pr_id, session_id, requester, outlet, item_name, sku, qty, unit, unit_price, est_total, vendor, status, approval_level, note, is_new, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          pr.prId, sessionId, pr.requester, pr.outlet, pr.itemName, pr.sku, pr.qty, pr.unit, pr.unitPrice, pr.estTotal, pr.vendor, pr.status, pr.approvalLevel, pr.note, pr.isNew ? 1 : 0, pr.createdAt,
+        );
+      }
+      for (const gr of seedGoodsReceipts()) {
+        this.run(
+          'INSERT OR IGNORE INTO sandbox_goods_receipts (doc_id, session_id, doc_type, ref_po, counterparty, item_name, sku, ordered_qty, received_qty, unit, status, note, is_new, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          gr.docId, sessionId, gr.docType, gr.refPo, gr.counterparty, gr.itemName, gr.sku, gr.orderedQty, gr.receivedQty, gr.unit, gr.status, gr.note, gr.isNew ? 1 : 0, gr.createdAt,
+        );
+      }
+    }
+    if (num(this.queryOne('SELECT COUNT(*) AS n FROM sandbox_production_orders WHERE session_id = ?', sessionId)?.n) === 0) {
+      for (const wo of seedProductionOrders()) {
+        this.run(
+          'INSERT OR IGNORE INTO sandbox_production_orders (wo_id, session_id, product_name, target_qty, unit, ingredient_sku, ingredient_name, ingredient_per_unit, ingredient_unit, est_cogs_total, outlet, status, note, is_new, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          wo.woId, sessionId, wo.productName, wo.targetQty, wo.unit, wo.ingredientSku, wo.ingredientName, wo.ingredientPerUnit, wo.ingredientUnit, wo.estCogsTotal, wo.outlet, wo.status, wo.note, wo.isNew ? 1 : 0, wo.createdAt,
+        );
+      }
+    }
+    if (num(this.queryOne('SELECT COUNT(*) AS n FROM sandbox_sales_daily WHERE session_id = ?', sessionId)?.n) === 0) {
+      for (const s of seedSalesDaily()) {
+        this.run(
+          'INSERT OR IGNORE INTO sandbox_sales_daily (shift_id, session_id, shift_date, outlet, pos_total, cash_expected, cash_actual, qris_total, void_count, void_idr, variance_idr, status, note, reconciled, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          s.shiftId, sessionId, s.shiftDate, s.outlet, s.posTotal, s.cashExpected, s.cashActual, s.qrisTotal, s.voidCount, s.voidIdr, s.varianceIdr, s.status, s.note, s.reconciled ? 1 : 0, s.createdAt,
+        );
+      }
+    }
+    if (num(this.queryOne('SELECT COUNT(*) AS n FROM sandbox_budgets WHERE session_id = ?', sessionId)?.n) === 0) {
+      for (const b of seedBudgets()) {
+        this.run(
+          'INSERT OR IGNORE INTO sandbox_budgets (budget_id, session_id, department, category, period_label, allocated_idr, spent_idr, status, last_transfer_note, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          b.budgetId, sessionId, b.department, b.category, b.periodLabel, b.allocatedIdr, b.spentIdr, b.status, b.lastTransferNote, b.updatedAt,
+        );
+      }
+    }
+    if (num(this.queryOne('SELECT COUNT(*) AS n FROM sandbox_fixed_assets WHERE session_id = ?', sessionId)?.n) === 0) {
+      for (const a of seedFixedAssets()) {
+        this.run(
+          'INSERT OR IGNORE INTO sandbox_fixed_assets (asset_id, session_id, asset_name, location, acquire_date, cost_idr, useful_life_months, monthly_depr_idr, book_value_idr, maintenance_due, depr_posted, status, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          a.assetId, sessionId, a.assetName, a.location, a.acquireDate, a.costIdr, a.usefulLifeMonths, a.monthlyDeprIdr, a.bookValueIdr, a.maintenanceDue ? 1 : 0, a.deprPosted ? 1 : 0, a.status, a.updatedAt,
         );
       }
     }
@@ -592,6 +740,164 @@ export class SandboxDB {
     this.run(SQL.rfqMarkSelected, quoteId, sessionId);
   }
 
+  private mapErpInventory(r: Record<string, unknown>): ErpInventorySeedRow {
+    return {
+      sku: str(r.sku), itemName: str(r.item_name), unit: str(r.unit), stockQty: num(r.stock_qty),
+      minStock: num(r.min_stock), unitPrice: num(r.unit_price), preferredVendor: str(r.preferred_vendor),
+      warehouse: str(r.warehouse), updatedAt: str(r.updated_at),
+    };
+  }
+
+  listErpInventory(sessionId: string): ErpInventorySeedRow[] {
+    return this.queryAll(SQL.erpInventoryBySession, sessionId).map((r) => this.mapErpInventory(r));
+  }
+
+  getErpInventory(sessionId: string, sku: string): ErpInventorySeedRow | undefined {
+    const r = this.queryOne(SQL.erpInventoryBySku, sessionId, sku);
+    return r ? this.mapErpInventory(r) : undefined;
+  }
+
+  adjustErpInventory(sessionId: string, sku: string, delta: number): void {
+    this.run(SQL.erpInventoryAdjust, delta, sessionId, sku);
+  }
+
+  private mapPurchaseRequest(r: Record<string, unknown>): PurchaseRequestSeedRow {
+    return {
+      prId: str(r.pr_id), requester: str(r.requester), outlet: str(r.outlet), itemName: str(r.item_name),
+      sku: str(r.sku), qty: num(r.qty), unit: str(r.unit), unitPrice: num(r.unit_price), estTotal: num(r.est_total),
+      vendor: str(r.vendor), status: str(r.status), approvalLevel: str(r.approval_level), note: str(r.note),
+      isNew: num(r.is_new) === 1, createdAt: str(r.created_at),
+    };
+  }
+
+  listPurchaseRequests(sessionId: string): PurchaseRequestSeedRow[] {
+    return this.queryAll(SQL.purchaseRequestsBySession, sessionId).map((r) => this.mapPurchaseRequest(r));
+  }
+
+  insertPurchaseRequest(sessionId: string, pr: PurchaseRequestSeedRow): void {
+    this.run(SQL.purchaseRequestInsert, pr.prId, sessionId, pr.requester, pr.outlet, pr.itemName, pr.sku, pr.qty, pr.unit, pr.unitPrice, pr.estTotal, pr.vendor, pr.status, pr.approvalLevel, pr.note, pr.isNew ? 1 : 0, pr.createdAt);
+  }
+
+  private mapGoodsReceipt(r: Record<string, unknown>): GoodsReceiptSeedRow {
+    const docTypeRaw = str(r.doc_type);
+    const docType = docTypeRaw === 'GR' || docTypeRaw === 'GD' ? docTypeRaw : 'PO_OPEN';
+    return {
+      docId: str(r.doc_id), docType, refPo: str(r.ref_po), counterparty: str(r.counterparty),
+      itemName: str(r.item_name), sku: str(r.sku), orderedQty: num(r.ordered_qty), receivedQty: num(r.received_qty),
+      unit: str(r.unit), status: str(r.status), note: str(r.note), isNew: num(r.is_new) === 1, createdAt: str(r.created_at),
+    };
+  }
+
+  listGoodsReceipts(sessionId: string): GoodsReceiptSeedRow[] {
+    return this.queryAll(SQL.goodsReceiptsBySession, sessionId).map((r) => this.mapGoodsReceipt(r));
+  }
+
+  getGoodsReceipt(sessionId: string, docId: string): GoodsReceiptSeedRow | undefined {
+    const r = this.queryOne(SQL.goodsReceiptById, sessionId, docId);
+    return r ? this.mapGoodsReceipt(r) : undefined;
+  }
+
+  insertGoodsReceipt(sessionId: string, gr: GoodsReceiptSeedRow): void {
+    this.run(SQL.goodsReceiptInsert, gr.docId, sessionId, gr.docType, gr.refPo, gr.counterparty, gr.itemName, gr.sku, gr.orderedQty, gr.receivedQty, gr.unit, gr.status, gr.note, gr.isNew ? 1 : 0, gr.createdAt);
+  }
+
+  updateGoodsReceiptPo(sessionId: string, docId: string, receivedQty: number, status: string, note: string): void {
+    this.run(SQL.goodsReceiptUpdatePo, receivedQty, status, note, sessionId, docId);
+  }
+
+  private mapProductionOrder(r: Record<string, unknown>): ProductionOrderSeedRow {
+    return {
+      woId: str(r.wo_id), productName: str(r.product_name), targetQty: num(r.target_qty), unit: str(r.unit),
+      ingredientSku: str(r.ingredient_sku), ingredientName: str(r.ingredient_name), ingredientPerUnit: num(r.ingredient_per_unit),
+      ingredientUnit: str(r.ingredient_unit), estCogsTotal: num(r.est_cogs_total), outlet: str(r.outlet),
+      status: str(r.status), note: str(r.note), isNew: num(r.is_new) === 1, createdAt: str(r.created_at),
+    };
+  }
+
+  listProductionOrders(sessionId: string): ProductionOrderSeedRow[] {
+    return this.queryAll(SQL.productionOrdersBySession, sessionId).map((r) => this.mapProductionOrder(r));
+  }
+
+  getProductionOrder(sessionId: string, woId: string): ProductionOrderSeedRow | undefined {
+    const r = this.queryOne(SQL.productionOrderById, sessionId, woId);
+    return r ? this.mapProductionOrder(r) : undefined;
+  }
+
+  insertProductionOrder(sessionId: string, wo: ProductionOrderSeedRow): void {
+    this.run(SQL.productionOrderInsert, wo.woId, sessionId, wo.productName, wo.targetQty, wo.unit, wo.ingredientSku, wo.ingredientName, wo.ingredientPerUnit, wo.ingredientUnit, wo.estCogsTotal, wo.outlet, wo.status, wo.note, wo.isNew ? 1 : 0, wo.createdAt);
+  }
+
+  completeProductionOrder(sessionId: string, woId: string, status: string): void {
+    this.run(SQL.productionOrderComplete, status, sessionId, woId);
+  }
+
+  private mapSalesDaily(r: Record<string, unknown>): SalesDailySeedRow {
+    return {
+      shiftId: str(r.shift_id), shiftDate: str(r.shift_date), outlet: str(r.outlet), posTotal: num(r.pos_total),
+      cashExpected: num(r.cash_expected), cashActual: num(r.cash_actual), qrisTotal: num(r.qris_total),
+      voidCount: num(r.void_count), voidIdr: num(r.void_idr), varianceIdr: num(r.variance_idr),
+      status: str(r.status), note: str(r.note), reconciled: num(r.reconciled) === 1, createdAt: str(r.created_at),
+    };
+  }
+
+  listSalesDaily(sessionId: string): SalesDailySeedRow[] {
+    return this.queryAll(SQL.salesBySession, sessionId).map((r) => this.mapSalesDaily(r));
+  }
+
+  getSalesShift(sessionId: string, shiftId: string): SalesDailySeedRow | undefined {
+    const r = this.queryOne(SQL.salesByShift, sessionId, shiftId);
+    return r ? this.mapSalesDaily(r) : undefined;
+  }
+
+  updateSalesRecon(sessionId: string, shiftId: string, status: string): void {
+    this.run(SQL.salesUpdateRecon, status, sessionId, shiftId);
+  }
+
+  private mapBudget(r: Record<string, unknown>): BudgetSeedRow {
+    return {
+      budgetId: str(r.budget_id), department: str(r.department), category: str(r.category), periodLabel: str(r.period_label),
+      allocatedIdr: num(r.allocated_idr), spentIdr: num(r.spent_idr), status: str(r.status),
+      lastTransferNote: str(r.last_transfer_note), updatedAt: str(r.updated_at),
+    };
+  }
+
+  listBudgets(sessionId: string): BudgetSeedRow[] {
+    return this.queryAll(SQL.budgetsBySession, sessionId).map((r) => this.mapBudget(r));
+  }
+
+  getBudget(sessionId: string, budgetId: string): BudgetSeedRow | undefined {
+    const r = this.queryOne(SQL.budgetsById, sessionId, budgetId);
+    return r ? this.mapBudget(r) : undefined;
+  }
+
+  updateBudgetAllocation(sessionId: string, budgetId: string, allocatedIdr: number, note: string, updatedAt: string): void {
+    const row = this.getBudget(sessionId, budgetId);
+    const status = row ? budgetStatusFor(allocatedIdr, row.spentIdr) : 'aman';
+    this.run(SQL.budgetUpdateAllocated, allocatedIdr, status, note, updatedAt, sessionId, budgetId);
+  }
+
+  private mapFixedAsset(r: Record<string, unknown>): FixedAssetSeedRow {
+    return {
+      assetId: str(r.asset_id), assetName: str(r.asset_name), location: str(r.location), acquireDate: str(r.acquire_date),
+      costIdr: num(r.cost_idr), usefulLifeMonths: num(r.useful_life_months), monthlyDeprIdr: num(r.monthly_depr_idr),
+      bookValueIdr: num(r.book_value_idr), maintenanceDue: num(r.maintenance_due) === 1, deprPosted: num(r.depr_posted) === 1,
+      status: str(r.status), updatedAt: str(r.updated_at),
+    };
+  }
+
+  listFixedAssets(sessionId: string): FixedAssetSeedRow[] {
+    return this.queryAll(SQL.fixedAssetsBySession, sessionId).map((r) => this.mapFixedAsset(r));
+  }
+
+  /** Posting penyusutan: hanya aset yang belum diposting; mengembalikan baris yang baru diposting. */
+  postAssetDepreciation(sessionId: string): FixedAssetSeedRow[] {
+    const unposted = this.listFixedAssets(sessionId).filter((r) => !r.deprPosted);
+    for (const a of unposted) {
+      this.run(SQL.fixedAssetPostDepr, Math.max(0, a.bookValueIdr - a.monthlyDeprIdr), sessionId, a.assetId);
+    }
+    return unposted;
+  }
+
   /** Data SQLite terlingkup untuk satu konteks bisnis aktif (dipakai grounding & exploratory). */
   queryContextData(sessionId: string, context: string): { data: Record<string, unknown>; sql: string[] } {
     switch (context) {
@@ -630,6 +936,79 @@ export class SandboxDB {
             rfqId: 'RFQ-2026-041',
             item: '500 unit Kemasan Food-Grade 750ml',
             quotes: quotes.map((q) => `${q.quoteId} ${q.vendor}: landed Rp${q.landedTotal}, ${q.leadTimeDays}h, ${q.certCompliant ? 'patuh' : 'tdk patuh'}`),
+          },
+        };
+      }
+      case 'purchase-request': {
+        const inventory = this.listErpInventory(sessionId);
+        const requests = this.listPurchaseRequests(sessionId);
+        return {
+          sql: [SQL.erpInventoryBySession, SQL.purchaseRequestsBySession],
+          data: {
+            lowStock: inventory.filter((r) => r.stockQty < r.minStock).map((r) => `${r.itemName}: stok ${r.stockQty} ${r.unit} (batas ${r.minStock})`),
+            inventory: inventory.map((r) => `${r.itemName}: ${r.stockQty} ${r.unit} harga Rp${r.unitPrice} dari ${r.preferredVendor}`),
+            requests: requests.map((r) => `${r.prId} ${r.itemName} ${r.qty} ${r.unit} Rp${r.estTotal} ${r.status}`),
+            budgetLimitIdr: 15000000,
+          },
+        };
+      }
+      case 'goods-receipt': {
+        const rows = this.listGoodsReceipts(sessionId);
+        const inventory = this.listErpInventory(sessionId);
+        return {
+          sql: [SQL.goodsReceiptsBySession, SQL.erpInventoryBySession],
+          data: {
+            openPos: rows.filter((r) => r.docType === 'PO_OPEN').map((r) => `${r.docId} ${r.itemName} ${r.receivedQty}/${r.orderedQty} ${r.unit} ${r.status}`),
+            rows: rows.map((r) => `${r.docId} ${r.docType} ${r.itemName} ${r.receivedQty}/${r.orderedQty} ${r.unit} ${r.status}`),
+            inventory: inventory.map((r) => `${r.itemName}: ${r.stockQty} ${r.unit}`),
+          },
+        };
+      }
+      case 'production-order': {
+        const orders = this.listProductionOrders(sessionId);
+        const inventory = this.listErpInventory(sessionId);
+        return {
+          sql: [SQL.productionOrdersBySession, SQL.erpInventoryBySession],
+          data: {
+            orderCount: orders.length,
+            rows: orders.map((r) => `${r.woId} ${r.productName} ${r.targetQty} ${r.unit} bahan ${r.ingredientName} (${r.ingredientSku}) ${r.status} HPP Rp${r.estCogsTotal}`),
+            inventory: inventory.map((r) => `${r.itemName} (${r.sku}): ${r.stockQty} ${r.unit}`),
+          },
+        };
+      }
+      case 'sales-pos': {
+        const shifts = this.listSalesDaily(sessionId);
+        const totalPosIdr = shifts.reduce((acc, r) => acc + r.posTotal, 0);
+        return {
+          sql: [SQL.salesBySession],
+          data: {
+            totalPosIdr,
+            rows: shifts.map((r) => `${r.shiftId} ${r.outlet} POS Rp${r.posTotal} selisih Rp${r.varianceIdr} void ${r.voidCount} status ${r.status} reconciled ${r.reconciled ? 1 : 0}`),
+          },
+        };
+      }
+      case 'budget-control': {
+        const budgets = this.listBudgets(sessionId);
+        return {
+          sql: [SQL.budgetsBySession],
+          data: {
+            period: 'Mei 2026',
+            rows: budgets.map((r) => `${r.budgetId} ${r.category} (${r.department}) alokasi Rp${r.allocatedIdr} terpakai Rp${r.spentIdr} (${budgetUtilizationPct(r.allocatedIdr, r.spentIdr)}%) status ${r.status}`),
+            alerts: budgets.filter((r) => r.status !== 'aman').map((r) => `${r.budgetId} ${r.category} ${budgetUtilizationPct(r.allocatedIdr, r.spentIdr)}% status ${r.status}`),
+          },
+        };
+      }
+      case 'fixed-assets': {
+        const assets = this.listFixedAssets(sessionId);
+        const unposted = assets.filter((r) => !r.deprPosted);
+        return {
+          sql: [SQL.fixedAssetsBySession],
+          data: {
+            assetCount: assets.length,
+            unpostedCount: unposted.length,
+            totalMonthlyDeprIdr: unposted.reduce((acc, r) => acc + r.monthlyDeprIdr, 0),
+            serviceAssets: assets.filter((r) => r.maintenanceDue).map((r) => `${r.assetId} ${r.assetName} (${r.location}) nilai buku Rp${r.bookValueIdr}`),
+            rows: assets.map((r) => `${r.assetId} ${r.assetName} nilai buku Rp${r.bookValueIdr} penyusutan Rp${r.monthlyDeprIdr} posted ${r.deprPosted ? 1 : 0}`),
           },
         };
       }
@@ -735,6 +1114,13 @@ export class SandboxDB {
     const gl = this.listGlJournals(sessionId);
     const fc = this.listFoodCost(sessionId);
     const rfq = this.listRfqQuotes(sessionId);
+    const erpInventory = this.listErpInventory(sessionId);
+    const purchaseRequests = this.listPurchaseRequests(sessionId);
+    const goodsReceipts = this.listGoodsReceipts(sessionId);
+    const productionOrders = this.listProductionOrders(sessionId);
+    const salesShifts = this.listSalesDaily(sessionId);
+    const budgets = this.listBudgets(sessionId);
+    const fixedAssets = this.listFixedAssets(sessionId);
     const bestRfq = rfq.filter((r) => r.certCompliant).sort((a, b) => a.landedTotal - b.landedTotal)[0];
     const correct = pen ? pen.received_qty * pen.po_price : 0;
     const billed = pen ? pen.billed_price * pen.ordered_qty : 0;
@@ -753,6 +1139,15 @@ export class SandboxDB {
         glAnomalies: gl.filter((g) => g.status !== 'clean').length,
         foodCostOverCount: fc.filter((f) => f.status === 'over').length,
         rfqRecommendedVendor: bestRfq ? `${bestRfq.vendor} (${bestRfq.quoteId}, Rp${bestRfq.landedTotal})` : null,
+        erpLowStockCount: erpInventory.filter((r) => r.stockQty < r.minStock).length,
+        purchaseRequestCount: purchaseRequests.length,
+        openPoCount: goodsReceipts.filter((r) => r.docType === 'PO_OPEN' && r.receivedQty < r.orderedQty).length,
+        productionOrderCount: productionOrders.length,
+        salesVarianceCount: salesShifts.filter((r) => r.status === 'selisih').length,
+        salesTotalPosIdr: salesShifts.reduce((acc, r) => acc + r.posTotal, 0),
+        budgetAlertCount: budgets.filter((r) => r.status !== 'aman').length,
+        assetsNeedingService: fixedAssets.filter((r) => r.maintenanceDue).length,
+        unpostedDeprTotalIdr: fixedAssets.filter((r) => !r.deprPosted).reduce((acc, r) => acc + r.monthlyDeprIdr, 0),
         reviewsByBranch: reviewStats,
         hrSections: hr.map((h) => ({ id: h.section_id, title: h.title })),
       },

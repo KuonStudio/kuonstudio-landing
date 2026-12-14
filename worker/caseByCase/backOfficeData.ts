@@ -97,6 +97,161 @@ export interface RfqPanelView {
   rows: Array<RfqQuoteSeedRow & { unitPriceLabel: string; shippingLabel: string; landedLabel: string; recommended: boolean; selected: boolean }>;
 }
 
+export interface ErpInventorySeedRow {
+  sku: string;
+  itemName: string;
+  unit: string;
+  stockQty: number;
+  minStock: number;
+  unitPrice: number;
+  preferredVendor: string;
+  warehouse: string;
+  updatedAt: string;
+}
+
+export interface PurchaseRequestSeedRow {
+  prId: string;
+  requester: string;
+  outlet: string;
+  itemName: string;
+  sku: string;
+  qty: number;
+  unit: string;
+  unitPrice: number;
+  estTotal: number;
+  vendor: string;
+  status: string;
+  approvalLevel: string;
+  note: string;
+  isNew?: boolean;
+  createdAt: string;
+}
+
+export type GoodsReceiptDocType = 'PO_OPEN' | 'GR' | 'GD';
+
+export interface GoodsReceiptSeedRow {
+  docId: string;
+  docType: GoodsReceiptDocType;
+  refPo: string;
+  counterparty: string;
+  itemName: string;
+  sku: string;
+  orderedQty: number;
+  receivedQty: number;
+  unit: string;
+  status: string;
+  note: string;
+  isNew?: boolean;
+  createdAt: string;
+}
+
+export const PR_BUDGET_LIMIT_IDR = 15_000_000;
+
+export function approvalLevelFor(total: number): string {
+  return total > PR_BUDGET_LIMIT_IDR ? 'Direktur & Keuangan' : 'Manajer Operasional';
+}
+
+export function seedErpInventory(): ErpInventorySeedRow[] {
+  return [
+    { sku: 'SKU-BRS-25', itemName: 'Beras Pandan Wangi 25 kg', unit: 'sak', stockQty: 8, minStock: 20, unitPrice: 385000, preferredVendor: 'PT Sumber Pangan', warehouse: 'Gudang Pusat', updatedAt: '2026-06-01 08:00' },
+    { sku: 'SKU-MYK-18', itemName: 'Minyak Goreng 18L', unit: 'jerigen', stockQty: 6, minStock: 15, unitPrice: 310000, preferredVendor: 'CV Segar Jaya', warehouse: 'Gudang Pusat', updatedAt: '2026-06-01 08:00' },
+    { sku: 'SKU-AYM-01', itemName: 'Ayam Fillet Dada', unit: 'kg', stockQty: 14, minStock: 30, unitPrice: 54000, preferredVendor: 'PT Ternak Makmur', warehouse: 'Gudang Pusat', updatedAt: '2026-06-01 08:00' },
+    { sku: 'SKU-SSU-01', itemName: 'Susu UHT Full Cream 1L', unit: 'karton', stockQty: 42, minStock: 30, unitPrice: 190000, preferredVendor: 'PT Dairy Nusantara', warehouse: 'Gudang Pusat', updatedAt: '2026-06-01 08:00' },
+    { sku: 'SKU-BOX-M', itemName: 'Kemasan Box Kraft M', unit: 'pak', stockQty: 45, minStock: 20, unitPrice: 55000, preferredVendor: 'PT Mitra Box Nusantara', warehouse: 'Gudang Pusat', updatedAt: '2026-06-01 08:00' },
+  ];
+}
+
+export function seedPurchaseRequests(): PurchaseRequestSeedRow[] {
+  return [
+    { prId: 'PR-2026-041', requester: 'Budi Santoso', outlet: 'Outlet Kemang', itemName: 'Susu UHT Full Cream 1L', sku: 'SKU-SSU-01', qty: 20, unit: 'karton', unitPrice: 190000, estTotal: 3800000, vendor: 'PT Dairy Nusantara', status: 'Disetujui', approvalLevel: 'Manajer Operasional', note: 'Stok susu untuk outlet Kemang', isNew: false, createdAt: '2026-05-28 09:00' },
+    { prId: 'PR-2026-042', requester: 'Siti Rahma', outlet: 'Outlet Bintaro', itemName: 'Kemasan Box Kraft M', sku: 'SKU-BOX-M', qty: 30, unit: 'pak', unitPrice: 55000, estTotal: 1650000, vendor: 'PT Mitra Box Nusantara', status: 'Menunggu ACC', approvalLevel: 'Manajer Operasional', note: 'Kemasan untuk pesanan akhir pekan', isNew: false, createdAt: '2026-05-30 10:00' },
+    { prId: 'PR-2026-043', requester: 'Rudi Hartono', outlet: 'Dapur Pusat', itemName: 'Ayam Fillet Dada', sku: 'SKU-AYM-01', qty: 40, unit: 'kg', unitPrice: 54000, estTotal: 2160000, vendor: 'PT Ternak Makmur', status: 'Sudah jadi PO', approvalLevel: 'Manajer Operasional', note: 'Kebutuhan dapur pusat minggu ini', isNew: false, createdAt: '2026-05-31 11:00' },
+  ];
+}
+
+export function seedGoodsReceipts(): GoodsReceiptSeedRow[] {
+  return [
+    { docId: 'PO-2026-118', docType: 'PO_OPEN', refPo: 'PO-2026-118', counterparty: 'PT Sumber Pangan', itemName: 'Beras Pandan Wangi 25 kg', sku: 'SKU-BRS-25', orderedQty: 100, receivedQty: 0, unit: 'sak', status: 'Menunggu barang datang', note: 'PO terbuka — barang belum datang', isNew: false, createdAt: '2026-05-29 08:00' },
+    { docId: 'PO-2026-120', docType: 'PO_OPEN', refPo: 'PO-2026-120', counterparty: 'CV Segar Jaya', itemName: 'Minyak Goreng 18L', sku: 'SKU-MYK-18', orderedQty: 25, receivedQty: 0, unit: 'jerigen', status: 'Menunggu barang datang', note: 'PO terbuka — barang belum datang', isNew: false, createdAt: '2026-05-30 08:00' },
+    { docId: 'GR-2026-081', docType: 'GR', refPo: 'PO-2026-115', counterparty: 'PT Ternak Makmur', itemName: 'Ayam Fillet Dada', sku: 'SKU-AYM-01', orderedQty: 50, receivedQty: 50, unit: 'kg', status: 'Diterima penuh', note: 'Sudah masuk gudang', isNew: false, createdAt: '2026-05-31 13:00' },
+    { docId: 'GD-2026-052', docType: 'GD', refPo: 'REQ-OUT-19', counterparty: 'Outlet Kemang', itemName: 'Beras Pandan Wangi 25 kg', sku: 'SKU-BRS-25', orderedQty: 15, receivedQty: 15, unit: 'sak', status: 'Terkirim ke outlet', note: 'Kirim beras ke Outlet Kemang', isNew: false, createdAt: '2026-05-31 15:00' },
+  ];
+}
+
+export interface PrInventoryRowView extends ErpInventorySeedRow {
+  unitPriceLabel: string;
+  lowStock: boolean;
+  stockLabel: string;
+}
+
+export interface PrRequestRowView extends PurchaseRequestSeedRow {
+  unitPriceLabel: string;
+  estTotalLabel: string;
+  isNew: boolean;
+  qtyLabel: string;
+}
+
+export interface PrPanelView {
+  lowStockCount: number;
+  openPrCount: number;
+  totalBudgetLabel: string;
+  budgetLimitIdr: number;
+  inventory: PrInventoryRowView[];
+  requests: PrRequestRowView[];
+}
+
+export interface GrRowView extends GoodsReceiptSeedRow {
+  isNew: boolean;
+  qtyLabel: string;
+}
+
+export interface GrPanelView {
+  openPoCount: number;
+  grCount: number;
+  gdCount: number;
+  discrepancyCount: number;
+  rows: GrRowView[];
+}
+
+export function buildPrPanel(inventory: ErpInventorySeedRow[], requests: PurchaseRequestSeedRow[]): PrPanelView {
+  const inv: PrInventoryRowView[] = inventory.map((r) => ({
+    ...r,
+    unitPriceLabel: rp(r.unitPrice),
+    lowStock: r.stockQty < r.minStock,
+    stockLabel: `${r.stockQty} ${r.unit}`,
+  }));
+  const reqs: PrRequestRowView[] = requests.map((r) => ({
+    ...r,
+    isNew: Boolean(r.isNew),
+    qtyLabel: `${r.qty} ${r.unit}`,
+    unitPriceLabel: rp(r.unitPrice),
+    estTotalLabel: rp(r.estTotal),
+  }));
+  return {
+    lowStockCount: inv.filter((r) => r.lowStock).length,
+    openPrCount: reqs.filter((r) => r.status === 'Menunggu ACC' || r.status === 'Tercatat di ERP (Menunggu PO)').length,
+    totalBudgetLabel: rp(reqs.reduce((acc, r) => acc + r.estTotal, 0)),
+    budgetLimitIdr: PR_BUDGET_LIMIT_IDR,
+    inventory: inv,
+    requests: reqs,
+  };
+}
+
+export function buildGrPanel(rows: GoodsReceiptSeedRow[]): GrPanelView {
+  const mapped: GrRowView[] = rows.map((r) => ({
+    ...r,
+    isNew: Boolean(r.isNew),
+    qtyLabel: `${r.receivedQty}/${r.orderedQty} ${r.unit}`,
+  }));
+  return {
+    openPoCount: mapped.filter((r) => r.docType === 'PO_OPEN' && r.receivedQty < r.orderedQty).length,
+    grCount: mapped.filter((r) => r.docType === 'GR').length,
+    gdCount: mapped.filter((r) => r.docType === 'GD').length,
+    discrepancyCount: mapped.filter((r) => r.docType === 'GR' && r.receivedQty < r.orderedQty).length,
+    rows: mapped,
+  };
+}
+
 export function seedGlJournals(): GlJournalSeedRow[] {
   return [
     {
@@ -647,5 +802,339 @@ export function evaluateRfqQuery(rows: RfqQuoteSeedRow[], queryText: string, lan
       L(lang, 'Detail penawaran PT Kemasan Prima', 'Details for PT Kemasan Prima'),
       L(lang, 'Detail penawaran CV Pack Jaya', 'Details for CV Pack Jaya'),
     ],
+  };
+}
+
+/* ===== PR & GR/GD: pencocokan bahan, jumlah, outlet ===== */
+
+export interface PrDraftLine {
+  sku: string;
+  itemName: string;
+  qty: number;
+  unit: string;
+  unitPrice: number;
+  estTotal: number;
+  vendor: string;
+}
+
+export interface PrQueryResult extends BackOfficeQueryResult {
+  prItems?: PrDraftLine[];
+  prOutlet?: string;
+  blocked?: boolean;
+}
+
+export interface GrAction {
+  type: 'gr' | 'gd';
+  refPo: string;
+  sku: string;
+  itemName: string;
+  unit: string;
+  receivedQty: number;
+  orderedQty: number;
+  shortfall: number;
+  counterparty: string;
+  currentStock: number;
+  newStock: number;
+}
+
+export interface GrQueryResult extends BackOfficeQueryResult {
+  grAction?: GrAction;
+  blocked?: boolean;
+}
+
+function erpItemTokens(name: string): string[] {
+  return name.toLowerCase().split(/[^a-z]+/).filter((t) => t.length >= 3);
+}
+
+export function findErpItem(inventory: ErpInventorySeedRow[], text: string): ErpInventorySeedRow | undefined {
+  const lower = ` ${text.toLowerCase()} `;
+  let best: ErpInventorySeedRow | undefined;
+  let bestScore = 0;
+  for (const item of inventory) {
+    if (lower.includes(item.sku.toLowerCase())) return item;
+    let score = 0;
+    for (const tok of erpItemTokens(item.itemName)) {
+      if (new RegExp(`\\b${tok}\\b`).test(lower)) score += 1;
+    }
+    if (score > bestScore) { bestScore = score; best = item; }
+  }
+  return bestScore > 0 ? best : undefined;
+}
+
+function qtyForUnit(text: string, unit: string): number | null {
+  const m = text.match(new RegExp(`(\\d+)\\s*${unit}\\b`, 'i'));
+  if (!m) return null;
+  const n = Number(m[1]);
+  return Number.isInteger(n) && n >= 1 ? n : null;
+}
+
+function firstQty(text: string): number | null {
+  const cleaned = text.replace(/\b(?:PR|PO|GR|GD)-\d{4}-\d{3}\b/gi, ' ');
+  const m = cleaned.match(/\b(\d{1,5})\b/);
+  if (!m) return null;
+  const n = Number(m[1]);
+  return Number.isInteger(n) && n >= 1 ? n : null;
+}
+
+function outletFromText(text: string): string {
+  const m = text.match(/\bOutlet\s+[A-Za-z]+/i);
+  if (m) {
+    const parts = m[0].split(/\s+/);
+    return `Outlet ${parts[1].charAt(0).toUpperCase()}${parts[1].slice(1).toLowerCase()}`;
+  }
+  if (/dapur pusat/i.test(text)) return 'Dapur Pusat';
+  if (/gudang pusat/i.test(text)) return 'Gudang Pusat';
+  return 'Gudang Pusat';
+}
+
+export function evaluatePrQuery(
+  inventory: ErpInventorySeedRow[],
+  requests: PurchaseRequestSeedRow[],
+  queryText: string,
+  lang: Lang,
+): PrQueryResult {
+  const lower = queryText.toLowerCase();
+  const lowItems = inventory.filter((r) => r.stockQty < r.minStock);
+  const lowLines = lowItems.map((r) => `- **${r.itemName}**: stok ${r.stockQty} ${r.unit}, batas aman ${r.minStock} ${r.unit} (kurang ${r.minStock - r.stockQty} ${r.unit})`).join('\n');
+  const inspectSuggestions = [
+    L(lang, 'Buatkan PR untuk semua bahan yang stoknya menipis', 'Create a PR for all low-stock items'),
+    L(lang, 'Buat PR Beras Pandan Wangi 20 sak', 'Create a PR for Pandan Wangi Rice 20 sacks'),
+    L(lang, 'Cek daftar PR sekarang', 'Check the PR list now'),
+  ];
+  const mentionsPr = /\bpr\b|permintaan beli|purchase request/i.test(queryText);
+  const wantsCreate = /\b(buat|buatkan|siapkan|bikin|prepare|create)\b/i.test(queryText);
+  const wantsBulk = /(menipis|low.?stock)/i.test(queryText) && (wantsCreate || /semua bahan/i.test(queryText)) && (mentionsPr || /semua bahan/i.test(queryText));
+  const wantsInspect = /stok apa|yang menipis|cek daftar pr|daftar pr|status stok|stok gudang|lihat.*\bpr\b/i.test(queryText);
+
+  if (!wantsBulk && !wantsInspect && wantsCreate && mentionsPr) {
+    const item = findErpItem(inventory, queryText);
+    if (!item) {
+      const names = inventory.map((r) => r.itemName).join(', ');
+      return {
+        text: L(lang,
+          `Saya belum menemukan bahan itu di stok gudang. Bahan yang ada: ${names}.\nYang perlu Anda putuskan: sebutkan bahannya, misalnya “Buat PR Beras Pandan Wangi 20 sak”.`,
+          `I could not find that item in warehouse stock. Available items: ${names}.\nWhat you need to decide: name the item, for example “Create a PR for Pandan Wangi Rice 20 sacks”.`),
+        sqlKind: 'all',
+        detail: { mode: 'unknown-item' },
+        blocked: true,
+        suggestions: inspectSuggestions,
+        targetIds: [],
+      };
+    }
+    const qty = qtyForUnit(queryText, item.unit) ?? firstQty(queryText) ?? (item.stockQty < item.minStock ? item.minStock - item.stockQty : item.minStock);
+    const estTotal = qty * item.unitPrice;
+    const level = approvalLevelFor(estTotal);
+    const outlet = outletFromText(queryText);
+    const over = estTotal > PR_BUDGET_LIMIT_IDR;
+    const line: PrDraftLine = { sku: item.sku, itemName: item.itemName, qty, unit: item.unit, unitPrice: item.unitPrice, estTotal, vendor: item.preferredVendor };
+    const draftText = L(lang,
+      `Permintaan beli (PR) untuk ${outlet}:\n- ${item.itemName}: ${qty} ${item.unit} × ${rp(item.unitPrice)} = ${rp(estTotal)} dari ${item.preferredVendor}\nTotal perkiraan ${rp(estTotal)}.${over ? `\nPerhatian: total ini melewati batas ACC Manajer Operasional (${rp(PR_BUDGET_LIMIT_IDR)}), jadi perlu persetujuan Direktur & Keuangan.` : `\nPersetujuan: ${level} (dalam batas ACC Manajer Operasional ${rp(PR_BUDGET_LIMIT_IDR)}).`}\nTidak ada data ERP yang berubah sebelum Anda setuju.`,
+      `Purchase request (PR) for ${outlet}:\n- ${item.itemName}: ${qty} ${item.unit} × ${rp(item.unitPrice)} = ${rp(estTotal)} from ${item.preferredVendor}\nEstimated total ${rp(estTotal)}.${over ? `\nPlease note: this total is above the Operations Manager approval limit (${rp(PR_BUDGET_LIMIT_IDR)}), so Director & Finance approval is needed.` : `\nApproval: ${level} (within the Operations Manager limit of ${rp(PR_BUDGET_LIMIT_IDR)}).`}\nNo ERP data changes before you approve.`);
+    return {
+      text: L(lang,
+        `Stok **${item.itemName}** sekarang ${item.stockQty} ${item.unit} (batas aman ${item.minStock} ${item.unit}). Saya siapkan PR ${qty} ${item.unit} untuk ${outlet} — total perkiraan **${rp(estTotal)}**${over ? `, melewati batas ACC Manajer Operasional ${rp(PR_BUDGET_LIMIT_IDR)} sehingga perlu persetujuan Direktur & Keuangan` : `, persetujuan Manajer Operasional`}. Artinya PR ini belum tercatat di ERP sampai Anda menyetujuinya.\nYang perlu Anda putuskan: setuju catat PR ini di ERP?`,
+        `Stock of **${item.itemName}** is now ${item.stockQty} ${item.unit} (safe limit ${item.minStock} ${item.unit}). I prepared a PR for ${qty} ${item.unit} for ${outlet} — estimated total **${rp(estTotal)}**${over ? `, above the Operations Manager limit of ${rp(PR_BUDGET_LIMIT_IDR)}, so Director & Finance approval is needed` : `, Operations Manager approval`}. This PR is not recorded in the ERP yet until you approve it.\nWhat you need to decide: do you agree to record this PR in the ERP?`),
+      sqlKind: 'one',
+      focusId: item.sku,
+      detail: { mode: 'create-single', lines: [line], estTotal, approvalLevel: level, outlet },
+      prItems: [line],
+      prOutlet: outlet,
+      draftTitle: L(lang, `Draf PR — ${item.itemName} ${qty} ${item.unit} untuk ${outlet}`, `PR draft — ${item.itemName} ${qty} ${item.unit} for ${outlet}`),
+      draftText,
+      approveLabel: L(lang, 'Setujui & catat PR di ERP', 'Approve & record PR in ERP'),
+      targetIds: [item.sku],
+      suggestions: [
+        L(lang, 'Stok apa saja yang menipis?', 'Which items are running low?'),
+        L(lang, 'Cek daftar PR sekarang', 'Check the PR list now'),
+        L(lang, 'Buat PR Minyak Goreng 15 jerigen', 'Create a PR for Cooking Oil 15 jerrycans'),
+      ],
+    };
+  }
+
+  if (wantsBulk) {
+    const lines: PrDraftLine[] = lowItems.map((r) => ({
+      sku: r.sku, itemName: r.itemName, qty: r.minStock - r.stockQty, unit: r.unit,
+      unitPrice: r.unitPrice, estTotal: (r.minStock - r.stockQty) * r.unitPrice, vendor: r.preferredVendor,
+    }));
+    const estTotal = lines.reduce((acc, l) => acc + l.estTotal, 0);
+    const level = approvalLevelFor(estTotal);
+    const over = estTotal > PR_BUDGET_LIMIT_IDR;
+    const outlet = outletFromText(queryText);
+    const draftText = L(lang,
+      `Draf PR gabungan untuk bahan stok menipis (untuk ${outlet}):\n${lines.map((l) => `- ${l.itemName}: ${l.qty} ${l.unit} × ${rp(l.unitPrice)} = ${rp(l.estTotal)} dari ${l.vendor}`).join('\n')}\nTotal perkiraan ${rp(estTotal)}.${over ? `\nPerhatian: total ini melewati batas ACC Manajer Operasional (${rp(PR_BUDGET_LIMIT_IDR)}), jadi perlu persetujuan Direktur & Keuangan.` : `\nPersetujuan: ${level} (dalam batas ACC Manajer Operasional ${rp(PR_BUDGET_LIMIT_IDR)}).`}\nTidak ada data ERP yang berubah sebelum Anda setuju.`,
+      `Combined PR draft for low-stock items (for ${outlet}):\n${lines.map((l) => `- ${l.itemName}: ${l.qty} ${l.unit} × ${rp(l.unitPrice)} = ${rp(l.estTotal)} from ${l.vendor}`).join('\n')}\nEstimated total ${rp(estTotal)}.${over ? `\nPlease note: this total is above the Operations Manager approval limit (${rp(PR_BUDGET_LIMIT_IDR)}), so Director & Finance approval is needed.` : `\nApproval: ${level} (within the Operations Manager limit of ${rp(PR_BUDGET_LIMIT_IDR)}).`}\nNo ERP data changes before you approve.`);
+    return {
+      text: lines.length > 0
+        ? L(lang,
+          `Ada **${lines.length} bahan** di bawah batas aman:\n${lowLines}\nSaya hitung jumlah tambahan sampai batas aman untuk tiap bahan. Total draf PR gabungan **${rp(estTotal)}**${over ? `, melewati batas ACC Manajer Operasional ${rp(PR_BUDGET_LIMIT_IDR)} sehingga perlu persetujuan Direktur & Keuangan` : `, persetujuan Manajer Operasional`}. Artinya PR belum tercatat di ERP sampai Anda menyetujuinya.\nYang perlu Anda putuskan: setuju catat PR gabungan ini di ERP?`,
+          `**${lines.length} items** are below the safe limit:\n${lowLines}\nI calculated the top-up quantity to the safe limit for each item. The combined PR draft totals **${rp(estTotal)}**${over ? `, above the Operations Manager limit of ${rp(PR_BUDGET_LIMIT_IDR)}, so Director & Finance approval is needed` : `, Operations Manager approval`}. The PR is not recorded in the ERP yet until you approve it.\nWhat you need to decide: do you agree to record this combined PR in the ERP?`)
+        : L(lang, 'Tidak ada bahan di bawah batas aman saat ini, jadi PR gabungan tidak perlu dibuat.\nYang perlu Anda putuskan: tidak ada — stok gudang masih aman.', 'No items are below the safe limit right now, so no combined PR is needed.\nWhat you need to decide: nothing — warehouse stock is still safe.'),
+      sqlKind: 'all',
+      detail: { mode: 'create-bulk', lines, estTotal, approvalLevel: level, outlet, lowStockCount: lines.length },
+      prItems: lines.length > 0 ? lines : undefined,
+      prOutlet: outlet,
+      draftTitle: lines.length > 0 ? L(lang, `Draf PR gabungan — ${lines.length} bahan stok menipis`, `Combined PR draft — ${lines.length} low-stock items`) : undefined,
+      draftText: lines.length > 0 ? draftText : undefined,
+      approveLabel: lines.length > 0 ? L(lang, 'Setujui & catat PR di ERP', 'Approve & record PR in ERP') : undefined,
+      targetIds: lines.map((l) => l.sku),
+      suggestions: inspectSuggestions,
+    };
+  }
+
+  const prLines = requests.map((r) => `- **${r.prId}** — ${r.itemName} ${r.qty} ${r.unit} untuk ${r.outlet}, ${rp(r.estTotal)}, status “${r.status}”`).join('\n');
+  if (/daftar pr|cek daftar/i.test(queryText)) {
+    return {
+      text: L(lang,
+        `Di ERP sekarang tercatat ${requests.length} PR:\n${prLines}\nYang perlu Anda putuskan: mau lanjutkan PR yang menunggu ACC, atau siapkan PR baru untuk bahan yang menipis?`,
+        `The ERP now has ${requests.length} PRs:\n${prLines}\nWhat you need to decide: continue the PR waiting for approval, or prepare a new PR for low items?`),
+      sqlKind: 'all',
+      detail: { mode: 'inspect-pr', requests },
+      suggestions: inspectSuggestions,
+      targetIds: requests.map((r) => r.prId),
+    };
+  }
+  return {
+    text: lowItems.length > 0
+      ? L(lang,
+        `Ada **${lowItems.length} bahan** di bawah batas aman di Gudang Pusat:\n${lowLines}\nArtinya bahan itu perlu dipesan lagi sebelum habis. Saya bisa siapkan draf PR-nya sekarang.\nYang perlu Anda putuskan: buatkan PR untuk bahan yang menipis ini?`,
+        `**${lowItems.length} items** are below the safe limit at the central warehouse:\n${lowLines}\nThat means those items need reordering before they run out. I can prepare a PR draft now.\nWhat you need to decide: should I create a PR for these low items?`)
+      : L(lang, 'Semua stok gudang masih di atas batas aman.\nYang perlu Anda putuskan: tidak ada PR baru yang perlu dibuat.', 'All warehouse stock is still above the safe limit.\nWhat you need to decide: no new PR is needed.'),
+    sqlKind: 'all',
+    detail: { mode: 'inspect-low', lowStock: lowItems },
+    suggestions: inspectSuggestions,
+    targetIds: lowItems.map((r) => r.sku),
+  };
+}
+
+export function evaluateGrQuery(
+  rows: GoodsReceiptSeedRow[],
+  inventory: ErpInventorySeedRow[],
+  queryText: string,
+  lang: Lang,
+): GrQueryResult {
+  const lower = queryText.toLowerCase();
+  const poMatch = queryText.toUpperCase().match(/\b(?:PO|GR|GD)-\d{4}-\d{3}\b/);
+  const openPos = rows.filter((r) => r.docType === 'PO_OPEN' && r.receivedQty < r.orderedQty);
+  const inspectSuggestions = [
+    L(lang, 'Catat terima sebagian PO-2026-118 (92/100)', 'Record partial receipt PO-2026-118 (92/100)'),
+    L(lang, 'Catat terima penuh PO-2026-120', 'Record full receipt PO-2026-120'),
+    L(lang, 'Catat kirim 5 sak beras ke Outlet Bintaro', 'Record dispatch of 5 sacks of rice to Outlet Bintaro'),
+  ];
+  const isGd = /\bkirim\b|dispatch|antar ke outlet|ke outlet/i.test(queryText) && !/\bterima\b/i.test(queryText);
+  if (isGd) {
+    const item = findErpItem(inventory, queryText);
+    const qty = item ? (qtyForUnit(queryText, item.unit) ?? firstQty(queryText)) : firstQty(queryText);
+    const outlet = outletFromText(queryText);
+    if (!item || qty === null) {
+      const names = inventory.map((r) => `${r.itemName} (${r.stockQty} ${r.unit})`).join(', ');
+      return {
+        text: L(lang,
+          `Saya belum bisa mencatat kirim ini karena bahan atau jumlahnya belum jelas. Stok gudang: ${names}.\nYang perlu Anda putuskan: sebutkan bahan dan jumlahnya, misalnya “Catat kirim 5 sak beras ke Outlet Bintaro”.`,
+          `I cannot record this dispatch yet because the item or quantity is not clear. Warehouse stock: ${names}.\nWhat you need to decide: name the item and quantity, for example “Record dispatch of 5 sacks of rice to Outlet Bintaro”.`),
+        sqlKind: 'all', detail: { mode: 'gd-unknown' }, blocked: true, suggestions: inspectSuggestions, targetIds: [],
+      };
+    }
+    if (qty > item.stockQty) {
+      return {
+        text: L(lang,
+          `**Pengiriman ditahan.** Anda minta kirim ${qty} ${item.unit} ${item.itemName} ke ${outlet}, tetapi stok di Gudang Pusat hanya ${item.stockQty} ${item.unit}. Artinya pengiriman ini tidak bisa dicatat apa adanya — stok gudang akan minus kalau diteruskan.\nYang perlu Anda putuskan: kirim paling banyak ${item.stockQty} ${item.unit} yang tersedia, atau tunggu terima barang dulu?`,
+          `**Dispatch held.** You asked to dispatch ${qty} ${item.unit} of ${item.itemName} to ${outlet}, but central warehouse stock is only ${item.stockQty} ${item.unit}. That means this dispatch cannot be recorded as-is — warehouse stock would go negative if it continued.\nWhat you need to decide: dispatch at most the available ${item.stockQty} ${item.unit}, or wait for a goods receipt first?`),
+        sqlKind: 'one', focusId: item.sku,
+        detail: { mode: 'gd-blocked', sku: item.sku, qty, stockQty: item.stockQty, outlet },
+        blocked: true, suggestions: inspectSuggestions, targetIds: [item.sku],
+      };
+    }
+    const remaining = item.stockQty - qty;
+    const action: GrAction = {
+      type: 'gd', refPo: '', sku: item.sku, itemName: item.itemName, unit: item.unit,
+      receivedQty: qty, orderedQty: qty, shortfall: 0, counterparty: outlet,
+      currentStock: item.stockQty, newStock: remaining,
+    };
+    const draftText = L(lang,
+      `Catat kirim barang (GD) dari Gudang Pusat:\n- ${item.itemName}: kirim ${qty} ${item.unit} ke ${outlet}\n- Stok gudang sekarang ${item.stockQty} ${item.unit}, sisa setelah kirim ${remaining} ${item.unit}\nTidak ada data ERP yang berubah sebelum Anda setuju.`,
+      `Record goods dispatch (GD) from the central warehouse:\n- ${item.itemName}: dispatch ${qty} ${item.unit} to ${outlet}\n- Warehouse stock now ${item.stockQty} ${item.unit}, remaining after dispatch ${remaining} ${item.unit}\nNo ERP data changes before you approve.`);
+    return {
+      text: L(lang,
+        `Stok **${item.itemName}** di Gudang Pusat ${item.stockQty} ${item.unit}, cukup untuk kirim ${qty} ${item.unit} ke ${outlet}. Setelah kirim, sisa stok jadi ${remaining} ${item.unit}. Artinya GD ini belum tercatat di ERP sampai Anda menyetujuinya.\nYang perlu Anda putuskan: setuju catat kirim ini di ERP?`,
+        `Stock of **${item.itemName}** at the central warehouse is ${item.stockQty} ${item.unit}, enough to dispatch ${qty} ${item.unit} to ${outlet}. After dispatch, remaining stock is ${remaining} ${item.unit}. This GD is not recorded in the ERP yet until you approve it.\nWhat you need to decide: do you agree to record this dispatch in the ERP?`),
+      sqlKind: 'one', focusId: item.sku,
+      detail: { mode: 'create-gd', action },
+      grAction: action,
+      draftTitle: L(lang, `Draf kirim barang (GD) — ${qty} ${item.unit} ke ${outlet}`, `Goods dispatch draft (GD) — ${qty} ${item.unit} to ${outlet}`),
+      draftText,
+      approveLabel: L(lang, 'Setujui & catat kirim di ERP', 'Approve & record dispatch in ERP'),
+      targetIds: [item.sku],
+      suggestions: inspectSuggestions,
+    };
+  }
+
+  const wantsGr = /\bterima\b|catat.*\bgr\b|goods receipt|barang datang/i.test(queryText);
+  if (poMatch && wantsGr) {
+    const poId = poMatch[0].toUpperCase();
+    const po = rows.find((r) => r.docId.toUpperCase() === poId && r.docType === 'PO_OPEN');
+    if (!po) {
+      const list = openPos.map((r) => `${r.docId} (${r.itemName} ${r.receivedQty}/${r.orderedQty} ${r.unit})`).join(', ');
+      return {
+        text: L(lang,
+          `PO ${poId} tidak ada di daftar PO terbuka. PO yang masih menunggu barang: ${list}.\nYang perlu Anda putuskan: pilih salah satu PO terbuka itu untuk dicatat terima barang?`,
+          `PO ${poId} is not on the open PO list. POs still waiting for goods: ${list}.\nWhat you need to decide: pick one of those open POs to record a goods receipt?`),
+        sqlKind: 'all', detail: { mode: 'gr-unknown-po', poId }, blocked: true, suggestions: inspectSuggestions, targetIds: [],
+      };
+    }
+    let receivedQty: number | null = null;
+    const slash = queryText.match(/(\d+)\s*(?:dari|\/)\s*\d+/i);
+    const datang = queryText.match(/(?:datang|diterima|terima(?:nya)?|catat(?:\s+terima(?:\s+barang)?)?)\s+(\d+)/i);
+    if (slash) receivedQty = Number(slash[1]);
+    else if (datang) receivedQty = Number(datang[1]);
+    else if (/penuh|full/i.test(queryText)) receivedQty = po.orderedQty - po.receivedQty;
+    else receivedQty = po.orderedQty - po.receivedQty;
+    if (!Number.isInteger(receivedQty) || receivedQty < 0 || receivedQty > po.orderedQty) {
+      return {
+        text: L(lang,
+          `Jumlah terima untuk ${poId} tidak masuk akal: pesanan ${po.orderedQty} ${po.unit}, yang Anda sebutkan ${receivedQty}. Saya tidak mencatatnya.\nYang perlu Anda putuskan: sebutkan jumlah yang benar-benar datang, paling banyak ${po.orderedQty} ${po.unit}?`,
+          `The received quantity for ${poId} does not make sense: ordered ${po.orderedQty} ${po.unit}, you mentioned ${receivedQty}. I will not record it.\nWhat you need to decide: state the quantity that actually arrived, at most ${po.orderedQty} ${po.unit}?`),
+        sqlKind: 'one', focusId: po.docId, detail: { mode: 'gr-invalid-qty', poId, receivedQty }, blocked: true, suggestions: inspectSuggestions, targetIds: [po.docId],
+      };
+    }
+    const totalReceived = po.receivedQty + receivedQty;
+    const shortfall = Math.max(0, po.orderedQty - totalReceived);
+    const item = inventory.find((r) => r.sku === po.sku);
+    const currentStock = item?.stockQty ?? 0;
+    const newStock = currentStock + receivedQty;
+    const action: GrAction = {
+      type: 'gr', refPo: po.docId, sku: po.sku, itemName: po.itemName, unit: po.unit,
+      receivedQty, orderedQty: po.orderedQty, shortfall, counterparty: po.counterparty,
+      currentStock, newStock,
+    };
+    const partial = shortfall > 0;
+    const draftText = L(lang,
+      `Catat terima barang (GR) untuk ${po.docId} dari ${po.counterparty}:\n- ${po.itemName}: pesan ${po.orderedQty} ${po.unit}, kali ini datang ${receivedQty} ${po.unit}${partial ? `\n- Perhatian: kurang ${shortfall} ${po.unit} dari pesanan — catat sebagai terima sebagian, tahan sisa ${shortfall} ${po.unit} dan minta pemasok mengirimkan sisanya atau memberi keterangan` : '\n- Diterima penuh sesuai pesanan'}\n- Stok gudang ${po.itemName} sekarang ${currentStock} ${po.unit}, setelah dicatat jadi ${newStock} ${po.unit}\nTidak ada data ERP yang berubah sebelum Anda setuju.`,
+      `Record goods receipt (GR) for ${po.docId} from ${po.counterparty}:\n- ${po.itemName}: ordered ${po.orderedQty} ${po.unit}, this delivery ${receivedQty} ${po.unit}${partial ? `\n- Please note: short by ${shortfall} ${po.unit} — record as a partial receipt, hold the remaining ${shortfall} ${po.unit} and ask the supplier to send the rest or explain` : '\n- Received in full as ordered'}\n- Warehouse stock of ${po.itemName} is now ${currentStock} ${po.unit}, after recording it becomes ${newStock} ${po.unit}\nNo ERP data changes before you approve.`);
+    return {
+      text: L(lang,
+        `PO **${po.docId}** (${po.counterparty}): pesan ${po.orderedQty} ${po.unit} ${po.itemName}, kali ini datang ${receivedQty} ${po.unit}.${partial ? ` Ada selisih kurang **${shortfall} ${po.unit}** — ini perlu dicatat sebagai terima sebagian agar sisa ${shortfall} ${po.unit} tetap ditagih ke pemasok.` : ' Jumlah ini penuh sesuai pesanan.'} Stok gudang akan berubah dari ${currentStock} ${po.unit} menjadi ${newStock} ${po.unit} setelah Anda menyetujui pencatatan ini.\nYang perlu Anda putuskan: setuju catat terima barang ini di ERP?`,
+        `PO **${po.docId}** (${po.counterparty}): ordered ${po.orderedQty} ${po.unit} of ${po.itemName}, this delivery is ${receivedQty} ${po.unit}.${partial ? ` There is a shortfall of **${shortfall} ${po.unit}** — this must be recorded as a partial receipt so the remaining ${shortfall} ${po.unit} stays claimed from the supplier.` : ' This quantity is full as ordered.'} Warehouse stock will change from ${currentStock} ${po.unit} to ${newStock} ${po.unit} once you approve this recording.\nWhat you need to decide: do you agree to record this goods receipt in the ERP?`),
+      sqlKind: 'one', focusId: po.docId,
+      detail: { mode: 'create-gr', action },
+      grAction: action,
+      draftTitle: L(lang, `Draf terima barang (GR) — ${po.docId} ${receivedQty}/${po.orderedQty} ${po.unit}`, `Goods receipt draft (GR) — ${po.docId} ${receivedQty}/${po.orderedQty} ${po.unit}`),
+      draftText,
+      approveLabel: L(lang, 'Setujui & catat terima barang di ERP', 'Approve & record goods receipt in ERP'),
+      targetIds: [po.docId],
+      suggestions: inspectSuggestions,
+    };
+  }
+
+  const list = openPos.map((r) => `- **${r.docId}** — ${r.itemName} dari ${r.counterparty}: sudah diterima ${r.receivedQty}/${r.orderedQty} ${r.unit}, status “${r.status}”`).join('\n');
+  const grRows = rows.filter((r) => r.docType === 'GR').length;
+  const gdRows = rows.filter((r) => r.docType === 'GD').length;
+  return {
+    text: L(lang,
+      `Di gudang ada **${openPos.length} PO** yang masih menunggu barang:\n${list || '- Tidak ada PO terbuka'}\nSudah tercatat ${grRows} terima barang (GR) dan ${gdRows} kirim ke outlet (GD). Artinya dua PO di atas belum masuk stok sampai barangnya datang dan dicatat.\nYang perlu Anda putuskan: catat terima barang untuk PO yang mana?`,
+      `The warehouse has **${openPos.length} PO(s)** still waiting for goods:\n${list || '- No open PO'}\nRecorded so far: ${grRows} goods receipt(s) (GR) and ${gdRows} dispatch(es) to outlets (GD). Those POs above are not in stock until the goods arrive and are recorded.\nWhat you need to decide: record a goods receipt for which PO?`),
+    sqlKind: 'all',
+    detail: { mode: 'inspect-gr', openPos: openPos.map((r) => r.docId) },
+    suggestions: inspectSuggestions,
+    targetIds: openPos.map((r) => r.docId),
   };
 }

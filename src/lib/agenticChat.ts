@@ -89,7 +89,8 @@ export interface ProductionDayView {
 export type CaseId =
   | 'chat-katering' | 'keluhan-toko-online' | 'reservasi-salon'
   | 'pengadaan-restoran' | 'tutup-buku-gl' | 'food-cost-fnb' | 'evaluasi-rfq'
-  | 'ulasan-kedai-kopi' | 'tanya-sdm';
+  | 'ulasan-kedai-kopi' | 'tanya-sdm' | 'purchase-request' | 'goods-receipt'
+  | 'production-order' | 'sales-pos' | 'budget-control' | 'fixed-assets';
 export type ChatContext = CaseId | 'all';
 
 export interface GlJournalRowView {
@@ -180,6 +181,193 @@ export interface RfqPanelView {
   rows: RfqQuoteRowView[];
 }
 
+export interface PrInventoryRowView {
+  sku: string;
+  itemName: string;
+  unit: string;
+  stockQty: number;
+  minStock: number;
+  unitPrice: number;
+  unitPriceLabel: string;
+  preferredVendor: string;
+  warehouse: string;
+  updatedAt: string;
+  lowStock: boolean;
+  stockLabel: string;
+}
+
+export interface PrRequestRowView {
+  prId: string;
+  requester: string;
+  outlet: string;
+  itemName: string;
+  sku: string;
+  qty: number;
+  unit: string;
+  qtyLabel: string;
+  unitPrice: number;
+  unitPriceLabel: string;
+  estTotal: number;
+  estTotalLabel: string;
+  vendor: string;
+  status: string;
+  approvalLevel: string;
+  note: string;
+  isNew: boolean;
+  createdAt: string;
+}
+
+export interface PrPanelView {
+  lowStockCount: number;
+  openPrCount: number;
+  totalBudgetLabel: string;
+  budgetLimitIdr: number;
+  inventory: PrInventoryRowView[];
+  requests: PrRequestRowView[];
+}
+
+export interface GrRowView {
+  docId: string;
+  docType: 'PO_OPEN' | 'GR' | 'GD';
+  refPo: string;
+  counterparty: string;
+  itemName: string;
+  sku: string;
+  orderedQty: number;
+  receivedQty: number;
+  unit: string;
+  status: string;
+  note: string;
+  isNew: boolean;
+  qtyLabel: string;
+}
+
+export interface GrPanelView {
+  openPoCount: number;
+  grCount: number;
+  gdCount: number;
+  discrepancyCount: number;
+  rows: GrRowView[];
+}
+
+export interface ProductionRowView {
+  woId: string;
+  productName: string;
+  targetQty: number;
+  unit: string;
+  ingredientSku: string;
+  ingredientName: string;
+  ingredientPerUnit: number;
+  ingredientUnit: string;
+  requiredQty: number;
+  requiredLabel: string;
+  targetLabel: string;
+  estCogsTotal: number;
+  estCogsLabel: string;
+  outlet: string;
+  status: string;
+  note: string;
+  isNew: boolean;
+  createdAt: string;
+}
+
+export interface ProductionPanelView {
+  total: number;
+  completedCount: number;
+  waitingCount: number;
+  scheduledCount: number;
+  rows: ProductionRowView[];
+}
+
+export interface SalesRowView {
+  shiftId: string;
+  shiftDate: string;
+  outlet: string;
+  posTotal: number;
+  posLabel: string;
+  cashExpected: number;
+  cashExpectedLabel: string;
+  cashActual: number;
+  cashActualLabel: string;
+  qrisTotal: number;
+  qrisLabel: string;
+  voidCount: number;
+  voidIdr: number;
+  voidLabel: string;
+  varianceIdr: number;
+  varianceLabel: string;
+  status: string;
+  note: string;
+  reconciled: boolean;
+  createdAt: string;
+}
+
+export interface SalesPanelView {
+  totalPosIdr: number;
+  totalPosLabel: string;
+  selisihCount: number;
+  reconciledCount: number;
+  openCount: number;
+  rows: SalesRowView[];
+}
+
+export interface BudgetRowView {
+  budgetId: string;
+  department: string;
+  category: string;
+  periodLabel: string;
+  allocatedIdr: number;
+  allocatedLabel: string;
+  spentIdr: number;
+  spentLabel: string;
+  remainingIdr: number;
+  remainingLabel: string;
+  utilizationPct: number;
+  utilizationLabel: string;
+  status: string;
+  lastTransferNote: string;
+  updatedAt: string;
+}
+
+export interface BudgetPanelView {
+  periodLabel: string;
+  totalAllocatedLabel: string;
+  totalSpentLabel: string;
+  alertCount: number;
+  overCount: number;
+  rows: BudgetRowView[];
+}
+
+export interface FixedAssetRowView {
+  assetId: string;
+  assetName: string;
+  location: string;
+  acquireDate: string;
+  costIdr: number;
+  costLabel: string;
+  usefulLifeMonths: number;
+  monthlyDeprIdr: number;
+  monthlyDeprLabel: string;
+  bookValueIdr: number;
+  bookValueLabel: string;
+  maintenanceDue: boolean;
+  deprPosted: boolean;
+  status: string;
+  updatedAt: string;
+}
+
+export interface FixedAssetsPanelView {
+  total: number;
+  activeCount: number;
+  serviceCount: number;
+  postedCount: number;
+  unpostedCount: number;
+  totalMonthlyDeprIdr: number;
+  totalMonthlyDeprLabel: string;
+  totalBookValueLabel: string;
+  rows: FixedAssetRowView[];
+}
+
 export interface ChatAuditEntryView {
   id: number;
   context: string;
@@ -243,6 +431,12 @@ export interface ChatPanelsView {
   gl?: GlPanelView;
   foodCost?: FoodCostPanelView;
   rfq?: RfqPanelView;
+  pr?: PrPanelView;
+  gr?: GrPanelView;
+  production?: ProductionPanelView;
+  sales?: SalesPanelView;
+  budget?: BudgetPanelView;
+  assets?: FixedAssetsPanelView;
 }
 
 export interface ChatStateView {

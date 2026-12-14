@@ -383,6 +383,14 @@ async function main() {
       content = 'Dari ringkasan ulasan kedai kopi: cabang Tebet memiliki 24 ulasan dan perlu ditindaklanjuti lebih dulu.';
     } else if (userPrompt.includes('Konteks aktif: tanya-sdm')) {
       content = 'Dari panduan karyawan: tersedia beberapa bab aturan seperti cuti sakit, lembur, dan reimburse.';
+    } else if (userPrompt.includes('Konteks aktif: production-order')) {
+      content = 'Di Produksi Dapur ada perintah WO-2026-033 yang masih terjadwal dan stok bahan utama bisa dicek di panel stok.';
+    } else if (userPrompt.includes('Konteks aktif: sales-pos')) {
+      content = 'Total penjualan tercatat Rp77.050.000 dan selisih kas terbesar ada di shift SHF-2026-201 Outlet Sudirman.';
+    } else if (userPrompt.includes('Konteks aktif: budget-control')) {
+      content = 'Pos anggaran yang melebihi batas adalah BDG-02 Pemeliharaan & Servis Dapur dengan pemakaian 112,5%.';
+    } else if (userPrompt.includes('Konteks aktif: fixed-assets')) {
+      content = 'Aset yang perlu servis adalah AST-002 dan AST-004, dan total penyusutan yang belum diposting Rp4.000.000.';
     } else {
       const catalogCount = promptText.match(/"catalogCount":(\d+)/)?.[1] ?? '?';
       const delayed = promptText.match(/"delayedOrders":(\d+)/)?.[1] ?? '?';
@@ -1279,6 +1287,472 @@ async function main() {
       check('regresi salon AI bocor: nol Roti Bolognese & nol tidak tersedia di teks akhir',
         !/Roti Bolognese/i.test(mLeak9?.text ?? '') && !/tidak tersedia/i.test(mLeak9?.text ?? ''),
         mLeak9?.text);
+    }
+
+    section('10. ERP PR & GR/GD: tulis langsung ke tabel ERP sesi setelah persetujuan');
+    {
+      const newSession10 = async () => (await api.req('POST', '/api/demo/chat/sessions', { lang: 'id' })).json.sessionId;
+      const approve10 = (sid10, view10, decision10 = 'approve') => api.req('POST', `/api/demo/chat/sessions/${sid10}/approval`, { approvalId: view10?.pendingApproval?.id, decision: decision10 });
+      const berasStock10 = (view10) => view10?.panels?.pr?.inventory?.find((r) => r.sku === 'SKU-BRS-25')?.stockQty;
+
+      // 10a. Seed awal: 3 PR, 5 stok (3 menipis), 2 PO terbuka + 1 GR + 1 GD
+      const sid10 = await newSession10();
+      await api.req('POST', `/api/demo/chat/sessions/${sid10}/context`, { context: 'purchase-request' });
+      const view10 = (await api.req('GET', `/api/demo/chat/sessions/${sid10}`)).json;
+      check('erp seed: panels.pr 3 PR tercatat, 5 stok, 3 menipis, batas Rp15 jt',
+        view10?.panels?.pr?.requests?.length === 3
+        && view10?.panels?.pr?.inventory?.length === 5
+        && view10?.panels?.pr?.lowStockCount === 3
+        && view10?.panels?.pr?.budgetLimitIdr === 15000000,
+        JSON.stringify({ pr: view10?.panels?.pr?.requests?.length, inv: view10?.panels?.pr?.inventory?.length, low: view10?.panels?.pr?.lowStockCount }));
+      check('erp seed: panels.gr 2 PO terbuka, 1 GR, 1 GD, tanpa selisih',
+        view10?.panels?.gr?.openPoCount === 2
+        && view10?.panels?.gr?.grCount === 1
+        && view10?.panels?.gr?.gdCount === 1
+        && view10?.panels?.gr?.discrepancyCount === 0
+        && view10?.panels?.gr?.rows?.length === 4,
+        JSON.stringify(view10?.panels?.gr));
+      check('erp seed: baris SQL PR/gudang sesi ini ada 3',
+        sqlOf('SELECT pr_id FROM sandbox_purchase_requests WHERE session_id = ?', sid10).length === 3
+        && sqlOf('SELECT sku FROM sandbox_erp_inventory WHERE session_id = ?', sid10).length === 5);
+
+      // 10b. PR tunggal dalam batas -> kartu persetujuan -> baris baru PR-2026-044 + audit + artefak
+      const rPr10 = await api.req('POST', `/api/demo/chat/sessions/${sid10}/messages`, { text: 'Buatkan PR Beras Pandan Wangi 20 sak untuk Outlet Sudirman' });
+      check('pr tunggal: kartu erp-pr berisi Rp7.700.000 & Manajer Operasional',
+        rPr10.json?.pendingApproval?.kind === 'erp-pr'
+        && /7\.700\.000/.test(rPr10.json?.pendingApproval?.text ?? '')
+        && /Manajer Operasional/.test(rPr10.json?.pendingApproval?.text ?? '')
+        && rPr10.json?.pendingApproval?.approveLabel === 'Setujui & catat PR di ERP',
+        JSON.stringify(rPr10.json?.pendingApproval));
+      const msgPr10 = api.lastAssistant(rPr10.json);
+      check('pr tunggal: trace cek_pr_erp dengan SQL sandbox_purchase_requests',
+        (msgPr10?.trace ?? []).some((t) => t.tool === 'cek_pr_erp' && /sandbox_purchase_requests/.test(t.sql ?? '')),
+        JSON.stringify(msgPr10?.trace?.map((t) => t.tool)));
+      const apprPr10 = await approve10(sid10, rPr10.json);
+      const row44 = apprPr10.json?.panels?.pr?.requests?.find((r) => r.prId === 'PR-2026-044');
+      check('pr tunggal: approve mencatat PR-2026-044 isNew di panels.pr',
+        apprPr10.json?.ok === true
+        && apprPr10.json?.panels?.pr?.requests?.length === 4
+        && row44?.isNew === true
+        && row44?.status === 'Tercatat di ERP (Menunggu PO)'
+        && row44?.estTotal === 7700000,
+        JSON.stringify(row44));
+      check('pr tunggal: audit log buat_pr_erp tercatat',
+        (apprPr10.json?.auditLog ?? []).some((a) => a.tool === 'buat_pr_erp' && a.context === 'purchase-request'),
+        JSON.stringify(apprPr10.json?.auditLog));
+      const artMd10 = await api.req('GET', `/api/demo/chat/sessions/${sid10}/artifact?kind=pr`);
+      check('pr tunggal: artefak pr .md terunduh memuat PR-2026-044',
+        artMd10.status === 200 && /PR-2026-044/.test(artMd10.text ?? ''), `status=${artMd10.status}`);
+      const artCsv10 = await api.req('GET', `/api/demo/chat/sessions/${sid10}/artifact?kind=pr&format=csv`);
+      check('pr tunggal: artefak pr .csv terunduh memuat header + PR-2026-044',
+        artCsv10.status === 200 && /^pr_id,/.test(artCsv10.text ?? '') && /PR-2026-044/.test(artCsv10.text ?? ''), `status=${artCsv10.status}`);
+
+      // 10c. PR bernilai tinggi -> penjaga Direktur & Keuangan; ditolak tidak menulis
+      const rHigh10 = await api.req('POST', `/api/demo/chat/sessions/${sid10}/messages`, { text: 'Buat PR Beras Pandan Wangi 50 sak' });
+      check('pr tinggi: kartu menyebut Direktur & Keuangan untuk Rp19.250.000',
+        rHigh10.json?.pendingApproval?.kind === 'erp-pr'
+        && /19\.250\.000/.test(rHigh10.json?.pendingApproval?.text ?? '')
+        && /Direktur & Keuangan/.test(rHigh10.json?.pendingApproval?.text ?? ''),
+        JSON.stringify(rHigh10.json?.pendingApproval?.text));
+      const rejHigh10 = await approve10(sid10, rHigh10.json, 'reject');
+      check('pr tinggi: ditolak tidak menambah baris PR',
+        rejHigh10.json?.panels?.pr?.requests?.length === 4);
+
+      // 10d. PR gabungan stok menipis deterministik (sesi baru)
+      const sidBulk10 = await newSession10();
+      await api.req('POST', `/api/demo/chat/sessions/${sidBulk10}/context`, { context: 'purchase-request' });
+      const rBulk10 = await api.req('POST', `/api/demo/chat/sessions/${sidBulk10}/messages`, { text: 'Buatkan PR untuk semua bahan yang stoknya menipis' });
+      check('pr gabungan: draf 3 bahan total Rp8.274.000',
+        rBulk10.json?.pendingApproval?.kind === 'erp-pr'
+        && /8\.274\.000/.test(rBulk10.json?.pendingApproval?.text ?? '')
+        && /Beras Pandan Wangi/.test(rBulk10.json?.pendingApproval?.text ?? '')
+        && /Minyak Goreng/.test(rBulk10.json?.pendingApproval?.text ?? '')
+        && /Ayam Fillet/.test(rBulk10.json?.pendingApproval?.text ?? ''),
+        JSON.stringify(rBulk10.json?.pendingApproval?.text));
+      const apprBulk10 = await approve10(sidBulk10, rBulk10.json);
+      check('pr gabungan: approve mencatat 3 PR baru (total 6)',
+        apprBulk10.json?.panels?.pr?.requests?.length === 6
+        && apprBulk10.json?.panels?.pr?.requests?.filter((r) => r.isNew).length === 3,
+        JSON.stringify(apprBulk10.json?.panels?.pr?.requests?.map((r) => r.prId)));
+
+      // 10e. Cek stok menipis & daftar PR tanpa membuat kartu
+      const sidInsp10 = await newSession10();
+      await api.req('POST', `/api/demo/chat/sessions/${sidInsp10}/context`, { context: 'purchase-request' });
+      const rLow10 = await api.req('POST', `/api/demo/chat/sessions/${sidInsp10}/messages`, { text: 'Stok apa saja yang menipis?' });
+      const mLow10 = api.lastAssistant(rLow10.json);
+      check('pr cek: stok menipis disebut tanpa kartu persetujuan',
+        !rLow10.json?.pendingApproval && /Beras Pandan Wangi/.test(mLow10?.text ?? '') && /Minyak Goreng/.test(mLow10?.text ?? ''),
+        mLow10?.text);
+      const rList10 = await api.req('POST', `/api/demo/chat/sessions/${sidInsp10}/messages`, { text: 'Cek daftar PR sekarang' });
+      check('pr cek: daftar PR memuat PR-2026-041',
+        /PR-2026-041/.test(api.lastAssistant(rList10.json)?.text ?? ''));
+
+      // 10f. GR sebagian: selisih -8 terlihat, stok beras 8 -> 100, PO diperbarui
+      const sidGr10 = await newSession10();
+      await api.req('POST', `/api/demo/chat/sessions/${sidGr10}/context`, { context: 'goods-receipt' });
+      const rGr10 = await api.req('POST', `/api/demo/chat/sessions/${sidGr10}/messages`, { text: 'Barang PO-2026-118 datang 92 sak dari 100 sak, catat terima barang' });
+      check('gr sebagian: kartu erp-gr menandai selisih kurang 8 sak',
+        rGr10.json?.pendingApproval?.kind === 'erp-gr'
+        && /kurang 8 sak/i.test(rGr10.json?.pendingApproval?.text ?? '')
+        && /92 sak/.test(rGr10.json?.pendingApproval?.text ?? ''),
+        JSON.stringify(rGr10.json?.pendingApproval?.text));
+      const apprGr10 = await approve10(sidGr10, rGr10.json);
+      const grRow10 = apprGr10.json?.panels?.gr?.rows?.find((r) => r.docId === 'GR-2026-082');
+      const po118After10 = apprGr10.json?.panels?.gr?.rows?.find((r) => r.docId === 'PO-2026-118');
+      check('gr sebagian: GR-2026-082 isNew dan PO-2026-118 jadi 92/100 sebagian',
+        apprGr10.json?.ok === true
+        && grRow10?.isNew === true && grRow10?.docType === 'GR'
+        && po118After10?.receivedQty === 92 && /Diterima sebagian \(92\/100\)/.test(po118After10?.status ?? ''),
+        JSON.stringify({ gr: grRow10, po: po118After10 }));
+      check('gr sebagian: stok SKU-BRS-25 di panels.pr naik 8 -> 100',
+        berasStock10(apprGr10.json) === 100, `stock=${berasStock10(apprGr10.json)}`);
+      check('gr sebagian: audit catat_gr_erp + artefak gr md/csv memuat GR-2026-082',
+        (apprGr10.json?.auditLog ?? []).some((a) => a.tool === 'catat_gr_erp'));
+      const artGrMd10 = await api.req('GET', `/api/demo/chat/sessions/${sidGr10}/artifact?kind=gr`);
+      const artGrCsv10 = await api.req('GET', `/api/demo/chat/sessions/${sidGr10}/artifact?kind=gr&format=csv`);
+      check('gr sebagian: artefak gr .md & .csv terunduh',
+        artGrMd10.status === 200 && /GR-2026-082/.test(artGrMd10.text ?? '')
+        && artGrCsv10.status === 200 && /^doc_id,/.test(artGrCsv10.text ?? '') && /GR-2026-082/.test(artGrCsv10.text ?? ''),
+        `md=${artGrMd10.status} csv=${artGrCsv10.status}`);
+
+      // 10g. GD kirim ke outlet: GD-2026-053 dan stok turun 10
+      const rGd10 = await api.req('POST', `/api/demo/chat/sessions/${sidGr10}/messages`, { text: 'Catat kirim 10 sak beras ke Outlet Bintaro' });
+      check('gd: kartu erp-gd siap untuk kirim 10 sak ke Outlet Bintaro',
+        rGd10.json?.pendingApproval?.kind === 'erp-gd'
+        && /10 sak/.test(rGd10.json?.pendingApproval?.text ?? '')
+        && /Bintaro/.test(rGd10.json?.pendingApproval?.text ?? ''),
+        JSON.stringify(rGd10.json?.pendingApproval));
+      const apprGd10 = await approve10(sidGr10, rGd10.json);
+      const gdRow10 = apprGd10.json?.panels?.gr?.rows?.find((r) => r.docId === 'GD-2026-053');
+      check('gd: GD-2026-053 isNew dan stok beras turun ke 90',
+        gdRow10?.isNew === true && gdRow10?.status === 'Terkirim ke outlet'
+        && berasStock10(apprGd10.json) === 90,
+        JSON.stringify({ gd: gdRow10, stock: berasStock10(apprGd10.json) }));
+
+      // 10h. GD melebihi stok ditahan aman tanpa mengubah stok/GR
+      const rGdBlock10 = await api.req('POST', `/api/demo/chat/sessions/${sidGr10}/messages`, { text: 'Catat kirim 999 sak beras ke Outlet Bintaro' });
+      const mGdBlock10 = api.lastAssistant(rGdBlock10.json);
+      check('gd berlebihan: ditahan, tanpa kartu, stok tetap 90',
+        !rGdBlock10.json?.pendingApproval
+        && /ditahan/i.test(mGdBlock10?.text ?? '')
+        && berasStock10(rGdBlock10.json) === 90
+        && rGdBlock10.json?.panels?.gr?.gdCount === 2,
+        mGdBlock10?.text);
+
+      // 10i. GR penuh PO-2026-120: stok minyak 6 -> 31
+      const rFull10 = await api.req('POST', `/api/demo/chat/sessions/${sidGr10}/messages`, { text: 'Catat terima penuh PO-2026-120' });
+      check('gr penuh: kartu erp-gr untuk PO-2026-120',
+        rFull10.json?.pendingApproval?.kind === 'erp-gr' && /25 jerigen/.test(rFull10.json?.pendingApproval?.text ?? ''),
+        JSON.stringify(rFull10.json?.pendingApproval?.text));
+      const apprFull10 = await approve10(sidGr10, rFull10.json);
+      const minyakStock10 = apprFull10.json?.panels?.pr?.inventory?.find((r) => r.sku === 'SKU-MYK-18')?.stockQty;
+      check('gr penuh: stok Minyak Goreng naik 6 -> 31 dan PO-2026-120 diterima penuh',
+        minyakStock10 === 31
+        && apprFull10.json?.panels?.gr?.rows?.find((r) => r.docId === 'PO-2026-120')?.status === 'Diterima penuh',
+        `stock=${minyakStock10}`);
+
+      // 10j. Isolasi sesi: sesi baru tidak melihat PR/GR sesi lain
+      const sidIso10 = await newSession10();
+      const viewIso10 = (await api.req('GET', `/api/demo/chat/sessions/${sidIso10}`)).json;
+      check('isolasi erp: sesi baru tetap 3 PR, stok beras 8, tanpa GR-2026-082',
+        viewIso10?.panels?.pr?.requests?.length === 3
+        && berasStock10(viewIso10) === 8
+        && !(viewIso10?.panels?.gr?.rows ?? []).some((r) => r.docId === 'GR-2026-082')
+        && !(viewIso10?.panels?.gr?.rows ?? []).some((r) => r.docId === 'GD-2026-053'),
+        JSON.stringify({ pr: viewIso10?.panels?.pr?.requests?.length, stock: berasStock10(viewIso10) }));
+      check('isolasi erp: SQL sesi lain tidak punya baris GR-2026-082',
+        sqlOf("SELECT doc_id FROM sandbox_goods_receipts WHERE session_id = ? AND doc_id = 'GR-2026-082'", sidIso10).length === 0
+        && sqlOf("SELECT doc_id FROM sandbox_goods_receipts WHERE session_id = ? AND doc_id = 'GR-2026-082'", sidGr10).length === 1);
+    }
+
+    section('11. ERP Suite lanjutan: WO, POS, Anggaran, Aset Tetap (tulis setelah persetujuan)');
+    {
+      const newSession11 = async () => (await api.req('POST', '/api/demo/chat/sessions', { lang: 'id' })).json.sessionId;
+      const approve11 = (sid11, view11, decision11 = 'approve') => api.req('POST', `/api/demo/chat/sessions/${sid11}/approval`, { approvalId: view11?.pendingApproval?.id, decision: decision11 });
+      const stockOf11 = (view11, sku11) => view11?.panels?.pr?.inventory?.find((r) => r.sku === sku11)?.stockQty;
+
+      // 11a. Seed awal keempat modul + tabel SQL ada
+      const sid11 = await newSession11();
+      const view11 = (await api.req('GET', `/api/demo/chat/sessions/${sid11}`)).json;
+      check('erp suite seed: panels.production 3 WO (031 selesai, 032 menunggu bahan, 033 terjadwal)',
+        view11?.panels?.production?.rows?.length === 3
+        && view11.panels.production.rows.map((r) => r.woId).join(',') === 'WO-2026-031,WO-2026-032,WO-2026-033'
+        && view11.panels.production.rows[0]?.status === 'Selesai diproduksi'
+        && view11.panels.production.rows[1]?.status === 'Menunggu bahan'
+        && view11.panels.production.rows[2]?.status === 'Terjadwal'
+        && view11.panels.production.rows[2]?.requiredLabel === '2 sak',
+        JSON.stringify(view11?.panels?.production));
+      check('erp suite seed: panels.sales 4 shift, total POS Rp77.050.000, 2 selisih',
+        view11?.panels?.sales?.rows?.length === 4
+        && view11.panels.sales.totalPosIdr === 77050000
+        && view11.panels.sales.selisihCount === 2
+        && view11.panels.sales.rows[0]?.varianceIdr === -480000
+        && view11.panels.sales.rows[0]?.voidCount === 9,
+        JSON.stringify(view11?.panels?.sales));
+      check('erp suite seed: panels.budget 4 pos (BDG-01 hampir_habis 93%, BDG-02 melebihi 112,5%)',
+        view11?.panels?.budget?.rows?.length === 4
+        && view11.panels.budget.rows[0]?.status === 'hampir_habis' && view11.panels.budget.rows[0]?.utilizationPct === 93
+        && view11.panels.budget.rows[1]?.status === 'melebihi' && view11.panels.budget.rows[1]?.utilizationPct === 112.5
+        && view11.panels.budget.rows[2]?.status === 'aman' && view11.panels.budget.rows[3]?.status === 'aman',
+        JSON.stringify(view11?.panels?.budget?.rows?.map((r) => `${r.budgetId}:${r.status}:${r.utilizationPct}`)));
+      check('erp suite seed: panels.assets 4 aset, 2 perlu servis, penyusutan belum posting Rp4.000.000',
+        view11?.panels?.assets?.rows?.length === 4
+        && view11.panels.assets.serviceCount === 2
+        && view11.panels.assets.unpostedCount === 4
+        && view11.panels.assets.totalMonthlyDeprIdr === 4000000
+        && view11.panels.assets.rows[0]?.bookValueIdr === 37500000,
+        JSON.stringify(view11?.panels?.assets));
+      const suiteTables11 = sqlOf("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('sandbox_production_orders','sandbox_sales_daily','sandbox_budgets','sandbox_fixed_assets')").map((r) => r.name);
+      check('erp suite seed: 4 tabel SQL baru ada',
+        ['sandbox_production_orders', 'sandbox_sales_daily', 'sandbox_budgets', 'sandbox_fixed_assets'].every((t) => suiteTables11.includes(t)),
+        suiteTables11.join(','));
+      check('erp suite seed: SQL sesi ini 3 WO, 4 shift, 4 anggaran, 4 aset',
+        sqlOf('SELECT wo_id FROM sandbox_production_orders WHERE session_id = ?', sid11).length === 3
+        && sqlOf('SELECT shift_id FROM sandbox_sales_daily WHERE session_id = ?', sid11).length === 4
+        && sqlOf('SELECT budget_id FROM sandbox_budgets WHERE session_id = ?', sid11).length === 4
+        && sqlOf('SELECT asset_id FROM sandbox_fixed_assets WHERE session_id = ?', sid11).length === 4);
+
+      // 11b. WO baru 150 porsi Nasi Liwet: kartu -> approve -> WO-2026-034 + stok beras 8 -> 5
+      await api.req('POST', `/api/demo/chat/sessions/${sid11}/context`, { context: 'production-order' });
+      const rWo11 = await api.req('POST', `/api/demo/chat/sessions/${sid11}/messages`, { text: 'Buat perintah produksi 150 porsi Nasi Liwet untuk Dapur Pusat' });
+      const mWo11 = api.lastAssistant(rWo11.json);
+      check('wo baru: kartu erp-wo menyebut butuh 3 sak, stok 8 -> 5, HPP Rp1.725.000',
+        rWo11.json?.pendingApproval?.kind === 'erp-wo'
+        && /3 sak/.test(rWo11.json?.pendingApproval?.text ?? '')
+        && /8 sak/.test(mWo11?.text ?? '') && /5 sak/.test(mWo11?.text ?? '')
+        && /1\.155\.000|1\.725\.000/.test(rWo11.json?.pendingApproval?.text ?? ''),
+        JSON.stringify({ pending: rWo11.json?.pendingApproval?.text, text: mWo11?.text }));
+      check('wo baru: trace cek_perintah_produksi dengan SQL sandbox_production_orders',
+        (mWo11?.trace ?? []).some((t) => t.tool === 'cek_perintah_produksi' && /sandbox_production_orders/.test(t.sql ?? '')),
+        JSON.stringify(mWo11?.trace?.map((t) => t.tool)));
+      const apprWo11 = await approve11(sid11, rWo11.json);
+      const wo34 = apprWo11.json?.panels?.production?.rows?.find((r) => r.woId === 'WO-2026-034');
+      check('wo baru: approve mencatat WO-2026-034 isNew status Tercatat & bahan dipotong',
+        apprWo11.json?.ok === true && wo34?.isNew === true && wo34?.status === 'Tercatat & bahan dipotong'
+        && wo34?.productName === 'Nasi Liwet Siap Saji' && wo34?.targetQty === 150,
+        JSON.stringify(wo34));
+      check('wo baru: stok SKU-BRS-25 di panels.pr turun 8 -> 5',
+        stockOf11(apprWo11.json, 'SKU-BRS-25') === 5, `stock=${stockOf11(apprWo11.json, 'SKU-BRS-25')}`);
+      check('wo baru: audit buat_wo_produksi + SQL WO-034 & stok 5',
+        (apprWo11.json?.auditLog ?? []).some((a) => a.tool === 'buat_wo_produksi' && a.context === 'production-order')
+        && sqlOf("SELECT wo_id FROM sandbox_production_orders WHERE session_id = ? AND wo_id = 'WO-2026-034'", sid11).length === 1
+        && sqlOf("SELECT stock_qty FROM sandbox_erp_inventory WHERE session_id = ? AND sku = 'SKU-BRS-25'", sid11)[0]?.stock_qty === 5);
+      const artWoMd11 = await api.req('GET', `/api/demo/chat/sessions/${sid11}/artifact?kind=wo`);
+      const artWoCsv11 = await api.req('GET', `/api/demo/chat/sessions/${sid11}/artifact?kind=wo&format=csv`);
+      check('wo baru: artefak wo .md & .csv terunduh memuat WO-2026-034',
+        artWoMd11.status === 200 && /WO-2026-034/.test(artWoMd11.text ?? '')
+        && artWoCsv11.status === 200 && /^wo_id,/.test(artWoCsv11.text ?? '') && /WO-2026-034/.test(artWoCsv11.text ?? ''),
+        `md=${artWoMd11.status} csv=${artWoCsv11.status}`);
+
+      // 11c. WO ayam melebihi stok ditahan: tanpa kartu, stok tetap, saran PR
+      const sidWoBlock11 = await newSession11();
+      await api.req('POST', `/api/demo/chat/sessions/${sidWoBlock11}/context`, { context: 'production-order' });
+      const rWoBlock11 = await api.req('POST', `/api/demo/chat/sessions/${sidWoBlock11}/messages`, { text: 'Buat perintah produksi 40 kg Ayam Ungkep untuk Dapur Pusat' });
+      const mWoBlock11 = api.lastAssistant(rWoBlock11.json);
+      check('wo kurang bahan: ditahan tanpa kartu persetujuan',
+        !rWoBlock11.json?.pendingApproval && /ditahan/i.test(mWoBlock11?.text ?? ''), mWoBlock11?.text);
+      check('wo kurang bahan: menyebut tersedia 14 kg, butuh 40 kg, kurang 26 kg',
+        /tersedia 14 kg/.test(mWoBlock11?.text ?? '') && /butuh 40 kg/.test(mWoBlock11?.text ?? '') && /kurang 26 kg/.test(mWoBlock11?.text ?? ''),
+        mWoBlock11?.text);
+      check('wo kurang bahan: menyarankan PR di Permintaan Beli (PR) dan tidak ada WO baru',
+        /Permintaan Beli \(PR\)/.test(mWoBlock11?.text ?? '')
+        && rWoBlock11.json?.panels?.production?.rows?.length === 3
+        && stockOf11(rWoBlock11.json, 'SKU-AYM-01') === 14,
+        mWoBlock11?.text);
+
+      // 11d. Catat selesai WO-2026-033: update status + potong 2 sak (8 -> 6)
+      const sidWoDone11 = await newSession11();
+      await api.req('POST', `/api/demo/chat/sessions/${sidWoDone11}/context`, { context: 'production-order' });
+      const rWoDone11 = await api.req('POST', `/api/demo/chat/sessions/${sidWoDone11}/messages`, { text: 'Catat hasil produksi WO-2026-033 selesai' });
+      check('wo selesai: kartu erp-wo untuk WO-2026-033 potong 2 sak',
+        rWoDone11.json?.pendingApproval?.kind === 'erp-wo'
+        && /WO-2026-033/.test(rWoDone11.json?.pendingApproval?.text ?? '')
+        && /2 sak/.test(rWoDone11.json?.pendingApproval?.text ?? ''),
+        JSON.stringify(rWoDone11.json?.pendingApproval?.text));
+      const apprWoDone11 = await approve11(sidWoDone11, rWoDone11.json);
+      const wo33After11 = apprWoDone11.json?.panels?.production?.rows?.find((r) => r.woId === 'WO-2026-033');
+      check('wo selesai: WO-2026-033 jadi Selesai diproduksi dan stok beras 8 -> 6',
+        wo33After11?.status === 'Selesai diproduksi' && wo33After11?.isNew === true
+        && stockOf11(apprWoDone11.json, 'SKU-BRS-25') === 6,
+        JSON.stringify({ wo33: wo33After11, stock: stockOf11(apprWoDone11.json, 'SKU-BRS-25') }));
+
+      // 11e. POS: audit semua cabang tahan Sudirman, lalu tutup shift Kemang yang cocok
+      const sidSales11 = await newSession11();
+      await api.req('POST', `/api/demo/chat/sessions/${sidSales11}/context`, { context: 'sales-pos' });
+      const rSales11 = await api.req('POST', `/api/demo/chat/sessions/${sidSales11}/messages`, { text: 'Cek selisih penjualan & kasir semua cabang' });
+      const mSales11 = api.lastAssistant(rSales11.json);
+      check('pos audit: kartu erp-sales, teks memuat total Rp77.050.000, selisih -Rp480.000 & 9 void',
+        rSales11.json?.pendingApproval?.kind === 'erp-sales'
+        && /77\.050\.000/.test(mSales11?.text ?? '')
+        && /-Rp480\.000/.test(mSales11?.text ?? '')
+        && /9 void/.test(mSales11?.text ?? '')
+        && /-Rp150\.000/.test(mSales11?.text ?? ''),
+        JSON.stringify({ pending: rSales11.json?.pendingApproval?.kind, text: mSales11?.text }));
+      check('pos audit: trace cek_shift_pos dengan SQL sandbox_sales_daily',
+        (mSales11?.trace ?? []).some((t) => t.tool === 'cek_shift_pos' && /sandbox_sales_daily/.test(t.sql ?? '')),
+        JSON.stringify(mSales11?.trace?.map((t) => t.tool)));
+      const apprSales11 = await approve11(sidSales11, rSales11.json);
+      const shf201 = apprSales11.json?.panels?.sales?.rows?.find((r) => r.shiftId === 'SHF-2026-201');
+      check('pos tahan: SHF-2026-201 jadi ditahan_cek_kasir reconciled=true',
+        apprSales11.json?.ok === true && shf201?.status === 'ditahan_cek_kasir' && shf201?.reconciled === true,
+        JSON.stringify(shf201));
+      check('pos tahan: audit rekonsiliasi_pos + SQL shift 201 reconciled',
+        (apprSales11.json?.auditLog ?? []).some((a) => a.tool === 'rekonsiliasi_pos' && a.context === 'sales-pos')
+        && sqlOf("SELECT status, reconciled FROM sandbox_sales_daily WHERE session_id = ? AND shift_id = 'SHF-2026-201'", sidSales11)[0]?.reconciled === 1);
+      const artSalesMd11 = await api.req('GET', `/api/demo/chat/sessions/${sidSales11}/artifact?kind=sales`);
+      const artSalesCsv11 = await api.req('GET', `/api/demo/chat/sessions/${sidSales11}/artifact?kind=sales&format=csv`);
+      check('pos tahan: artefak sales .md & .csv terunduh memuat SHF-2026-201',
+        artSalesMd11.status === 200 && /SHF-2026-201/.test(artSalesMd11.text ?? '')
+        && artSalesCsv11.status === 200 && /^shift_id,/.test(artSalesCsv11.text ?? '') && /SHF-2026-201/.test(artSalesCsv11.text ?? ''),
+        `md=${artSalesMd11.status} csv=${artSalesCsv11.status}`);
+      const rClose11 = await api.req('POST', `/api/demo/chat/sessions/${sidSales11}/messages`, { text: 'Tutup shift Outlet Kemang SHF-2026-202' });
+      check('pos tutup: kartu erp-sales untuk SHF-2026-202 yang cocok',
+        rClose11.json?.pendingApproval?.kind === 'erp-sales' && /SHF-2026-202/.test(rClose11.json?.pendingApproval?.text ?? ''),
+        JSON.stringify(rClose11.json?.pendingApproval?.text));
+      const apprClose11 = await approve11(sidSales11, rClose11.json);
+      const shf202 = apprClose11.json?.panels?.sales?.rows?.find((r) => r.shiftId === 'SHF-2026-202');
+      check('pos tutup: SHF-2026-202 jadi tutup_shift reconciled=true',
+        shf202?.status === 'tutup_shift' && shf202?.reconciled === true, JSON.stringify(shf202));
+
+      // 11f. Anggaran: peringatan, geser Rp5 jt berhasil, geser berlebih ditolak, relokasi alternatif
+      const sidBudget11 = await newSession11();
+      await api.req('POST', `/api/demo/chat/sessions/${sidBudget11}/context`, { context: 'budget-control' });
+      const rBudgetAlerts11 = await api.req('POST', `/api/demo/chat/sessions/${sidBudget11}/messages`, { text: 'Pos anggaran mana yang hampir habis atau melebihi batas?' });
+      const mBudgetAlerts11 = api.lastAssistant(rBudgetAlerts11.json);
+      check('anggaran peringatan: tanpa kartu, menyebut BDG-01 93% & BDG-02 112,5%',
+        !rBudgetAlerts11.json?.pendingApproval
+        && /BDG-01/.test(mBudgetAlerts11?.text ?? '') && /93,0%|93%/.test(mBudgetAlerts11?.text ?? '')
+        && /BDG-02/.test(mBudgetAlerts11?.text ?? '') && /112,5%/.test(mBudgetAlerts11?.text ?? ''),
+        mBudgetAlerts11?.text);
+      const rBudget11 = await api.req('POST', `/api/demo/chat/sessions/${sidBudget11}/messages`, { text: 'Geser anggaran Rp5.000.000 dari Promosi & Iklan ke Pemeliharaan & Servis Dapur' });
+      check('anggaran geser: kartu erp-budget menyebut Rp25.000.000 -> Rp20.000.000 dan Rp12.000.000 -> Rp17.000.000',
+        rBudget11.json?.pendingApproval?.kind === 'erp-budget'
+        && /25\.000\.000/.test(rBudget11.json?.pendingApproval?.text ?? '')
+        && /20\.000\.000/.test(rBudget11.json?.pendingApproval?.text ?? '')
+        && /12\.000\.000/.test(rBudget11.json?.pendingApproval?.text ?? '')
+        && /17\.000\.000/.test(rBudget11.json?.pendingApproval?.text ?? '')
+        && /79,4%/.test(rBudget11.json?.pendingApproval?.text ?? ''),
+        JSON.stringify(rBudget11.json?.pendingApproval?.text));
+      const apprBudget11 = await approve11(sidBudget11, rBudget11.json);
+      const bdg02After11 = apprBudget11.json?.panels?.budget?.rows?.find((r) => r.budgetId === 'BDG-02');
+      const bdg03After11 = apprBudget11.json?.panels?.budget?.rows?.find((r) => r.budgetId === 'BDG-03');
+      check('anggaran geser: BDG-03 jadi Rp20.000.000 dan BDG-02 Rp17.000.000 status aman 79,4%',
+        bdg03After11?.allocatedIdr === 20000000
+        && bdg02After11?.allocatedIdr === 17000000 && bdg02After11?.status === 'aman' && bdg02After11?.utilizationPct === 79.4,
+        JSON.stringify({ bdg02: bdg02After11, bdg03: bdg03After11 }));
+      check('anggaran geser: audit relokasi_anggaran + SQL alokasi BDG-02/BDG-03',
+        (apprBudget11.json?.auditLog ?? []).some((a) => a.tool === 'relokasi_anggaran' && a.context === 'budget-control')
+        && sqlOf("SELECT allocated_idr FROM sandbox_budgets WHERE session_id = ? AND budget_id = 'BDG-02'", sidBudget11)[0]?.allocated_idr === 17000000
+        && sqlOf("SELECT allocated_idr FROM sandbox_budgets WHERE session_id = ? AND budget_id = 'BDG-03'", sidBudget11)[0]?.allocated_idr === 20000000);
+      const artBudgetMd11 = await api.req('GET', `/api/demo/chat/sessions/${sidBudget11}/artifact?kind=budget`);
+      const artBudgetCsv11 = await api.req('GET', `/api/demo/chat/sessions/${sidBudget11}/artifact?kind=budget&format=csv`);
+      check('anggaran geser: artefak budget .md & .csv terunduh memuat BDG-02',
+        artBudgetMd11.status === 200 && /BDG-02/.test(artBudgetMd11.text ?? '')
+        && artBudgetCsv11.status === 200 && /^budget_id,/.test(artBudgetCsv11.text ?? '') && /BDG-02/.test(artBudgetCsv11.text ?? ''),
+        `md=${artBudgetMd11.status} csv=${artBudgetCsv11.status}`);
+
+      const sidBudgetBlock11 = await newSession11();
+      await api.req('POST', `/api/demo/chat/sessions/${sidBudgetBlock11}/context`, { context: 'budget-control' });
+      const rBudgetBlock11 = await api.req('POST', `/api/demo/chat/sessions/${sidBudgetBlock11}/messages`, { text: 'Geser anggaran Rp20.000.000 dari Promosi & Iklan ke Pemeliharaan & Servis Dapur' });
+      const mBudgetBlock11 = api.lastAssistant(rBudgetBlock11.json);
+      check('anggaran geser berlebih: ditolak tanpa kartu, sisa disebut Rp14.000.000',
+        !rBudgetBlock11.json?.pendingApproval
+        && /ditolak/i.test(mBudgetBlock11?.text ?? '') && /14\.000\.000/.test(mBudgetBlock11?.text ?? ''),
+        mBudgetBlock11?.text);
+      check('anggaran geser berlebih: alokasi tidak berubah (BDG-03 tetap Rp25.000.000)',
+        rBudgetBlock11.json?.panels?.budget?.rows?.find((r) => r.budgetId === 'BDG-03')?.allocatedIdr === 25000000);
+
+      const sidBudgetAlt11 = await newSession11();
+      await api.req('POST', `/api/demo/chat/sessions/${sidBudgetAlt11}/context`, { context: 'budget-control' });
+      const rBudgetAlt11 = await api.req('POST', `/api/demo/chat/sessions/${sidBudgetAlt11}/messages`, { text: 'Relokasi Rp6.000.000 dari Pemasaran ke Bahan Baku Utama' });
+      check('anggaran relokasi alternatif: kartu erp-budget BDG-01 naik Rp80.000.000 -> Rp86.000.000',
+        rBudgetAlt11.json?.pendingApproval?.kind === 'erp-budget'
+        && /80\.000\.000/.test(rBudgetAlt11.json?.pendingApproval?.text ?? '')
+        && /86\.000\.000/.test(rBudgetAlt11.json?.pendingApproval?.text ?? ''),
+        JSON.stringify(rBudgetAlt11.json?.pendingApproval?.text));
+
+      // 11g. Aset: servis, posting penyusutan Mei 2026, lalu idempotensi
+      const sidAsset11 = await newSession11();
+      await api.req('POST', `/api/demo/chat/sessions/${sidAsset11}/context`, { context: 'fixed-assets' });
+      const rService11 = await api.req('POST', `/api/demo/chat/sessions/${sidAsset11}/messages`, { text: 'Aset mana yang perlu servis?' });
+      const mService11 = api.lastAssistant(rService11.json);
+      check('aset servis: menyebut AST-002 dan AST-004 tanpa kartu posting',
+        /AST-002/.test(mService11?.text ?? '') && /AST-004/.test(mService11?.text ?? '') && !rService11.json?.pendingApproval,
+        mService11?.text);
+      const rDepr11 = await api.req('POST', `/api/demo/chat/sessions/${sidAsset11}/messages`, { text: 'Hitung & siapkan jurnal penyusutan aset bulan Mei 2026' });
+      check('aset penyusutan: kartu erp-asset-depr total Rp4.000.000 debit/kredit',
+        rDepr11.json?.pendingApproval?.kind === 'erp-asset-depr'
+        && /4\.000\.000/.test(rDepr11.json?.pendingApproval?.text ?? '')
+        && /Debit: Beban Penyusutan Aset/.test(rDepr11.json?.pendingApproval?.text ?? '')
+        && /Kredit: Akumulasi Penyusutan/.test(rDepr11.json?.pendingApproval?.text ?? ''),
+        JSON.stringify(rDepr11.json?.pendingApproval?.text));
+      const apprDepr11 = await approve11(sidAsset11, rDepr11.json);
+      const assetBook11 = Object.fromEntries((apprDepr11.json?.panels?.assets?.rows ?? []).map((r) => [r.assetId, r.bookValueIdr]));
+      check('aset penyusutan: semua deprPosted=true dan nilai buku turun persis (AST-001 Rp36.000.000)',
+        apprDepr11.json?.ok === true
+        && (apprDepr11.json?.panels?.assets?.rows ?? []).every((r) => r.deprPosted === true)
+        && assetBook11['AST-001'] === 36000000 && assetBook11['AST-002'] === 17000000
+        && assetBook11['AST-003'] === 31000000 && assetBook11['AST-004'] === 5500000,
+        JSON.stringify(assetBook11));
+      check('aset penyusutan: audit jurnal_penyusutan_aset + SQL AST-001 posted nilai buku 36jt',
+        (apprDepr11.json?.auditLog ?? []).some((a) => a.tool === 'jurnal_penyusutan_aset' && a.context === 'fixed-assets')
+        && sqlOf("SELECT depr_posted, book_value_idr FROM sandbox_fixed_assets WHERE session_id = ? AND asset_id = 'AST-001'", sidAsset11)[0]?.book_value_idr === 36000000);
+      const artAssetMd11 = await api.req('GET', `/api/demo/chat/sessions/${sidAsset11}/artifact?kind=asset`);
+      const artAssetCsv11 = await api.req('GET', `/api/demo/chat/sessions/${sidAsset11}/artifact?kind=asset&format=csv`);
+      check('aset penyusutan: artefak asset .md & .csv terunduh memuat AST-001',
+        artAssetMd11.status === 200 && /AST-001/.test(artAssetMd11.text ?? '')
+        && artAssetCsv11.status === 200 && /^asset_id,/.test(artAssetCsv11.text ?? '') && /AST-001/.test(artAssetCsv11.text ?? ''),
+        `md=${artAssetMd11.status} csv=${artAssetCsv11.status}`);
+      const rDeprAgain11 = await api.req('POST', `/api/demo/chat/sessions/${sidAsset11}/messages`, { text: 'Hitung & siapkan jurnal penyusutan aset bulan Mei 2026' });
+      const mDeprAgain11 = api.lastAssistant(rDeprAgain11.json);
+      check('aset penyusutan ganda: ditolak idempoten tanpa kartu, sudah diposting Mei 2026',
+        !rDeprAgain11.json?.pendingApproval
+        && /sudah diposting/i.test(mDeprAgain11?.text ?? '') && /Mei 2026/.test(mDeprAgain11?.text ?? ''),
+        mDeprAgain11?.text);
+      check('aset penyusutan ganda: nilai buku AST-001 tetap Rp36.000.000',
+        rDeprAgain11.json?.panels?.assets?.rows?.find((r) => r.assetId === 'AST-001')?.bookValueIdr === 36000000);
+
+      // 11h. Kuon 1 exploratory grounded pada 4 konteks baru
+      mockMode = 'ok';
+      const kuonSuite11 = [
+        { ctx: 'production-order', sqlRe: /sandbox_production_orders/, textRe: /WO-2026-033/ },
+        { ctx: 'sales-pos', sqlRe: /sandbox_sales_daily/, textRe: /77\.050\.000/ },
+        { ctx: 'budget-control', sqlRe: /sandbox_budgets/, textRe: /112,5%/ },
+        { ctx: 'fixed-assets', sqlRe: /sandbox_fixed_assets/, textRe: /Rp4\.000\.000/ },
+      ];
+      for (const tc11 of kuonSuite11) {
+        const sidK11 = (await k.req('POST', '/api/demo/chat/sessions', { lang: 'id' })).json.sessionId;
+        await k.req('POST', `/api/demo/chat/sessions/${sidK11}/context`, { context: tc11.ctx });
+        const rK11 = await k.req('POST', `/api/demo/chat/sessions/${sidK11}/messages`, { text: 'halo, poin penting apa di sini?' });
+        const mK11 = k.lastAssistant(rK11.json);
+        check(`kuon suite ${tc11.ctx}: aiReply + trace context_db SQL modul`, 
+          rK11.json?.engine === 'kuon-1' && mK11?.aiReply === true
+          && (mK11?.trace ?? []).some((t) => t.tool === 'context_db' && tc11.sqlRe.test(t.sql ?? ''))
+          && tc11.textRe.test(mK11?.text ?? ''),
+          JSON.stringify({ engine: rK11.json?.engine, ai: mK11?.aiReply, text: mK11?.text, trace: mK11?.trace?.map((t) => t.tool) }));
+      }
+
+      // 11i. Isolasi sesi keempat tabel + reset mengembalikan seed
+      const sidIso11 = await newSession11();
+      const viewIso11 = (await api.req('GET', `/api/demo/chat/sessions/${sidIso11}`)).json;
+      check('isolasi suite: sesi baru 3 WO, stok beras 8, SHF-201 selisih belum reconciled',
+        viewIso11?.panels?.production?.rows?.length === 3
+        && stockOf11(viewIso11, 'SKU-BRS-25') === 8
+        && viewIso11?.panels?.sales?.rows?.find((r) => r.shiftId === 'SHF-2026-201')?.status === 'selisih'
+        && viewIso11?.panels?.sales?.rows?.find((r) => r.shiftId === 'SHF-2026-201')?.reconciled === false,
+        JSON.stringify({ wo: viewIso11?.panels?.production?.rows?.length, stock: stockOf11(viewIso11, 'SKU-BRS-25') }));
+      check('isolasi suite: sesi baru BDG-03 Rp25.000.000 dan AST-001 Rp37.500.000 belum posting',
+        viewIso11?.panels?.budget?.rows?.find((r) => r.budgetId === 'BDG-03')?.allocatedIdr === 25000000
+        && viewIso11?.panels?.assets?.rows?.find((r) => r.assetId === 'AST-001')?.bookValueIdr === 37500000
+        && viewIso11?.panels?.assets?.rows?.find((r) => r.assetId === 'AST-001')?.deprPosted === false);
+      check('isolasi suite: SQL sesi lain tidak punya WO-2026-034',
+        sqlOf("SELECT wo_id FROM sandbox_production_orders WHERE session_id = ? AND wo_id = 'WO-2026-034'", sidIso11).length === 0
+        && sqlOf("SELECT wo_id FROM sandbox_production_orders WHERE session_id = ? AND wo_id = 'WO-2026-034'", sid11).length === 1);
+      const resetAsset11 = await api.req('POST', `/api/demo/chat/sessions/${sidAsset11}/reset`, {});
+      check('reset suite: aset sesi yang direset kembali belum posting Rp37.500.000',
+        resetAsset11.json?.panels?.assets?.rows?.find((r) => r.assetId === 'AST-001')?.bookValueIdr === 37500000
+        && resetAsset11.json?.panels?.assets?.rows?.find((r) => r.assetId === 'AST-001')?.deprPosted === false
+        && resetAsset11.json?.panels?.production?.rows?.length === 3);
     }
   } finally {
     mockServer.closeAllConnections?.();
