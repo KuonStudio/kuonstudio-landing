@@ -16,6 +16,11 @@ export interface KuonResponderEnv {
 
 export type KuonGroundingMode = 'matched' | 'context-exploratory' | 'global-exploratory';
 
+export interface KuonTurnResult {
+  text: string;
+  suggestions: string[];
+}
+
 export interface KuonGrounding {
   userText: string;
   lang?: string;
@@ -29,10 +34,12 @@ export interface KuonGrounding {
   approvalState?: unknown;
   computed?: unknown;
   recentTurns?: Array<{ role: 'user' | 'assistant'; text: string }>;
+  /** Minta Kuon 1 menyertakan baris SARAN di akhir balasan (default true). */
+  requestSuggestions?: boolean;
 }
 
 export const KUON_TIMEOUT_MS = 24000;
-export const KUON_MAX_TOKENS = 160;
+export const KUON_MAX_TOKENS = 210;
 
 export function isKuonConfigured(env?: KuonResponderEnv | null): boolean {
   return Boolean(env?.KUON_API_URL && env.KUON_API_URL.trim() !== '');
@@ -76,11 +83,12 @@ const ACTION_CLAIM_RE = /(sudah|telah)\s+(saya\s+)?(mengirim|terkirim|mencatat|t
 
 const STATIC_SYSTEM_PROMPT = [
   'Anda adalah Kuon 1, asisten admin bisnis yang hangat, ringkas, dan akurat.',
-  'Balas dalam bahasa pengguna (ID/EN), ringkas maksimal ~95 kata.',
+  'Balas singkat & informatif dalam bahasa pengguna (ID/EN), alami tanpa pemisah | di isi balasan, maksimal ~80 kata.',
   'Tetap ketat di Konteks aktif; dilarang menyebut draf/menu/pesanan/booking dari konteks lain.',
   'Jawab langsung dari Data DB konteks aktif / Fakta inti / Hasil cek DB; jangan bilang data tidak tersedia bila jadwal/baris contoh sudah diberikan (untuk pertanyaan "hari ini" pada jadwal demo per hari, tampilkan jadwal/bentrok/slot kosong yang ada dan sebut itu jadwal demo per hari).',
   'Gunakan HANYA angka, ID, nama, dan fakta yang tertulis di DATA/FAKTA; dilarang mengarang harga, biaya, atau angka yang tidak ada. Pertahankan tujuan Fakta inti (termasuk menanyakan detail yang kurang).',
   'Jangan klaim pesan/booking/simpan/bayar sudah selesai dieksekusi bila status masih menunggu persetujuan.',
+  'Kecuali status menunggu input/persetujuan, akhiri dengan tepat 1 baris penutup: SARAN: opsi 1 | opsi 2 | opsi 3 (2–3 pertanyaan/cek lanjutan ≤42 karakter yg relevan dgn obrolan & bisa dijawab dari DATA/FAKTA konteks ini, tanpa mengarang angka/fitur baru).',
 ].join('\n');
 
 function compactTraceLines(trace: unknown): string {
@@ -212,6 +220,10 @@ export function buildKuonPayload(grounding: KuonGrounding): Record<string, unkno
     parts.push(`Status: ${statusLine}`);
   }
 
+  if (grounding.requestSuggestions === false) {
+    parts.push('Saran tindak lanjut: tidak perlu baris SARAN (sedang menunggu input draf atau persetujuan).');
+  }
+
   return {
     model: 'kuon-1',
     x_kuon_mode: 'direct',
@@ -238,16 +250,96 @@ function allowedNumbersText(grounding: KuonGrounding): string {
   ].join('\n');
 }
 
+const SARAN_LINE_RE =
+  /(?:^|\r?\n)[ \t]*(?:[-*•#>]+\s*)?(?:\*{1,2}|_{1,2})?\s*(?:SARAN|SUGGESTIONS?)\s*(?:\*{1,2}|_{1,2})?\s*:(?:\*{1,2}|_{1,2})?[ \t]*([\s\S]*)$/i;
+const SARAN_INLINE_RE =
+  /\s+(?:\*{1,2}|_{1,2})?\s*(?:SARAN|SUGGESTIONS?)\s*(?:\*{1,2}|_{1,2})?\s*:(?:\*{1,2}|_{1,2})?[ \t]*([^|\r\n]+(?:\|[^|\r\n]+)+)\s*$/i;
+const SUGGESTION_META_RE = /^(saran|suggestions?|fakta|konteks|status)\b/i;
+
+function stripSurroundingQuotes(s: string): string {
+  const pairs: Array<[string, string]> = [
+    ['**', '**'],
+    ['__', '__'],
+    ['*', '*'],
+    ['_', '_'],
+    ['<', '>'],
+    ['"', '"'],
+    ["'", "'"],
+    ['“', '”'],
+    ['‘', '’'],
+  ];
+  let out = s.trim();
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const [open, close] of pairs) {
+      if (out.length > open.length + close.length && out.startsWith(open) && out.endsWith(close)) {
+        out = out.slice(open.length, out.length - close.length).trim();
+        changed = true;
+      }
+    }
+  }
+  return out;
+}
+
 /**
- * Minta Kuon 1 menulis ulang balasan secara grounded. Mengembalikan teks
- * AI, atau null untuk semua jalur gagal (pemanggil memakai balasan rule-based).
+ * Pisahkan balasan utama dan baris SARAN / SUGGESTIONS dari output Kuon 1,
+ * bersihkan markup, dan validasi setiap chip terhadap numeric & safety guard.
  */
-export async function generateGroundedReply(args: {
+export function parseKuonReplyAndSuggestions(raw: string, allowedText: string): KuonTurnResult {
+  const trimmed = raw.trim();
+  if (!trimmed) return { text: '', suggestions: [] };
+
+  const match = SARAN_LINE_RE.exec(trimmed) ?? SARAN_INLINE_RE.exec(trimmed);
+  if (!match) {
+    return { text: trimmed, suggestions: [] };
+  }
+
+  const text = trimmed.slice(0, match.index).trim();
+  const sugRaw = (match[1] ?? '').trim();
+  if (!sugRaw) {
+    return { text, suggestions: [] };
+  }
+
+  const candidates = sugRaw.split(/\s*\|\s*|\r?\n/);
+  const suggestions: string[] = [];
+  const seen = new Set<string>();
+
+  for (const cand of candidates) {
+    let s = cand.trim();
+    if (!s) continue;
+    s = s.replace(/^(?:[-•*]+|\d+[.)])\s+/, '').trim();
+    s = stripSurroundingQuotes(s);
+    s = s.replace(/\s+/g, ' ').trim();
+    if (!s) continue;
+    if (s.length < 6 || s.length > 56) continue;
+    if (s.split(/\s+/).length < 2) continue;
+    if (!numericGuardOk(s, allowedText)) continue;
+    if (ACTION_CLAIM_RE.test(s)) continue;
+    if (SUGGESTION_META_RE.test(s)) continue;
+    if (/tidak tersedia/i.test(s)) continue;
+    if (/\b(?:SARAN|SUGGESTIONS?)\s*:/i.test(s)) continue;
+
+    const key = s.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    suggestions.push(s);
+    if (suggestions.length >= 3) break;
+  }
+
+  return { text, suggestions };
+}
+
+/**
+ * Minta Kuon 1 menulis ulang balasan secara grounded beserta saran lanjutan.
+ * Mengembalikan { text, suggestions }, atau null untuk semua jalur gagal.
+ */
+export async function generateGroundedTurn(args: {
   env?: KuonResponderEnv | null;
   grounding: KuonGrounding;
   timeoutMs?: number;
   fetchFn?: typeof fetch;
-}): Promise<string | null> {
+}): Promise<KuonTurnResult | null> {
   if (!isKuonConfigured(args.env)) return null;
   const env = args.env as KuonResponderEnv;
   const base = (env.KUON_API_URL ?? '').replace(/\/+$/, '');
@@ -282,9 +374,29 @@ export async function generateGroundedReply(args: {
   if (err && (err.code === 'waking_up' || typeof err.code === 'string')) return null;
   const content = (data as { choices?: Array<{ message?: { content?: unknown } }> }).choices?.[0]?.message?.content;
   if (typeof content !== 'string' || content.trim() === '') return null;
-  const reply = content.trim();
-  if (reply.length > 4000) return null;
-  if (!numericGuardOk(reply, allowedNumbersText(args.grounding))) return null;
-  if (ACTION_CLAIM_RE.test(reply) && !ACTION_CLAIM_RE.test(args.grounding.deterministicText)) return null;
-  return reply;
+  const raw = content.trim();
+  if (raw.length > 4000) return null;
+  const allowed = allowedNumbersText(args.grounding);
+  const parsed = parseKuonReplyAndSuggestions(raw, allowed);
+  if (!parsed.text) return null;
+  if (!numericGuardOk(parsed.text, allowed)) return null;
+  if (ACTION_CLAIM_RE.test(parsed.text) && !ACTION_CLAIM_RE.test(args.grounding.deterministicText)) return null;
+  return {
+    text: parsed.text,
+    suggestions: args.grounding.requestSuggestions === false ? [] : parsed.suggestions,
+  };
+}
+
+/**
+ * Minta Kuon 1 menulis ulang balasan secara grounded. Mengembalikan teks
+ * AI, atau null untuk semua jalur gagal (pemanggil memakai balasan rule-based).
+ */
+export async function generateGroundedReply(args: {
+  env?: KuonResponderEnv | null;
+  grounding: KuonGrounding;
+  timeoutMs?: number;
+  fetchFn?: typeof fetch;
+}): Promise<string | null> {
+  const res = await generateGroundedTurn(args);
+  return res?.text ?? null;
 }

@@ -74,7 +74,7 @@ async function bundleWorker() {
         "export { createDemoState, handleDemoRequest } from './worker/caseByCase/handler.ts';",
         "export { SandboxDB, SQL } from './worker/caseByCase/db.ts';",
         "export { ChatSessions, buildSandboxSeed } from './worker/caseByCase/chat.ts';",
-        "export { generateGroundedReply, isKuonConfigured, numericGuardOk, buildKuonPayload } from './worker/caseByCase/kuonResponder.ts';",
+        "export { generateGroundedReply, generateGroundedTurn, parseKuonReplyAndSuggestions, isKuonConfigured, numericGuardOk, buildKuonPayload } from './worker/caseByCase/kuonResponder.ts';",
       ].join('\n'),
     },
     bundle: true,
@@ -104,7 +104,7 @@ function makeClient(demo) {
 
 async function main() {
   const W = await bundleWorker();
-  const { CaseByCaseDemo, SandboxDB, ChatSessions, buildSandboxSeed, generateGroundedReply, isKuonConfigured, numericGuardOk, buildKuonPayload } = W;
+  const { CaseByCaseDemo, SandboxDB, ChatSessions, buildSandboxSeed, generateGroundedReply, generateGroundedTurn, parseKuonReplyAndSuggestions, isKuonConfigured, numericGuardOk, buildKuonPayload } = W;
 
   section('1. Skema SQLite + isolasi per sesi (langsung di SandboxDB)');
   {
@@ -327,6 +327,26 @@ async function main() {
     let content;
     if (mockMode === 'hallucinate') {
       content = 'Pesanan #842 totalnya Rp999999999, sudah pasti beres.';
+    } else if (mockMode === 'with_saran') {
+      if (userLine.includes('#842')) {
+        content = 'Pesanan #842 untuk Sari Wulandari masih dalam perjalanan lewat JNE.\nSARAN: Cek pesanan #843 | Lihat pesanan telat | Hubungi kurir JNE';
+      } else if (userPrompt.includes('Konteks aktif: reservasi-salon')) {
+        if (userLine.includes('halo di sini ada apa aja')) {
+          content = 'Di demo salon ada jadwal Rani, Dewi, dan Sinta beserta bentrok Maya Kusuma.\nSARAN: Cek jadwal Rani Sabtu 10.00 | Cek slot kosong Dewi | Lihat semua jadwal salon';
+        } else if (userLine.includes('Slot kosong Sinta')) {
+          content = 'Sinta masih memiliki beberapa slot kosong di jadwal demo per hari.\nSARAN: Cek jadwal Sinta Sabtu | Cek jadwal Rani Sabtu 10.00';
+        } else {
+          content = 'Jadwal demo salon mencatat bentrok Maya Kusuma (Rani, Sabtu 10.00) dan Tania Wijaya (Dewi, Minggu 09.00).\nSARAN: Cek jadwal Rani Sabtu 10.00 | Cek jadwal Dewi Minggu 09.00 | Slot kosong Sinta apa saja?';
+        }
+      } else if (userPrompt.includes('Konteks aktif: chat-katering')) {
+        content = 'Katalog katering memiliki 15 menu dan Anda bisa cek harga atau stok bahan tiap menu.\nSARAN: Cek stok bahan utama | Lihat kapasitas dapur Jumat | Menu katering apa aja?';
+      } else {
+        content = 'Ringkasan sandbox tersedia untuk katering, pesanan, dan salon.\nSARAN: Cek pesanan #842 | Menu paling murah apa?';
+      }
+    } else if (mockMode === 'saran_omitted') {
+      content = 'Jadwal demo salon mencatat bentrok Maya Kusuma (Rani, Sabtu 10.00).';
+    } else if (mockMode === 'saran_bad_chips') {
+      content = 'Jadwal demo salon mencatat bentrok Maya Kusuma (Rani, Sabtu 10.00).\nSARAN: Cek pesanan #99999 | Cek tagihan #88888';
     } else if (userLine.includes('#842')) {
       content = 'Halo, pesanan #842 untuk Sari Wulandari sudah saya cek di data contoh. Status terakhirnya dalam perjalanan, janji kirim 2026-12-10 lewat JNE, dan paket ini sudah lewat janji. Draf balasan untuk pelanggan sudah saya siapkan di kartu bawah, belum terkirim.';
     } else if (userPrompt.includes('Konteks aktif: reservasi-salon')) {
@@ -550,6 +570,200 @@ async function main() {
         const mK = k.lastAssistant(rK.json);
         check(`eksploratif Kuon [${tc.ctx}] "${tc.q}": engine kuon-1 + SQL`, rK.json?.engine === 'kuon-1' && (mK?.trace ?? []).some((t) => tc.sqlRe.test(t.sql ?? '')), JSON.stringify({ e: rK.json?.engine, trace: mK?.trace }));
       }
+
+      // == 5. Capable, context-aware, session-aware suggestions (click-through)
+      console.log('\n== 5. Capable, context-aware, session-aware suggestions (click-through)');
+      const isHelpText = (t) => /Saya belum paham|I did not catch that/i.test(t ?? '');
+
+      // 5.1 Salon "jadwal hari ini apa aja?" -> actionable chips (bukan bare Rani/Dewi/Sinta) + klik chip pertama
+      const sSug1 = (await api.req('POST', '/api/demo/chat/sessions', { lang: 'id' })).json.sessionId;
+      await api.req('POST', `/api/demo/chat/sessions/${sSug1}/context`, { context: 'reservasi-salon' });
+      const rSalOv = await api.req('POST', `/api/demo/chat/sessions/${sSug1}/messages`, { text: 'jadwal hari ini apa aja?' });
+      const salOvChips = rSalOv.json?.suggestions ?? [];
+      check('suggestions salon overview: bukan bare [Rani, Dewi, Sinta]', salOvChips.length >= 2 && salOvChips.every((c) => c.trim().split(/\s+/).length >= 2), JSON.stringify(salOvChips));
+      const rSalOvClick = await api.req('POST', `/api/demo/chat/sessions/${sSug1}/messages`, { text: salOvChips[0] });
+      const mSalOvClick = api.lastAssistant(rSalOvClick.json);
+      check('suggestions salon overview: klik chip pertama menjalankan cek SQL salon (bukan helpText)', !isHelpText(mSalOvClick?.text) && (mSalOvClick?.trace ?? []).some((t) => /sandbox_bookings/.test(t.sql ?? '')), JSON.stringify({ chip: salOvChips[0], text: mSalOvClick?.text, trace: mSalOvClick?.trace }));
+
+      // 5.2 Salon "Rani" (staff tanpa hari) -> bukan bare [Sabtu, Senin, Selasa] -> klik SEMUA chip di sesi terpisah
+      const sSalStaff = (await api.req('POST', '/api/demo/chat/sessions', { lang: 'id' })).json.sessionId;
+      await api.req('POST', `/api/demo/chat/sessions/${sSalStaff}/context`, { context: 'reservasi-salon' });
+      const rRani = await api.req('POST', `/api/demo/chat/sessions/${sSalStaff}/messages`, { text: 'Rani' });
+      const raniChips = rRani.json?.suggestions ?? [];
+      check('suggestions salon "Rani": bukan bare hari tunggal', raniChips.length >= 2 && raniChips.every((c) => c.trim().split(/\s+/).length >= 2), JSON.stringify(raniChips));
+      for (const chip of raniChips) {
+        const sClone = (await api.req('POST', '/api/demo/chat/sessions', { lang: 'id' })).json.sessionId;
+        await api.req('POST', `/api/demo/chat/sessions/${sClone}/context`, { context: 'reservasi-salon' });
+        await api.req('POST', `/api/demo/chat/sessions/${sClone}/messages`, { text: 'Rani' });
+        const rClick = await api.req('POST', `/api/demo/chat/sessions/${sClone}/messages`, { text: chip });
+        const mClick = api.lastAssistant(rClick.json);
+        check(`suggestions salon "Rani": klik "${chip}" bukan helpText`, !isHelpText(mClick?.text) && /Rani/i.test(mClick?.text ?? ''), JSON.stringify({ chip, text: mClick?.text }));
+      }
+
+      // 5.3 Session progression: Salon booking Maya -> saran bergeser ke bentrok berikutnya (Tania/Putri)
+      const sSalProg = (await api.req('POST', '/api/demo/chat/sessions', { lang: 'id' })).json.sessionId;
+      await api.req('POST', `/api/demo/chat/sessions/${sSalProg}/context`, { context: 'reservasi-salon' });
+      await api.req('POST', `/api/demo/chat/sessions/${sSalProg}/messages`, { text: 'Cek jadwal Rani Sabtu 10.00' });
+      const rSalSlot = await api.req('POST', `/api/demo/chat/sessions/${sSalProg}/messages`, { text: 'Pilih Sabtu 11.00' });
+      const approvalCard = rSalSlot.json?.pendingApproval;
+      if (approvalCard) {
+        await api.req('POST', `/api/demo/chat/sessions/${sSalProg}/approval`, { approvalId: approvalCard.id, decision: 'approve' });
+      }
+      const rSalAfterBook = await api.req('POST', `/api/demo/chat/sessions/${sSalProg}/messages`, { text: 'jadwal hari ini apa aja?' });
+      const salAfterChips = rSalAfterBook.json?.suggestions ?? [];
+      check('suggestions salon progression: setelah Maya terbooking, chip tidak lagi menawarkan Rani Sabtu 10.00', Boolean(approvalCard) && !salAfterChips.some((c) => /Rani\s+Sabtu\s+10\.00/i.test(c)) && salAfterChips.some((c) => /Dewi|Sinta/i.test(c)), JSON.stringify(salAfterChips));
+
+      // 5.4 Session progression: Katering menu baru Roti Bolognese -> saran stok sesi A memuat Roti Bolognese, sesi B tidak
+      const sKatA = (await api.req('POST', '/api/demo/chat/sessions', { lang: 'id' })).json.sessionId;
+      const sKatB = (await api.req('POST', '/api/demo/chat/sessions', { lang: 'id' })).json.sessionId;
+      await api.req('POST', `/api/demo/chat/sessions/${sKatA}/context`, { context: 'chat-katering' });
+      await api.req('POST', `/api/demo/chat/sessions/${sKatB}/context`, { context: 'chat-katering' });
+      const rDraftRoti = await api.req('POST', `/api/demo/chat/sessions/${sKatA}/messages`, { text: 'Buat menu Roti Bolognese Rp25.000 minimal 10 kotak' });
+      await api.req('POST', `/api/demo/chat/sessions/${sKatA}/draft`, { action: 'save', draftId: rDraftRoti.json.draftProduct.id, version: rDraftRoti.json.draftProduct.version });
+      const rKatStockA = await api.req('POST', `/api/demo/chat/sessions/${sKatA}/messages`, { text: 'stok bahan apa aja?' });
+      const rKatStockB = await api.req('POST', `/api/demo/chat/sessions/${sKatB}/messages`, { text: 'stok bahan apa aja?' });
+      const chipsKatA = rKatStockA.json?.suggestions ?? [];
+      const chipsKatB = rKatStockB.json?.suggestions ?? [];
+      check('suggestions katering sesi A: menyertakan Roti Bolognese', chipsKatA.some((c) => /Roti Bolognese/i.test(c)), JSON.stringify(chipsKatA));
+      check('suggestions katering sesi B: terisolasi tanpa Roti Bolognese', !chipsKatB.some((c) => /Roti Bolognese/i.test(c)), JSON.stringify(chipsKatB));
+
+      // 5.5 Toko Online: "pesanan mana yang telat?" -> chip unchecked late order -> klik -> lanjut cek order lain
+      const sToko = (await api.req('POST', '/api/demo/chat/sessions', { lang: 'id' })).json.sessionId;
+      await api.req('POST', `/api/demo/chat/sessions/${sToko}/context`, { context: 'keluhan-toko-online' });
+      const rToko1 = await api.req('POST', `/api/demo/chat/sessions/${sToko}/messages`, { text: 'pesanan mana yang telat?' });
+      const tokoChips1 = rToko1.json?.suggestions ?? [];
+      const firstOrderChip = tokoChips1.find((c) => /#\d+/.test(c));
+      check('suggestions toko: menawarkan cek pesanan telat', Boolean(firstOrderChip) && tokoChips1.every((c) => c.trim().split(/\s+/).length >= 2), JSON.stringify(tokoChips1));
+      const checkedOrderNum = firstOrderChip?.match(/#(\d+)/)?.[1];
+      const rTokoClick = await api.req('POST', `/api/demo/chat/sessions/${sToko}/messages`, { text: firstOrderChip });
+      const mTokoClick = api.lastAssistant(rTokoClick.json);
+      check('suggestions toko: klik chip menjalankan cek_status_order dengan SQL', !isHelpText(mTokoClick?.text) && (mTokoClick?.trace ?? []).some((t) => t.tool === 'cek_status_order' && /sandbox_orders/.test(t.sql ?? '')), JSON.stringify(mTokoClick?.trace));
+      const rToko2 = await api.req('POST', `/api/demo/chat/sessions/${sToko}/messages`, { text: 'pesanan mana yang telat?' });
+      const tokoChips2 = rToko2.json?.suggestions ?? [];
+      check('suggestions toko progression: memprioritaskan order belum dicek', tokoChips2.some((c) => /Cek pesanan #\d+/.test(c) && !c.includes(`#${checkedOrderNum}`)), JSON.stringify({ checkedOrderNum, tokoChips2 }));
+
+      // 5.6 Ulasan: "cabang mana paling banyak komplain?" -> chip actionable -> klik -> sandbox_reviews SQL
+      const sUla = (await api.req('POST', '/api/demo/chat/sessions', { lang: 'id' })).json.sessionId;
+      await api.req('POST', `/api/demo/chat/sessions/${sUla}/context`, { context: 'ulasan-kedai-kopi' });
+      const rUla1 = await api.req('POST', `/api/demo/chat/sessions/${sUla}/messages`, { text: 'cabang mana paling banyak komplain?' });
+      const ulaChips = rUla1.json?.suggestions ?? [];
+      check('suggestions ulasan: bukan bare nama cabang', ulaChips.length >= 2 && ulaChips.every((c) => c.trim().split(/\s+/).length >= 3), JSON.stringify(ulaChips));
+      const rUlaClick = await api.req('POST', `/api/demo/chat/sessions/${sUla}/messages`, { text: ulaChips[0] });
+      const mUlaClick = api.lastAssistant(rUlaClick.json);
+      check('suggestions ulasan: klik chip menjalankan ringkas_ulasan dengan SQL sandbox_reviews', !isHelpText(mUlaClick?.text) && (mUlaClick?.trace ?? []).some((t) => t.tool === 'ringkas_ulasan' && /sandbox_reviews/.test(t.sql ?? '')), JSON.stringify(mUlaClick?.trace));
+
+      // 5.7 SDM: "aturan apa aja?" -> chip pertanyaan konkret -> klik -> sandbox_hr_docs SQL
+      const sSdm = (await api.req('POST', '/api/demo/chat/sessions', { lang: 'id' })).json.sessionId;
+      await api.req('POST', `/api/demo/chat/sessions/${sSdm}/context`, { context: 'tanya-sdm' });
+      const rSdm1 = await api.req('POST', `/api/demo/chat/sessions/${sSdm}/messages`, { text: 'aturan apa aja?' });
+      const sdmChips = rSdm1.json?.suggestions ?? [];
+      check('suggestions sdm: pertanyaan panduan konkret', sdmChips.length >= 2 && sdmChips.every((c) => c.trim().split(/\s+/).length >= 3), JSON.stringify(sdmChips));
+      const rSdmClick = await api.req('POST', `/api/demo/chat/sessions/${sSdm}/messages`, { text: sdmChips[0] });
+      const mSdmClick = api.lastAssistant(rSdmClick.json);
+      check('suggestions sdm: klik chip menjalankan cari_panduan dengan SQL sandbox_hr_docs', !isHelpText(mSdmClick?.text) && (mSdmClick?.trace ?? []).some((t) => t.tool === 'cari_panduan' && /sandbox_hr_docs/.test(t.sql ?? '')), JSON.stringify(mSdmClick?.trace));
+
+      // 5.8 context-exploratory (unmatched free-form): ganti stale chips & tetap clickable
+      const sExp = (await api.req('POST', '/api/demo/chat/sessions', { lang: 'id' })).json.sessionId;
+      await api.req('POST', `/api/demo/chat/sessions/${sExp}/context`, { context: 'chat-katering' });
+      await api.req('POST', `/api/demo/chat/sessions/${sExp}/messages`, { text: 'menu rendang' });
+      const rExpUnmatched = await api.req('POST', `/api/demo/chat/sessions/${sExp}/messages`, { text: 'halo tes bebas aja' });
+      const expChips = rExpUnmatched.json?.suggestions ?? [];
+      check('suggestions context-exploratory: mengganti stale chips dengan saran kontekstual katering', expChips.length >= 2 && !expChips.some((c) => /Rani|Dewi|Tebet/i.test(c)) && expChips.some((c) => /dapur|katalog|stok|rendang/i.test(c)), JSON.stringify(expChips));
+      const rExpClick = await api.req('POST', `/api/demo/chat/sessions/${sExp}/messages`, { text: expChips[0] });
+      check('suggestions context-exploratory: klik chip berjalan tanpa helpText', !isHelpText(api.lastAssistant(rExpClick.json)?.text), JSON.stringify({ chip: expChips[0], text: api.lastAssistant(rExpClick.json)?.text }));
+    }
+
+    section('6. Hybrid 1-call Kuon-generated contextual suggestions + guardrails');
+    {
+      const isHelpText = (t) => /Saya belum paham/i.test(t ?? '');
+      // 6.1 Unit tests parseKuonReplyAndSuggestions
+      const p1 = parseKuonReplyAndSuggestions(
+        'Jadwal salon tersedia untuk Rani dan Dewi.\n\nSARAN: Cek jadwal Rani | Cek jadwal Dewi | Lihat slot kosong',
+        'Rani Dewi',
+      );
+      check('parser: strip SARAN: dari text', p1.text === 'Jadwal salon tersedia untuk Rani dan Dewi.' && !/SARAN:/i.test(p1.text), JSON.stringify(p1));
+      check('parser: ekstrak 3 saran valid', p1.suggestions.length === 3 && p1.suggestions[0] === 'Cek jadwal Rani', JSON.stringify(p1.suggestions));
+
+      const p2 = parseKuonReplyAndSuggestions(
+        'Ada pesanan #842 yang terlambat.\n**SARAN:** "Cek pesanan #842" | Cek pesanan #99999 | Sabtu | Ini saran yang sangat panjang sekali melebihi batas lima puluh enam karakter yang diizinkan',
+        'pesanan #842',
+      );
+      check('parser: strip **SARAN:** dan quotes', p2.text === 'Ada pesanan #842 yang terlambat.' && p2.suggestions.length === 1 && p2.suggestions[0] === 'Cek pesanan #842', JSON.stringify(p2));
+
+      const p3 = parseKuonReplyAndSuggestions(
+        'Ringkasan ulasan Tebet (24 ulasan).\nSuggestions:\n- Ringkas ulasan Tebet\n- Bandingkan cabang lain',
+        'Tebet 24',
+      );
+      check('parser: strip Suggestions: + bullet list', p3.text === 'Ringkasan ulasan Tebet (24 ulasan).' && p3.suggestions.length === 2 && p3.suggestions[0] === 'Ringkas ulasan Tebet', JSON.stringify(p3));
+
+      const p4 = parseKuonReplyAndSuggestions(
+        'Ringkasan katalog siap.\nSARAN: **Cek stok bahan** | <Lihat menu murah> | __Hitung harga rendang__',
+        'katalog rendang',
+      );
+      check('parser: strip markdown bold/underline dan angle brackets pada chips', p4.suggestions.length === 3 && p4.suggestions[0] === 'Cek stok bahan' && p4.suggestions[1] === 'Lihat menu murah' && p4.suggestions[2] === 'Hitung harga rendang', JSON.stringify(p4.suggestions));
+
+      // Pastikan pertanyaan "buat acara anak-anak" di katering tidak memicu create draft menu
+      const sKatAsk = (await k.req('POST', '/api/demo/chat/sessions', { lang: 'id' })).json.sessionId;
+      await k.req('POST', `/api/demo/chat/sessions/${sKatAsk}/context`, { context: 'chat-katering' });
+      const rKatAsk = await k.req('POST', `/api/demo/chat/sessions/${sKatAsk}/messages`, { text: 'ada menu yang cocok buat acara anak-anak atau meeting kantor?' });
+      const mKatAsk = k.lastAssistant(rKatAsk.json);
+      check('katering pertanyaan "buat acara": tidak membuat draftProduct & memakai cari_katalog SQL', rKatAsk.json?.draftProduct === null && (mKatAsk?.trace ?? []).some((t) => t.tool === 'cari_katalog' && /sandbox_catalog/.test(t.sql ?? '')), JSON.stringify({ draft: rKatAsk.json?.draftProduct, trace: mKatAsk?.trace }));
+
+      // 6.2 Mock Kuon 1 integration: overview & exploratory turns use Kuon suggestions, click-through works
+      mockMode = 'with_saran';
+      const sAiSal = (await k.req('POST', '/api/demo/chat/sessions', { lang: 'id' })).json.sessionId;
+      await k.req('POST', `/api/demo/chat/sessions/${sAiSal}/context`, { context: 'reservasi-salon' });
+      const rAiSal1 = await k.req('POST', `/api/demo/chat/sessions/${sAiSal}/messages`, { text: 'jadwal hari ini apa aja?' });
+      const mAiSal1 = k.lastAssistant(rAiSal1.json);
+      check('kuon suggestions salon: msg.text bebas SARAN:', mAiSal1?.aiReply === true && !/SARAN:/i.test(mAiSal1?.text ?? ''), mAiSal1?.text);
+      check('kuon suggestions salon: suggestions memakai saran Kuon 1', (rAiSal1.json?.suggestions ?? []).includes('Slot kosong Sinta apa saja?'), JSON.stringify(rAiSal1.json?.suggestions));
+
+      // Klik saran free-form Kuon 1 -> jalan lewat context-exploratory / SQL tool tanpa helpText
+      const rAiSalClick = await k.req('POST', `/api/demo/chat/sessions/${sAiSal}/messages`, { text: 'Slot kosong Sinta apa saja?' });
+      const mAiSalClick = k.lastAssistant(rAiSalClick.json);
+      check('kuon suggestions click-through: engine kuon-1 & bukan Saya belum paham', rAiSalClick.json?.engine === 'kuon-1' && !isHelpText(mAiSalClick?.text), JSON.stringify({ engine: rAiSalClick.json?.engine, text: mAiSalClick?.text }));
+
+      // Katering exploratory
+      const sAiKat = (await k.req('POST', '/api/demo/chat/sessions', { lang: 'id' })).json.sessionId;
+      await k.req('POST', `/api/demo/chat/sessions/${sAiKat}/context`, { context: 'chat-katering' });
+      const rAiKat = await k.req('POST', `/api/demo/chat/sessions/${sAiKat}/messages`, { text: 'menu paling murah apa?' });
+      const mAiKat = k.lastAssistant(rAiKat.json);
+      check('kuon suggestions katering: text bersih & saran Kuon 1 dipakai', mAiKat?.aiReply === true && !/SARAN:/i.test(mAiKat?.text ?? '') && (rAiKat.json?.suggestions ?? []).includes('Cek stok bahan utama'), JSON.stringify(rAiKat.json?.suggestions));
+
+      // Salon unmatched exploratory
+      const sAiSalUnmatched = (await k.req('POST', '/api/demo/chat/sessions', { lang: 'id' })).json.sessionId;
+      await k.req('POST', `/api/demo/chat/sessions/${sAiSalUnmatched}/context`, { context: 'reservasi-salon' });
+      const rAiUnmatched = await k.req('POST', `/api/demo/chat/sessions/${sAiSalUnmatched}/messages`, { text: 'halo di sini ada apa aja ya?' });
+      const mAiUnmatched = k.lastAssistant(rAiUnmatched.json);
+      check('kuon suggestions salon unmatched: text bersih & saran Kuon 1 dipakai', mAiUnmatched?.aiReply === true && !/SARAN:/i.test(mAiUnmatched?.text ?? '') && (rAiUnmatched.json?.suggestions ?? []).includes('Lihat semua jadwal salon'), JSON.stringify(rAiUnmatched.json?.suggestions));
+
+      // 6.3 Gating: pendingApproval, draftProduct, salonPending tidak tertimpa SARAN Kuon 1
+      const sGateToko = (await k.req('POST', '/api/demo/chat/sessions', { lang: 'id' })).json.sessionId;
+      const rGateToko = await k.req('POST', `/api/demo/chat/sessions/${sGateToko}/messages`, { text: 'Cek pesanan #842' });
+      check('gating pendingApproval: saran tidak menimpa saat approval aktif', Boolean(rGateToko.json?.pendingApproval) && !(rGateToko.json?.suggestions ?? []).includes('Hubungi kurir JNE'), JSON.stringify({ pending: Boolean(rGateToko.json?.pendingApproval), suggestions: rGateToko.json?.suggestions }));
+
+      const sGateKat = (await k.req('POST', '/api/demo/chat/sessions', { lang: 'id' })).json.sessionId;
+      await k.req('POST', `/api/demo/chat/sessions/${sGateKat}/context`, { context: 'chat-katering' });
+      const rGateKat = await k.req('POST', `/api/demo/chat/sessions/${sGateKat}/messages`, { text: 'Buat menu Nasi Bakar' });
+      check('gating draftProduct: chip harga/draft tetap terjaga', Boolean(rGateKat.json?.draftProduct) && !(rGateKat.json?.suggestions ?? []).includes('Menu katering apa aja?'), JSON.stringify({ draft: rGateKat.json?.draftProduct?.nama, suggestions: rGateKat.json?.suggestions }));
+
+      const sGateSal = (await k.req('POST', '/api/demo/chat/sessions', { lang: 'id' })).json.sessionId;
+      await k.req('POST', `/api/demo/chat/sessions/${sGateSal}/context`, { context: 'reservasi-salon' });
+      const rGateSal = await k.req('POST', `/api/demo/chat/sessions/${sGateSal}/messages`, { text: 'Cek jadwal Rani Sabtu 10.00' });
+      check('gating salonPending: chip Pilih slot tetap terjaga', (rGateSal.json?.suggestions ?? []).some((c) => /^Pilih\s+/i.test(c)) && !(rGateSal.json?.suggestions ?? []).includes('Slot kosong Sinta apa saja?'), JSON.stringify(rGateSal.json?.suggestions));
+
+      // 6.4 Fallback ke deterministic suggestions saat SARAN tidak ada atau semua chip gagal numeric guard
+      mockMode = 'saran_omitted';
+      const sFb1 = (await k.req('POST', '/api/demo/chat/sessions', { lang: 'id' })).json.sessionId;
+      await k.req('POST', `/api/demo/chat/sessions/${sFb1}/context`, { context: 'reservasi-salon' });
+      const rFb1 = await k.req('POST', `/api/demo/chat/sessions/${sFb1}/messages`, { text: 'jadwal hari ini apa aja?' });
+      check('fallback saran omitted: memakai deterministic salon overview chips', rFb1.json?.engine === 'kuon-1' && (rFb1.json?.suggestions ?? []).length >= 2 && (rFb1.json?.suggestions ?? []).some((c) => /Rani|Dewi|Sinta/i.test(c)), JSON.stringify(rFb1.json?.suggestions));
+
+      mockMode = 'saran_bad_chips';
+      const rFb2 = await k.req('POST', `/api/demo/chat/sessions/${sFb1}/messages`, { text: 'jadwal hari ini apa aja?' });
+      check('fallback saran bad chips: memakai deterministic salon overview chips', rFb2.json?.engine === 'kuon-1' && (rFb2.json?.suggestions ?? []).length >= 2 && !(rFb2.json?.suggestions ?? []).some((c) => /99999|88888/.test(c)), JSON.stringify(rFb2.json?.suggestions));
+
+      mockMode = 'ok';
     }
   } finally {
     mockServer.closeAllConnections?.();

@@ -11,7 +11,7 @@ import {
   sdmCheck, slotLabel, ulasanCheck,
 } from './checks';
 import { attachSandboxDb, sandboxDbFor, SQL, type SandboxDB, type SandboxSeed } from './db';
-import { generateGroundedReply, isKuonConfigured, type KuonResponderEnv } from './kuonResponder';
+import { generateGroundedTurn, isKuonConfigured, type KuonResponderEnv } from './kuonResponder';
 
 /**
  * Percakapan chat sesi untuk ruang kerja utama /demo-agentic.
@@ -432,8 +432,8 @@ export function extractMenuName(text: string): string | null {
 }
 
 function isCreateIntent(text: string): boolean {
-  return /\b(buat|buatkan|tambahkan|tambah|add|create|make)\b/i.test(text)
-    && /\b(menu|produk|item)\b/i.test(text);
+  return /\b(?:buat|buatkan|tambahkan|tambah|bikin|add|create|make)\s+(?:kan\s+)?(?:satu\s+|sebuah\s+|a\s+|new\s+)?(?:menu|produk|item)\b/i.test(text)
+    || (/\b(?:menu|produk|item)\s+baru\b/i.test(text) && !/^\s*(?:ada|apa|apakah|adakah|cari|lihat|rekomendasi|list|show)\b/i.test(text));
 }
 
 function isQuoteIntent(text: string): boolean {
@@ -1325,6 +1325,214 @@ function chips(session: ChatSession, labels: string[]): void {
   session.suggestionsManual = true;
 }
 
+function tokoLateChips(session: ChatSession, includeLateListPrompt = false): string[] {
+  const kel = keluhanDataset();
+  if (!kel || kel.kind !== 'keluhan') return [];
+  const asOf = datasetAsOf(kel.orders);
+  const lateOrders = kel.orders
+    .filter((o) => isLateOrder(o, asOf))
+    .sort((a, b) => a.orderId.localeCompare(b.orderId, 'en', { numeric: true }));
+  const unchecked = lateOrders.filter((o) => !session.tokoChecked.includes(o.orderId));
+  const out: string[] = [];
+  for (const o of unchecked.slice(0, 2)) {
+    out.push(L(session.lang, `Cek pesanan #${o.orderId}`, `Check order #${o.orderId}`));
+  }
+  const unticketedChecked = lateOrders.find(
+    (o) => session.tokoChecked.includes(o.orderId) && !session.tokoTickets.some((t) => t.orderId === o.orderId),
+  );
+  if (includeLateListPrompt) {
+    out.push(L(session.lang, 'Pesanan mana yang telat?', 'Which orders are late?'));
+  } else if (unticketedChecked) {
+    out.push(L(session.lang, `Buat tiket kurir #${unticketedChecked.orderId}`, `Create courier ticket #${unticketedChecked.orderId}`));
+  } else if (unchecked[2]) {
+    out.push(L(session.lang, `Cek pesanan #${unchecked[2].orderId}`, `Check order #${unchecked[2].orderId}`));
+  } else if (lateOrders[0]) {
+    out.push(L(session.lang, `Cek pesanan #${lateOrders[0].orderId}`, `Check order #${lateOrders[0].orderId}`));
+  }
+  return [...new Set(out)].slice(0, 3);
+}
+
+function ulasanContextualChips(
+  session: ChatSession,
+  mode: 'summary' | 'branch' | 'reply' = 'summary',
+  excludeBranch?: string,
+): string[] {
+  const ula = ulasanSource(session);
+  if (!ula) return [];
+  const all = branchStats(ula);
+  const unresponded = all.filter(
+    (b) => b.low > 0 && !session.ulasanRespondedBranches.some((r) => r.toLowerCase() === b.name.toLowerCase()),
+  );
+  const ordered = [...unresponded, ...all.filter((b) => !unresponded.includes(b))];
+  const filtered = excludeBranch
+    ? ordered.filter((b) => b.name.toLowerCase() !== excludeBranch.toLowerCase())
+    : ordered;
+  const pool = filtered.length > 0 ? filtered : ordered;
+  if (mode === 'reply') {
+    return pool.slice(0, 3).map((b) => L(session.lang, `Siapkan draf balasan ${b.name}`, `Draft reply for ${b.name}`));
+  }
+  if (mode === 'branch') {
+    return pool.slice(0, 3).map((b) => L(session.lang, `Lihat ulasan cabang ${b.name}`, `View ${b.name} branch reviews`));
+  }
+  const out: string[] = [];
+  for (const b of pool.slice(0, 2)) {
+    out.push(L(session.lang, `Lihat ulasan cabang ${b.name}`, `View ${b.name} branch reviews`));
+  }
+  const draftTarget = unresponded[0] ?? pool[2];
+  if (draftTarget) {
+    if (unresponded.some((b) => b.name === draftTarget.name)) {
+      out.push(L(session.lang, `Siapkan draf balasan ${draftTarget.name}`, `Draft reply for ${draftTarget.name}`));
+    } else {
+      out.push(L(session.lang, `Lihat ulasan cabang ${draftTarget.name}`, `View ${draftTarget.name} branch reviews`));
+    }
+  }
+  return [...new Set(out)].slice(0, 3);
+}
+
+function salonOverviewChips(session: ChatSession): string[] {
+  const sal = salonDataset();
+  if (!sal) return [];
+  const staffList = [...new Set(sal.schedule.map((s) => s.staff))];
+  const allConflicts = unresolvedSalonConflictRequests(session, sal);
+  const out: string[] = [];
+  const usedStaff = new Set<string>();
+  for (const r of allConflicts) {
+    if (out.length >= 2) break;
+    if (usedStaff.has(r.staf)) continue;
+    usedStaff.add(r.staf);
+    out.push(L(
+      session.lang,
+      `Cek jadwal ${r.staf} ${r.hari} ${formatTimeMin(r.jamMin)}`,
+      `Check ${r.staf} ${locDay('en', r.hari)} ${formatTimeMin(r.jamMin)}`,
+    ));
+  }
+  for (const staff of staffList) {
+    if (out.length >= 3) break;
+    if (usedStaff.has(staff)) continue;
+    usedStaff.add(staff);
+    out.push(L(session.lang, `Cek slot kosong ${staff}`, `Check ${staff} free slots`));
+  }
+  if (out.length < 3) {
+    for (const staff of staffList) {
+      if (out.length >= 3) break;
+      const firstDay = sal.schedule.find((s) => s.staff === staff)?.hari ?? 'Sabtu';
+      const label = L(session.lang, `Cek jadwal ${staff} ${firstDay}`, `Check ${staff} ${locDay('en', firstDay)}`);
+      if (!out.includes(label)) out.push(label);
+    }
+  }
+  return out.slice(0, 3);
+}
+
+function kateringOverviewChips(session: ChatSession, focus: 'stock' | 'production'): string[] {
+  const out: string[] = [];
+  if (session.lastCreatedId) {
+    const created = session.catalog.find((c) => c.id === session.lastCreatedId);
+    if (created) {
+      out.push(L(session.lang, `Hitung harga “${created.nama}”`, `Price quote for “${created.nama}”`));
+    }
+  }
+  if (focus === 'stock') {
+    out.push(L(session.lang, 'Cek kapasitas dapur', 'Check kitchen capacity'));
+    out.push(L(session.lang, 'Lihat semua menu katalog', 'View all catalog items'));
+    if (out.length < 3) out.push(L(session.lang, 'Penawaran 20 kotak rendang Selasa', 'Quote 20 rendang boxes Tuesday'));
+  } else {
+    out.push(L(session.lang, 'Cek stok bahan katering', 'Check catering stock'));
+    out.push(L(session.lang, 'Menu paling murah apa?', 'What is the cheapest menu?'));
+    if (out.length < 3) out.push(L(session.lang, 'Penawaran 20 kotak rendang Selasa', 'Quote 20 rendang boxes Tuesday'));
+  }
+  return [...new Set(out)].slice(0, 3);
+}
+
+function sdmQuestionChip(q: string, lang: Lang): string {
+  const lower = q.toLowerCase();
+  if (lower.includes('cuti sakit') || lower.includes('sick')) {
+    return L(lang, 'Cuti sakit 1 hari, perlu surat dokter?', 'Sick leave / annual leave rules?');
+  }
+  if (lower.includes('cuti')) {
+    return L(lang, 'Aturan cuti tahunan & formulirnya?', 'Annual leave rules & form?');
+  }
+  if (lower.includes('reimburse')) {
+    return L(lang, 'Batas waktu reimbursement kwitansi?', 'Receipt reimbursement deadline?');
+  }
+  if (lower.includes('lembur')) {
+    return L(lang, 'Aturan lembur & perlu ACC siapa?', 'Overtime rules & who approves?');
+  }
+  if (lower.includes('kasbon')) {
+    return L(lang, 'Syarat pengajuan kasbon karyawan?', 'Kasbon salary advance rules?');
+  }
+  if (lower.includes('parkir') || lower.includes('tunjangan')) {
+    return L(lang, 'Apakah ada tunjangan parkir motor?', 'Motorcycle parking allowance?');
+  }
+  return q.length <= 42 ? q : `${q.slice(0, 39).trim()}…`;
+}
+
+function sdmUnhandledChips(session: ChatSession): string[] {
+  const sdm = sdmDataset();
+  if (!sdm) return [];
+  const unhandled = sdm.questions
+    .map((q, idx) => ({ q, idx }))
+    .filter(({ idx }) => !session.sdmHandledIndexes.includes(idx) && idx !== session.sdmLastIndex);
+  const pool = unhandled.length > 0 ? unhandled : sdm.questions.map((q, idx) => ({ q, idx }));
+  return pool.slice(0, 3).map(({ q }) => sdmQuestionChip(q, session.lang));
+}
+
+function computeContextualSuggestions(session: ChatSession): string[] {
+  if (session.pendingApproval) return [];
+  const ctx = session.activeContext;
+  if (ctx === 'reservasi-salon') return salonOverviewChips(session);
+  if (ctx === 'chat-katering') {
+    if (session.draftProduct?.duplicateOf) {
+      const d = session.draftProduct;
+      return [
+        L(session.lang, `Ganti nama jadi ${d.nama} Spesial`, `Rename to ${d.nama} Spesial`),
+        L(session.lang, `Ganti nama jadi ${d.nama} — Menu Baru`, `Rename to ${d.nama} — New Menu`),
+      ];
+    }
+    if (session.draftProduct && (session.draftProduct.missing.includes('harga') || session.draftProduct.missing.includes('minOrder'))) {
+      return draftChips(session, session.draftProduct);
+    }
+    if (session.pendingQuote) {
+      const pq = session.pendingQuote;
+      if (pq.itemId === null) {
+        return session.catalog.slice(0, 3).map((item) => L(session.lang, `Pilih “${item.nama}”`, `Choose “${item.nama}”`));
+      }
+      const item = session.catalog.find((c) => c.id === pq.itemId);
+      if (item && pq.qty === null) {
+        return validQtyOptions(session, item).map((n) => L(session.lang, `Pesan ${n} ${unitWord(session.lang, item.satuan)}`, `Order ${n} ${unitWord(session.lang, item.satuan)}`));
+      }
+      if (item && pq.day === null) {
+        return validDayOptions(session, Math.max(pq.qty ?? item.minOrder, item.minOrder)).map((x) => L(session.lang, `Untuk hari ${x.day}`, `For ${locDay('en', x.day)}`));
+      }
+    }
+    return kateringOverviewChips(session, 'stock');
+  }
+  if (ctx === 'keluhan-toko-online') return tokoLateChips(session);
+  if (ctx === 'pengadaan-restoran') {
+    if (!session.pengadaanApproved) {
+      return [
+        L(session.lang, 'Cocokkan tagihan beras dengan PO', 'Match rice invoice with PO'),
+        L(session.lang, 'Ada selisih tagihan apa?', 'What is the invoice gap?'),
+      ];
+    }
+    return [
+      L(session.lang, 'Pesanan mana yang telat?', 'Which orders are late?'),
+      L(session.lang, 'Cek jadwal salon hari ini', 'Check salon schedule today'),
+      L(session.lang, 'Lihat ulasan cabang Tebet', 'View Tebet branch reviews'),
+    ];
+  }
+  if (ctx === 'ulasan-kedai-kopi') return ulasanContextualChips(session, 'summary');
+  if (ctx === 'tanya-sdm') return sdmUnhandledChips(session);
+  // Global exploratory ('all'): 3 fresh session-aware chips across cases.
+  const out: string[] = [];
+  const tokoChip = tokoLateChips(session)[0];
+  if (tokoChip) out.push(tokoChip);
+  const salonChip = salonOverviewChips(session)[0];
+  if (salonChip) out.push(salonChip);
+  const katChip = kateringOverviewChips(session, 'stock')[0];
+  if (katChip) out.push(katChip);
+  return out.slice(0, 3);
+}
+
 function markArtifact(session: ChatSession, kind: string, label: string, text?: string): void {
   if (!session.artifacts.includes(kind)) session.artifacts.push(kind);
   session.lastArtifact = { kind, label };
@@ -1530,7 +1738,7 @@ function doUlasanBranch(session: ChatSession, store: Store, branch: string): voi
     pushAssistant(session, L(session.lang,
       `Cabang “${branch}” tidak ada di data contoh. Cabang yang ada: ${names}.`,
       `Branch “${branch}” is not in the sample data. Available branches: ${names}.`));
-    chips(session, branchStats(ula).slice(0, 3).map((b) => b.name));
+    chips(session, ulasanContextualChips(session, 'branch'));
     return;
   }
   session.ulasanBranch = canonical;
@@ -1545,7 +1753,7 @@ function doUlasanBranch(session: ChatSession, store: Store, branch: string): voi
     { tool: 'ringkas_ulasan', sql: resolveSandboxDb(session, store) ? SQL.reviewsByBranch : undefined, summary: L(session.lang, `Menghitung ${scoped.length} ulasan ${canonical} dari data contoh: ${check.lowCount} bintang 1–2, rata-rata ${check.avgRating.toFixed(1)}.`, `Counting ${scoped.length} ${canonical} reviews from the sample data: ${check.lowCount} rated 1–2, average ${check.avgRating.toFixed(1)}.`) },
   ]);
   if (willDraft) prepareUlasanResponse(session, canonical, true);
-  session.suggestionsManual = false;
+  else chips(session, ulasanContextualChips(session, 'branch', canonical));
 }
 
 function doUlasanSummary(session: ChatSession): void {
@@ -1566,7 +1774,7 @@ function doUlasanSummary(session: ChatSession): void {
     `Of ${ula.reviews.length} reviews (average ${check.avgRating.toFixed(1)}), ${check.lowCount} are rated 1–2. Branch to read first: ${weak ? `${weak.name} (${weak.low} low ratings out of ${weak.count} reviews, average ${weak.avg.toFixed(1)})` : '-'}${check.topTheme ? `. Most-mentioned complaint: ${check.topTheme.label.en.toLowerCase()} (${check.topTheme.count})` : ''}.\nName a branch — for example “Tebet” — or tap its recommendation: that branch's complaints open and a reply draft is prepared at the same time.`), [
     { tool: 'ringkas_ulasan', sql: resolveSandboxDb(session, null) ? SQL.reviewStats : undefined, summary: L(session.lang, `Menghitung ${ula.reviews.length} ulasan dari data contoh: ${check.lowCount} bintang 1–2.`, `Counting ${ula.reviews.length} sample reviews: ${check.lowCount} rated 1–2.`) },
   ]);
-  session.suggestionsManual = false;
+  chips(session, ulasanContextualChips(session, 'summary'));
 }
 
 function doSalonCheck(session: ChatSession, store: Store, req: { staf: string; hari: string; jamMin: number; durasiMenit: number; nama: string; layanan: string }): void {
@@ -1622,7 +1830,7 @@ function doSalonCheck(session: ChatSession, store: Store, req: { staf: string; h
     `${req.nama ? `${req.nama} minta ${req.layanan || 'layanan'} dengan ${req.staf} hari ${req.hari} pukul ${formatTimeMin(req.jamMin)}. ` : ''}Di jadwal contoh, jam itu sudah terisi${ev.holderLabel ? ` (${ev.holderLabel})` : ''}.${options.length ? `\nJam kosong ${req.staf} hari itu: ${options.map((o) => locDay(session.lang, o.label)).join(', ')}.\nLangkah admin: tawarkan jam kosong itu ke pelanggan. Ketuk jam yang dipilih pelanggan di bawah — janji baru dicatat setelah pelanggan memilih dan Anda menyetujui kartunya.` : '\nBelum ada jam kosong untuk staf itu pada hari itu di jadwal contoh. Admin perlu menanyakan hari lain ke pelanggan.'}`,
     `${req.nama ? `${req.nama} asked for ${req.layanan || 'a service'} with ${req.staf} on ${locDay('en', req.hari)} at ${formatTimeMin(req.jamMin)}. ` : ''}In the sample schedule, that time is taken${ev.holderLabel ? ` (${ev.holderLabel})` : ''}.${options.length ? `\nFree ${req.staf} times that day: ${options.map((o) => locDay(session.lang, o.label)).join(', ')}.\nAdmin step: offer those free times to the customer. Tap the time the customer picks below — the appointment is recorded only after the customer chooses and you approve its card.` : '\nThere is no free time for that staff member that day in the sample schedule. The admin needs to ask the customer for another day.'}`), trace);
   if (options.length) {
-    chips(session, options.map((o) => o.label));
+    chips(session, options.map((o) => L(session.lang, `Pilih ${locDay(session.lang, o.label)}`, `Choose ${locDay(session.lang, o.label)}`)));
     // Opsi slot juga diekspos sebagai aksi rekomendasi terstruktur lewat offeredActions manual:
     session.recommendations = options.map((o) => rec(`salon-pilih-${o.id}`, 'reservasi-salon', `salon:choose:${o.id}`, L(session.lang, `Tawarkan ${locDay(session.lang, o.label)} ke pelanggan`, `Offer ${locDay(session.lang, o.label)} to the customer`), L(session.lang, 'Dipakai bila pelanggan memilih jam ini. Kartu persetujuan muncul setelahnya.', 'Use this if the customer picks this time. The approval card appears next.')));
     session.offeredActions = new Map(session.recommendations.map((r) => [r.actionId, r.scenarioId]));
@@ -1730,7 +1938,7 @@ function doSalonOverview(session: ChatSession, store: Store, text: string): void
     `Choose a staff member (${staffList.join(', ')}) or name a day & time to check a specific slot.`));
 
   pushAssistant(session, lines.join('\n'), trace);
-  chips(session, staffList.slice(0, 3));
+  chips(session, salonOverviewChips(session));
 }
 
 function doKateringStockOverview(session: ChatSession, store: Store): void {
@@ -1756,6 +1964,7 @@ function doKateringStockOverview(session: ChatSession, store: Store): void {
   pushAssistant(session, L(session.lang,
     `Stok bahan katering sesi ini (${stock.length} item):\n${shown}\nSebutkan menu, jumlah, dan hari bila ingin cek kecukupan stok untuk pesanan.`,
     `Current catering ingredient stock (${stock.length} items):\n${shown}\nName a menu item, quantity, and day if you want to check stock sufficiency for an order.`), trace);
+  chips(session, kateringOverviewChips(session, 'stock'));
 }
 
 function doKateringProductionOverview(session: ChatSession, store: Store): void {
@@ -1775,6 +1984,7 @@ function doKateringProductionOverview(session: ChatSession, store: Store): void 
   pushAssistant(session, L(session.lang,
     `Kapasitas dapur katering per hari:\n${lines}`,
     `Catering kitchen capacity per day:\n${lines}`), trace);
+  chips(session, kateringOverviewChips(session, 'production'));
 }
 
 function doSdmOverview(session: ChatSession, store: Store): void {
@@ -1797,6 +2007,7 @@ function doSdmOverview(session: ChatSession, store: Store): void {
   pushAssistant(session, L(session.lang,
     `Topik di panduan karyawan (${docs.length} bab):\n${list}\nTanyakan topik spesifik (misalnya cuti sakit, lembur, atau reimburse) untuk melihat aturannya.`,
     `Topics in the employee handbook (${docs.length} chapters):\n${list}\nAsk about a specific topic (such as sick leave, overtime, or reimbursement) to see the rule.`), trace);
+  chips(session, sdmUnhandledChips(session));
 }
 
 function doPengadaan(session: ChatSession, store: Store): void {
@@ -1831,7 +2042,8 @@ function doPengadaan(session: ChatSession, store: Store): void {
     `${pen.po.item} from ${pen.po.supplier}: ordered ${pen.po.qty}, received ${pen.sj.qtyDiterima} (delivery proof ${pen.sj.id}).\nPO price ${formatRupiah(pen.po.hargaSatuan)}, billed ${formatRupiah(pen.invoice.hargaSatuan)} — up ${c.priceVariancePct}%, beyond the 2% limit.\nAmount that should be paid: ${formatRupiah(c.correctAmount)}; billed: ${formatRupiah(c.billedAmount)}. Difference: ${formatRupiah(c.gap)}.\nAdmin step: ask the supplier to revise invoice ${pen.invoice.id} before paying. The draft message is ready on the card below — approve once to prepare its text for copying/downloading. The demo pays and sends nothing.`), [
     { tool: 'cocokkan_dokumen', sql: resolveSandboxDb(session, store) ? SQL.procurementBySession : undefined, summary: L(session.lang, `PO ${pen.po.id}, surat jalan ${pen.sj.id} (${pen.sj.qtyDiterima} diterima), tagihan ${pen.invoice.id} ${formatRupiah(c.billedAmount)}. Selisih ${formatRupiah(c.gap)}; variansi ${c.priceVariancePct}% (batas 2%).`, `PO ${pen.po.id}, delivery note ${pen.sj.id} (${pen.sj.qtyDiterima} received), invoice ${pen.invoice.id} ${formatRupiah(c.billedAmount)}. Gap ${formatRupiah(c.gap)}; variance ${c.priceVariancePct}% (2% limit).`), detail: cocok },
   ]);
-  session.suggestionsManual = false;
+  if (c.hasGap) session.suggestionsManual = false;
+  else chips(session, computeContextualSuggestions(session));
 }
 
 function doSdmQuestion(session: ChatSession, store: Store, question: string, index?: number): void {
@@ -1842,7 +2054,9 @@ function doSdmQuestion(session: ChatSession, store: Store, question: string, ind
     pushAssistant(session, L(session.lang, 'Panduan SDM contoh belum terbaca di server demo.', 'HR guide sample data is not loaded on the demo server.'));
     return;
   }
-  const matchIndex = index ?? sdm.questions.findIndex(q => q.toLowerCase() === question.toLowerCase());
+  const idxByFull = sdm.questions.findIndex(q => q.toLowerCase() === question.toLowerCase());
+  const idxByChip = idxByFull >= 0 ? idxByFull : sdm.questions.findIndex(q => sdmQuestionChip(q, session.lang).toLowerCase() === question.toLowerCase());
+  const matchIndex = index ?? idxByChip;
   session.sdmLastIndex = matchIndex >= 0 ? matchIndex : null;
   const section = guideMatch(sdm.sections, question);
   const panduan = callReadTool(store, sdm, 'cari_panduan', { query: question }, session);
@@ -1950,6 +2164,7 @@ export function executeChatAction(session: ChatSession, store: Store, actionId: 
           `${check.lateCount} of ${kel.orders.length} sample orders are past their promised date as of ${asOf}:\n${lines}\nName a number (e.g. “Check order #842”) for details and a reply draft.`), [
           { tool: 'cek_status_order', sql: resolveSandboxDb(session, store) ? SQL.lateOrders : undefined, summary: L(session.lang, `${check.lateCount} order terlambat dihitung dari orders.csv contoh.`, `${check.lateCount} late orders computed from the sample orders.csv.`) },
         ]);
+        chips(session, tokoLateChips(session));
       }
     } else if (ns === 'toko' && verb === 'ticket') {
       prepareTokoTicket(session, rest);
@@ -2611,14 +2826,14 @@ function draftChips(session: ChatSession, draft: ProductDraft): string[] {
     const pool = (same.length >= 2 ? same : session.catalog).map((c) => c.harga).sort((a, b) => a - b);
     const mid = pool[Math.floor(pool.length / 2)] ?? 35000;
     const prices = [...new Set([mid, ...pool.slice(0, 2)])].slice(0, 3);
-    return prices.map((p) => formatRupiah(p));
+    return prices.map((p) => L(session.lang, `Harga ${formatRupiah(p)}`, `Price ${formatRupiah(p)}`));
   }
   if (draft.missing.includes('minOrder')) {
     const same = session.catalog.filter((c) => c.kategori === draft.kategori);
     const pool = (same.length >= 2 ? same : session.catalog).map((c) => c.minOrder).sort((a, b) => a - b);
     const mid = pool[Math.floor(pool.length / 2)] ?? 20;
     const opts = [...new Set([mid, mid + 10, Math.max(10, mid - 10)])].filter((n) => n >= 1).slice(0, 3);
-    return opts.map((n) => L(session.lang, `${n} ${draft.satuan}`, `Minimum ${n} ${unitWord(session.lang, draft.satuan)}`));
+    return opts.map((n) => L(session.lang, `Minimal ${n} ${draft.satuan}`, `Minimum ${n} ${unitWord(session.lang, draft.satuan)}`));
   }
   return [];
 }
@@ -2631,7 +2846,7 @@ function handleQuoteTurn(session: ChatSession, store: Store, text: string): bool
     || (session.draftProduct !== null && parseMinOrder(text) !== null);
   if (isProductEdit && !isNewQuote) return false;
   const correction = session.activeContext === 'chat-katering' && !isNewQuote && ((!session.draftProduct && session.quote !== null && session.quote.status !== 'approved') || session.pendingQuote !== null)
-    && (parseDay(text) !== null || /^\s*(?:(?:ubah|ganti|change)\s+(?:jadi|to)\s+)?\d{1,6}\s*(kotak|box|boxes|porsi|portions|paket|packages|pax|cup|cups|orang|people)?\s*$/i.test(text));
+    && (parseDay(text) !== null || /^\s*(?:(?:ubah|ganti|change|pesan|order|pilih|choose)\s+(?:jadi|to)?\s*)?\d{1,6}\s*(kotak|box|boxes|porsi|portions|paket|packages|pax|cup|cups|orang|people)?\s*$/i.test(text));
   if (isCreateIntent(text) && !isNewQuote) return false;
   const pickingItem = session.activeContext === 'chat-katering' && session.pendingQuote?.itemId === null;
   if (!isNewQuote && !correction && !pickingItem) return false;
@@ -2651,12 +2866,12 @@ function handleQuoteTurn(session: ChatSession, store: Store, text: string): bool
     pushAssistant(session, L(session.lang,
       matches.length ? `Ada ${matches.length} menu yang cocok di katalog contoh. Pilih satu yang dimaksud pelanggan:` : 'Menu mana yang dimaksud pelanggan? Pilih dari katalog atau ketik nama menunya.',
       matches.length ? `${matches.length} items match in the sample catalog. Which one did the customer mean?` : 'Which item did the customer mean? Pick one from the catalog or type its name.'));
-    chips(session, (matches.length ? matches : session.catalog).slice(0, 3).map(item => `“${item.nama}”`));
+    chips(session, (matches.length ? matches : session.catalog).slice(0, 3).map(item => L(session.lang, `Pilih “${item.nama}”`, `Choose “${item.nama}”`)));
     return true;
   }
   if (qty === null) {
     session.pendingQuote = { itemId: resolvedItem.id, qty: null, day };
-    chips(session, validQtyOptions(session, resolvedItem).map((n) => L(session.lang, `${n} ${unitWord(session.lang, resolvedItem.satuan)}`, `${n} ${unitWord(session.lang, resolvedItem.satuan)}`)));
+    chips(session, validQtyOptions(session, resolvedItem).map((n) => L(session.lang, `Pesan ${n} ${unitWord(session.lang, resolvedItem.satuan)}`, `Order ${n} ${unitWord(session.lang, resolvedItem.satuan)}`)));
     pushAssistant(session, L(session.lang,
       `Siap. Menunya ${resolvedItem.nama} — ${formatRupiah(resolvedItem.harga)} per ${unitWord(session.lang, resolvedItem.satuan)}, minimum ${resolvedItem.minOrder} ${unitWord(session.lang, resolvedItem.satuan)}. Pelanggan pesan berapa ${unitWord(session.lang, resolvedItem.satuan)}?`,
       `Got it. The item is ${resolvedItem.nama} — ${formatRupiah(resolvedItem.harga)} each, minimum ${resolvedItem.minOrder} ${unitWord(session.lang, resolvedItem.satuan)}. How many ${unitWord(session.lang, resolvedItem.satuan)} does the customer want?`));
@@ -2664,7 +2879,7 @@ function handleQuoteTurn(session: ChatSession, store: Store, text: string): bool
   }
   if (day === null) {
     session.pendingQuote = { itemId: resolvedItem.id, qty, day: null };
-    chips(session, validDayOptions(session, Math.max(qty, resolvedItem.minOrder)).map(x => locDay(session.lang, x.day)));
+    chips(session, validDayOptions(session, Math.max(qty, resolvedItem.minOrder)).map(x => L(session.lang, `Untuk hari ${x.day}`, `For ${locDay('en', x.day)}`)));
     pushAssistant(session, L(session.lang,
       `Untuk hari apa ${qty} ${unitWord(session.lang, resolvedItem.satuan)} ${resolvedItem.nama} ini? Sisa dapur contoh: ${productionText(session)}.`,
       `For which day are these ${qty} ${unitWord(session.lang, resolvedItem.satuan)} of ${resolvedItem.nama}? Sample kitchen capacity left: ${productionText(session)}.`));
@@ -2867,7 +3082,18 @@ function handleCatalogQuery(session: ChatSession, store: Store, text: string): b
       `Saya menemukan ${items.length} menu:\n${shown}\nMau saya hitungkan rincian harganya? Stok bahan dan sisa dapur ikut saya cek.`,
       `This session catalog has ${items.length} match(es):\n${shown}\nThe full catalog is in the “Catalog” panel. Want a price breakdown for one of them? I will check ingredient stock and kitchen capacity too.`), trace);
   }
-  chips(session, items.slice(0, 3).map(item => L(session.lang, `Hitung rincian harga “${item.name}”`, `Price breakdown for “${item.name}”`)));
+  if (items.length === 0) {
+    chips(session, [
+      L(session.lang, 'Lihat semua menu katalog', 'View all catalog items'),
+      L(session.lang, 'Cek stok bahan katering', 'Check catering stock'),
+      L(session.lang, 'Cek kapasitas dapur', 'Check kitchen capacity'),
+    ]);
+  } else {
+    const catChips = items.slice(0, 2).map(item => L(session.lang, `Hitung rincian harga “${item.name}”`, `Price breakdown for “${item.name}”`));
+    catChips.push(L(session.lang, 'Cek stok bahan katering', 'Check catering stock'));
+    if (catChips.length < 3) catChips.push(L(session.lang, 'Cek kapasitas dapur', 'Check kitchen capacity'));
+    chips(session, catChips.slice(0, 3));
+  }
   return true;
 }
 
@@ -2954,7 +3180,7 @@ export function processChatTurnDeterministic(reg: ChatSessions, store: Store, se
     const mentionedW = salW ? [...new Set(salW.schedule.map((s) => s.staff))].filter((s) => new RegExp(`\\b${s.toLowerCase()}\\b`).test(lower)) : [];
     if (mentionedW.length > 1) {
       pushAssistant(session, L(session.lang, `Staf mana yang dimaksud? Sebutkan satu nama: ${mentionedW.join(', ')}.`, `Which staff member do you mean? Name one: ${mentionedW.join(', ')}.`));
-      chips(session, mentionedW);
+      chips(session, mentionedW.map((s) => L(session.lang, `Cek jadwal ${s}`, `Check ${s} schedule`)));
       return session;
     }
     const otherStaff = mentionedW.find((s) => s.toLowerCase() !== staffW.toLowerCase());
@@ -2970,7 +3196,7 @@ export function processChatTurnDeterministic(reg: ChatSessions, store: Store, se
       .replace(/\d{1,2}[.:]\d{2}/g, ' ')
       .replace(new RegExp(`\\b${staffW.toLowerCase()}\\b`), ' ')
       .split(/[^a-z]+/).filter(Boolean)
-      .filter((w) => !Object.prototype.hasOwnProperty.call(DAY_ALIASES, w) && !['untuk', 'hari', 'jam', 'pukul', 'at', 'on', 'pilih', 'choose', 'dan'].includes(w));
+      .filter((w) => !Object.prototype.hasOwnProperty.call(DAY_ALIASES, w) && !['untuk', 'hari', 'jam', 'pukul', 'at', 'on', 'pilih', 'choose', 'dan', 'cek', 'check', 'jadwal', 'schedule'].includes(w));
     if (restW.length === 0) {
       if (dayW) {
         if (clockW && !clockW.valid) { salonInvalidTimeReply(session, staffW, dayW, clockW.raw); return session; }
@@ -2984,13 +3210,13 @@ export function processChatTurnDeterministic(reg: ChatSessions, store: Store, se
       }
     }
   }
-  if (salon && !session.pendingApproval && session.salonPending?.options.length) {
+  if (salonActive && !session.pendingApproval && session.salonPending?.options.length) {
     // Kata apa pun sebelum jam tidak boleh diam-diam memilih slot staf lama: staf lain menang, ambigu ditanyakan.
     const salP = salonDataset();
     const mentionedP = salP ? [...new Set(salP.schedule.map((s) => s.staff))].filter((s) => new RegExp(`\\b${s.toLowerCase()}\\b`).test(lower)) : [];
     if (mentionedP.length > 1) {
       pushAssistant(session, L(session.lang, `Staf mana yang dimaksud? Sebutkan satu nama: ${mentionedP.join(', ')}.`, `Which staff member do you mean? Name one: ${mentionedP.join(', ')}.`));
-      chips(session, mentionedP);
+      chips(session, mentionedP.map((s) => L(session.lang, `Cek jadwal ${s}`, `Check ${s} schedule`)));
       return session;
     }
     const otherP = mentionedP.find((s) => s.toLowerCase() !== session.salonPending!.staff.toLowerCase());
@@ -3007,7 +3233,7 @@ export function processChatTurnDeterministic(reg: ChatSessions, store: Store, se
       pushAssistant(session, L(session.lang,
         `“${clockP.raw}” bukan jam yang valid — menitnya harus 00–59. Pilih salah satu slot kosong: ${opts.map((o) => o.label).join(', ')}.`,
         `“${clockP.raw}” is not a valid time — minutes must be 00–59. Choose one of the free slots: ${opts.map((o) => o.label).join(', ')}.`));
-      chips(session, opts.map((o) => formatTimeMin(parseTimeMinRaw(o.label))));
+      chips(session, opts.map((o) => L(session.lang, `Pilih ${locDay(session.lang, o.label)}`, `Choose ${locDay(session.lang, o.label)}`)));
       return session;
     }
     const time = clockP?.minutes ?? -1;
@@ -3020,7 +3246,7 @@ export function processChatTurnDeterministic(reg: ChatSessions, store: Store, se
   }
 
   // Tiket kurir dari teks: nomor eksplisit menang atas pesanan terakhir; tanpa nomor hanya bila pesanan terakhir terlambat.
-  if (/\btiket\b/i.test(text) && /\b(buat|buatkan|create|siapkan|buka|open)\b/i.test(text)) {
+  if (/\b(tiket|ticket)\b/i.test(text) && /\b(buat|buatkan|create|siapkan|buka|open)\b/i.test(text)) {
     const explicitId = text.match(/#?\s*(\d{3,6})/)?.[1];
     if (session.activeContext === 'keluhan-toko-online' || session.activeContext === 'all' || explicitId) {
       if (explicitId) prepareTokoTicket(session, explicitId);
@@ -3055,7 +3281,7 @@ export function processChatTurnDeterministic(reg: ChatSessions, store: Store, se
   }
 
   if (handleOrderTurn(session, store, text)) return session;
-  if ((/\b(terlambat|telat|late|delayed)\b/.test(lower) && /\b(pesanan|order|paket|mana|apa|daftar|list|cek|lihat|check|view|tampilkan)\b/.test(lower) && !/ulasan|review/.test(lower))
+  if ((/\b(terlambat|telat|late|delayed)\b/.test(lower) && /\b(pesanan|orders?|paket|mana|apa|daftar|list|cek|lihat|check|view|tampilkan)\b/.test(lower) && !/ulasan|review/.test(lower))
     || (tokoActiveCtx && /\b(pesanan|order|keluhan|masalah|hari ini|today|overview)\b/.test(lower) && !/#?\d{3,6}/.test(text)
       && !/\b(ulasan|review|bintang|rating|cabang|jadwal|slot|salon|reservasi|booking|menu|katalog|catalog|stok|dapur|produksi|tagihan|pemasok|supplier|invoice|po|cuti|reimburse|lembur|kasbon|panduan|sop|hrd|hr)\b/.test(lower))) {
     session.offeredActions.set('toko:late-list', 'keluhan-toko-online');
@@ -3086,7 +3312,7 @@ export function processChatTurnDeterministic(reg: ChatSessions, store: Store, se
           pushAssistant(session, L(session.lang,
             `Balasan untuk cabang mana? Sebutkan cabangnya${top ? `, misalnya “${top.name}”` : ''}, lalu saya buatkan drafnya.`,
             `A reply for which branch? Name the branch${top ? `, for example “${top.name}”` : ''}, and I will draft it.`));
-          if (ulaR) chips(session, branchStats(ulaR).slice(0, 3).map((b) => b.name));
+          if (ulaR) chips(session, ulasanContextualChips(session, 'reply'));
         }
       }
       return session;
@@ -3184,8 +3410,8 @@ export function processChatTurnDeterministic(reg: ChatSessions, store: Store, se
     session.tokoLastOrderId = null;
     session.tokoLastDelayed = false;
     session.tokoAwaitingNumber = true;
-    session.suggestionsManual = false;
     pushAssistant(session, L(session.lang, 'Berapa nomor pesanannya? Anda juga bisa memilih pesanan dari daftar.', 'Which order number? You can also select an order from the list.'));
+    chips(session, tokoLateChips(session, true));
     return session;
   }
   if (handleCatalogQuery(session, store, text)) return session;
@@ -3214,8 +3440,17 @@ export function processChatTurnDeterministic(reg: ChatSessions, store: Store, se
   if (bareBranchAttempt) { doUlasanBranch(session, store, text.trim()); return session; }
 
   pushAssistant(session, helpText(session.lang));
-  session.suggestionsManual = false;
-  session.suggestions = [];
+  if (session.pendingApproval) {
+    session.suggestionsManual = false;
+    session.suggestions = [];
+  } else {
+    const contextual = computeContextualSuggestions(session);
+    if (contextual.length > 0) chips(session, contextual);
+    else {
+      session.suggestionsManual = false;
+      session.suggestions = [];
+    }
+  }
   return session;
 }
 
@@ -3380,7 +3615,19 @@ export async function processChatTurn(
     }
   }
 
-  const aiText = await generateGroundedReply({
+  const allowAiSuggestions =
+    !session.pendingApproval &&
+    !(session.activeContext === 'chat-katering' && (
+      session.draftProduct ||
+      session.pendingQuote ||
+      (session.quote && session.quote.status !== 'approved')
+    )) &&
+    !(session.activeContext === 'reservasi-salon' && (
+      Boolean(session.salonPending?.options.length) ||
+      Boolean(session.waitingForStaffDay)
+    ));
+
+  const aiResult = await generateGroundedTurn({
     env: kuonEnv,
     timeoutMs: opts?.kuonTimeoutMs,
     fetchFn: opts?.fetchFn,
@@ -3395,15 +3642,27 @@ export async function processChatTurn(
       sandboxSummary,
       approvalState,
       recentTurns,
+      requestSuggestions: allowAiSuggestions,
       computed: (session.activeContext === 'chat-katering' || session.activeContext === 'all')
         ? { catalogCount: session.catalog.length, production: session.production, activeContext: session.activeContext }
         : { activeContext: session.activeContext },
     },
   });
-  if (aiText) {
-    msg.text = aiText;
+  if (aiResult) {
+    msg.text = aiResult.text;
     msg.aiReply = true;
     session.engine = 'kuon-1';
+    if (allowAiSuggestions && aiResult.suggestions.length >= 2) {
+      const draftLeakName = session.activeContext !== 'chat-katering' && session.draftProduct?.nama
+        ? session.draftProduct.nama.toLowerCase()
+        : null;
+      const filteredSuggestions = draftLeakName
+        ? aiResult.suggestions.filter((s) => !s.toLowerCase().includes(draftLeakName))
+        : aiResult.suggestions;
+      if (filteredSuggestions.length >= 2) {
+        chips(session, filteredSuggestions);
+      }
+    }
   }
   return session;
 }
@@ -3435,7 +3694,7 @@ function salonInvalidTimeReply(session: ChatSession, staff: string, day: string 
   pushAssistant(session, L(session.lang,
     `“${raw}” bukan jam yang valid untuk ${staff}${day ? ` hari ${day}` : ''} — menitnya harus 00–59. Balas dengan jam yang benar${example ? `, misalnya “${example}”` : ''}.`,
     `“${raw}” is not a valid time for ${staff}${day ? ` on ${locDay('en', day)}` : ''} — minutes must be 00–59. Reply with a valid time${example ? `, for example “${example}”` : ''}.`));
-  if (example) chips(session, [example]);
+  if (free) chips(session, [L(session.lang, `Pilih ${free.hari} ${formatTimeMin(free.startMin)}`, `Choose ${locDay('en', free.hari)} ${formatTimeMin(free.startMin)}`)]);
 }
 
 function handleSalonIntent(session: ChatSession, store: Store, text: string, staff: string, jamMin: number | null): boolean {
@@ -3450,11 +3709,21 @@ function handleSalonIntent(session: ChatSession, store: Store, text: string, sta
   if (!day) {
     session.salonPending = null;
     session.waitingForStaffDay = staff;
+    const allConflicts = unresolvedSalonConflictRequests(session, sal);
+    const conflictDays = allConflicts
+      .filter((r) => r.staf.toLowerCase() === staff.toLowerCase())
+      .map((r) => ({ day: r.hari, jamMin: r.jamMin }));
     const days = [...new Set(sal.schedule.filter((s) => s.staff === staff).map((s) => s.hari))];
+    const orderedDays = [...new Set([...conflictDays.map((c) => c.day), ...days])];
     pushAssistant(session, L(session.lang,
       `Jadwal ${staff} hari apa? Sebutkan harinya — misalnya “Cek jadwal ${staff} untuk Sabtu”. Hari yang ada di jadwal contoh: ${days.join(', ')}.`,
       `Which day for ${staff}? Name the day — for example “Can I book ${staff} on Saturday?”. Days in the sample schedule: ${days.map((d) => locDay('en', d)).join(', ')}.`));
-    chips(session, days.slice(0, 3).map((d) => d));
+    chips(session, orderedDays.slice(0, 3).map((d) => {
+      const conf = conflictDays.find((c) => c.day === d);
+      return conf
+        ? L(session.lang, `Cek jadwal ${staff} ${d} ${formatTimeMin(conf.jamMin)}`, `Check ${staff} ${locDay('en', d)} ${formatTimeMin(conf.jamMin)}`)
+        : L(session.lang, `Cek jadwal ${staff} ${d}`, `Check ${staff} ${locDay('en', d)}`);
+    }));
     session.lastIntentKind = 'salon';
     return true;
   }
@@ -3473,7 +3742,7 @@ function handleSalonIntent(session: ChatSession, store: Store, text: string, sta
     pushAssistant(session, L(session.lang,
       `Pukul berapa untuk ${staff} hari ${day}? Slot kosong terdekat: ${free.map((s) => slotLabel(s)).join(', ') || '(tidak ada)'}.${free.length ? ` Balas dengan jamnya${example ? `, misalnya “${example}”` : ''}.` : ''}`,
       `What time for ${staff} on ${locDay('en', day)}? Nearest free slots: ${free.map((s) => locDay('en', slotLabel(s))).join(', ') || '(none)'}.${free.length ? ` Reply with the time${example ? `, for example “${example}”` : ''}.` : ''}`));
-    if (free.length) chips(session, free.map((s) => formatTimeMin(s.startMin)));
+    if (free.length) chips(session, free.map((s) => L(session.lang, `Pilih ${day} ${formatTimeMin(s.startMin)}`, `Choose ${locDay('en', day)} ${formatTimeMin(s.startMin)}`)));
     return true;
   }
   const req = sal.requests.find((r) => r.staf.toLowerCase() === staff.toLowerCase() && r.hari.toLowerCase() === day.toLowerCase() && r.jamMin === jamMin);
