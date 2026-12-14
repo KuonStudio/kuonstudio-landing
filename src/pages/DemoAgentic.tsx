@@ -42,7 +42,7 @@ function LangSwitch() {
           type="button"
           onClick={() => setLang(l)}
           aria-pressed={lang === l}
-          className={`inline-flex min-h-[44px] min-w-[2.5rem] items-center justify-center rounded-full px-2.5 py-1.5 uppercase transition-colors ${lang === l ? 'bg-[#0f172a] text-[#f8fafc]' : 'text-[#0f172a]/80 hover:text-[#0f766e]'}`}
+          className={`inline-flex min-h-[34px] min-w-[2.2rem] items-center justify-center rounded-full px-2 py-1 uppercase transition-colors sm:min-h-[38px] sm:min-w-[2.4rem] ${lang === l ? 'bg-[#0f172a] text-[#f8fafc]' : 'text-[#0f172a]/80 hover:text-[#0f766e]'}`}
         >
           {l}
         </button>
@@ -82,10 +82,10 @@ const DemoAgentic = () => {
       </a>
 
       <header className="sticky top-0 z-50 border-b border-[#e7e2d9] bg-[#f8fafc]/95 backdrop-blur">
-        <div className="mx-auto flex h-[52px] w-full max-w-[1440px] items-center justify-between gap-2 px-3 sm:h-14 sm:gap-3 sm:px-5">
-          <Link to="/" className="flex min-h-[44px] min-w-0 items-center gap-2 font-display text-sm font-bold tracking-tight text-[#0f172a] sm:text-base">
-            <span className="truncate">Kuon Studio</span>
-            <span className="shrink-0 whitespace-nowrap rounded-full bg-[#0f766e] px-1.5 py-0.5 text-sm font-bold leading-none text-white sm:px-2 sm:text-sm">
+        <div className="mx-auto flex h-[50px] w-full max-w-[1520px] items-center justify-between gap-2 px-3 sm:h-12 sm:gap-3 sm:px-4">
+          <Link to="/" className="flex min-h-[40px] min-w-0 items-center gap-2 font-display text-sm font-bold tracking-tight text-[#0f172a] sm:text-base">
+            <span className="whitespace-nowrap">Kuon Studio</span>
+            <span className="shrink-0 whitespace-nowrap rounded-full bg-[#0f766e] px-2 py-0.5 text-sm font-bold leading-none text-white">
               Agentic Flow
             </span>
           </Link>
@@ -96,10 +96,9 @@ const DemoAgentic = () => {
             <a href="/#contact" className="hidden font-display text-sm font-semibold text-[#0f172a]/80 transition-colors hover:text-[#0f766e] sm:inline">
               {c.contact}
             </a>
-            <button type="button" onClick={showOtherCases} className="inline-flex min-h-[44px] items-center gap-1 font-display text-sm font-semibold text-[#0f766e] underline-offset-2 hover:underline sm:min-h-0 sm:text-sm">
-              <FlaskConical size={15} aria-hidden="true" className="hidden md:inline" />
-              <span className="hidden md:inline">{c.otherTitle}</span>
-              <span className="md:hidden">{lang === 'id' ? 'Kasus lain' : 'More cases'}</span>
+            <button type="button" onClick={showOtherCases} className="hidden items-center gap-1 font-display text-sm font-semibold text-[#0f766e] underline-offset-2 hover:underline md:inline-flex">
+              <FlaskConical size={15} aria-hidden="true" />
+              <span>{c.otherTitle}</span>
             </button>
             <LangSwitch />
           </nav>
@@ -108,8 +107,8 @@ const DemoAgentic = () => {
 
       <main id="main" tabIndex={-1} className="flex min-h-0 flex-1 flex-col">
         <h1 className="sr-only">{c.title}</h1>
-        <section id="demo-workspace" aria-label={c.title} className="h-[calc(100dvh-52px)] w-full min-h-0 sm:h-[calc(100dvh-56px)] sm:min-h-[480px]">
-          <div className="mx-auto h-full w-full max-w-[1440px] px-0 py-0 sm:px-5 sm:py-4">
+        <section id="demo-workspace" aria-label={c.title} className="h-[calc(100dvh-50px)] w-full min-h-0 sm:h-[calc(100dvh-48px)] sm:min-h-[520px]">
+          <div className="mx-auto h-full w-full max-w-[1520px] px-0 py-0 sm:px-3 sm:py-2">
             <AgenticChatWorkspace onShowOtherCases={showOtherCases} />
           </div>
         </section>

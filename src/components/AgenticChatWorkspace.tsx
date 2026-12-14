@@ -204,18 +204,18 @@ const CASE_ICONS: Record<CaseId, LucideIcon> = {
 const ALL_VALID_CASES: readonly CaseId[] = [...BACK_OFFICE_CASES, ...ADMIN_CHAT_CASES];
 
 const CASE_SHORT_LABELS: Record<CaseId, { id: string; en: string }> = {
-  'purchase-request': { id: 'Permintaan Beli (PR)', en: 'Purchase Request (PR)' },
-  'goods-receipt': { id: 'Terima & Kirim (GR/GD)', en: 'Receipt & Dispatch (GR/GD)' },
-  'production-order': { id: 'Produksi Dapur', en: 'Kitchen Production' },
-  'sales-pos': { id: 'Penjualan & Kasir', en: 'Sales & Cashier' },
-  'budget-control': { id: 'Anggaran Bulanan', en: 'Monthly Budget' },
-  'fixed-assets': { id: 'Aset & Peralatan', en: 'Assets & Equipment' },
-  'pengadaan-restoran': { id: 'Cek Tagihan', en: 'Check supplier bill' },
-  'tutup-buku-gl': { id: 'Pembukuan Bulanan', en: 'Tidy the books' },
-  'food-cost-fnb': { id: 'Bahan Baku & Stok', en: 'Check wasted ingredients' },
-  'evaluasi-rfq': { id: 'Bandingkan Penawaran', en: 'Compare offers' },
-  'ulasan-kedai-kopi': { id: 'Ulasan Cabang', en: 'Read reviews' },
-  'tanya-sdm': { id: 'Aturan Kerja', en: 'Ask work rules' },
+  'purchase-request': { id: 'Minta Beli (PR)', en: 'Purchase Req' },
+  'goods-receipt': { id: 'Terima / Kirim', en: 'Goods Receipt' },
+  'production-order': { id: 'Produksi Dapur', en: 'Kitchen Prod.' },
+  'sales-pos': { id: 'Kasir & Omzet', en: 'Sales & Cash' },
+  'budget-control': { id: 'Anggaran', en: 'Budget' },
+  'fixed-assets': { id: 'Aset & Alat', en: 'Assets' },
+  'pengadaan-restoran': { id: 'Cek Tagihan', en: 'Supplier Bill' },
+  'tutup-buku-gl': { id: 'Pembukuan', en: 'Month-End' },
+  'food-cost-fnb': { id: 'Bahan & Stok', en: 'Food Cost' },
+  'evaluasi-rfq': { id: 'Penawaran', en: 'Offers (RFQ)' },
+  'ulasan-kedai-kopi': { id: 'Ulasan Cabang', en: 'Reviews' },
+  'tanya-sdm': { id: 'Aturan Kerja', en: 'Work Rules' },
   'chat-katering': { id: 'Katering', en: 'Catering' },
   'keluhan-toko-online': { id: 'Toko online', en: 'Online store' },
   'reservasi-salon': { id: 'Salon', en: 'Salon' },
@@ -1227,172 +1227,228 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
     .map((id) => state?.cases?.find((cs) => cs.id === id))
     .filter((cs): cs is NonNullable<typeof cs> => Boolean(cs));
   const auditCount = state?.auditLog?.length ?? 0;
+  const erpGroups: Array<{ heading: Record<'id' | 'en', string>; ids: CaseId[] }> = [
+    { heading: { id: 'Pembelian', en: 'Purchasing' }, ids: ['purchase-request', 'evaluasi-rfq', 'pengadaan-restoran'] },
+    { heading: { id: 'Gudang & Produksi', en: 'Warehouse & Production' }, ids: ['goods-receipt', 'production-order', 'food-cost-fnb'] },
+    { heading: { id: 'Penjualan & Keuangan', en: 'Sales & Finance' }, ids: ['sales-pos', 'tutup-buku-gl', 'budget-control', 'fixed-assets'] },
+    { heading: { id: 'Operasional & Tim', en: 'Operations & Team' }, ids: ['ulasan-kedai-kopi', 'tanya-sdm'] },
+  ];
+  const isErp = workspaceMode === 'back-office';
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-none border-x-0 border-t-0 border-b border-[#e7e2d9] bg-white shadow-none sm:rounded-3xl sm:border sm:shadow-[0_16px_48px_rgba(15,23,42,0.08)]" data-testid="chat-workspace">
-      {/* Toolbar Dual-Mode Workspace (Back-Office & Dokumen vs Admin Chat & CS) */}
-      <div className="border-b border-[#e7e2d9] bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#eef2f7] px-3 py-2 sm:px-4">
-          <div className="inline-flex min-w-0 rounded-full border border-[#e7e2d9] bg-[#fbfaf7] p-0.5" role="tablist" aria-label={lang === 'id' ? 'Mode ruang kerja' : 'Workspace mode'}>
+    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-none border-x-0 border-t-0 border-b border-[#e7e2d9] bg-white shadow-none sm:rounded-2xl sm:border sm:shadow-[0_12px_36px_rgba(15,23,42,0.07)]" data-testid="chat-workspace">
+      {/* Satu bar utama terpadu: identitas ERP + mode switcher + Riwayat + Reset + toggle Kuon */}
+      <div
+        className={`flex flex-wrap items-center justify-between gap-2 border-b px-3 py-1.5 sm:px-4 ${isErp ? 'border-[#0f766e]/60 bg-[#0f172a] text-white' : 'border-[#e7e2d9] bg-white text-[#0f172a]'}`}
+        data-testid={isErp ? 'erp-app-header' : 'chat-app-header'}
+      >
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          {isErp && (
+            <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-bold tracking-tight text-white sm:text-base">
+              <Building2 size={15} className="text-teal-300" aria-hidden="true" />
+              <span className="sm:hidden">Nusa Rasa</span>
+              <span className="hidden sm:inline">Nusa Rasa ERP</span>
+            </span>
+          )}
+          <div
+            className={`inline-flex shrink-0 rounded-full p-0.5 ${isErp ? 'bg-white/10' : 'border border-[#e7e2d9] bg-[#fbfaf7]'}`}
+            role="tablist"
+            aria-label={lang === 'id' ? 'Mode ruang kerja' : 'Workspace mode'}
+          >
             <button
               type="button"
               role="tab"
-              aria-selected={workspaceMode === 'back-office'}
+              aria-selected={isErp}
               data-testid="mode-back-office"
               disabled={busy}
               onClick={() => switchMode('back-office')}
-              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold transition-colors disabled:opacity-50 ${workspaceMode === 'back-office' ? 'bg-[#0f172a] text-white shadow-sm' : 'text-[#0f172a]/80 hover:text-[#0f766e]'}`}
+              className={`inline-flex min-h-[34px] items-center gap-1 rounded-full px-2.5 py-1 text-sm font-bold transition-colors disabled:opacity-50 sm:min-h-[36px] sm:gap-1.5 sm:px-3 ${isErp ? 'bg-white text-[#0f172a] shadow-sm' : 'text-[#0f172a]/80 hover:text-[#0f766e]'}`}
             >
-              <Building2 size={13} aria-hidden="true" />
-              <span>{lang === 'id' ? 'Sistem ERP Perusahaan' : 'Company ERP System'}</span>
-              <span className={`rounded-full px-1.5 py-0.5 text-sm leading-none ${workspaceMode === 'back-office' ? 'bg-white/20 text-white' : 'bg-[#e7e2d9] text-[#0f172a]/80'}`}>
+              <span>ERP</span>
+              <span className={`hidden rounded-full px-1.5 py-0.5 text-sm leading-none sm:inline ${isErp ? 'bg-[#0f172a]/10 text-[#0f172a]' : 'bg-[#e7e2d9] text-[#0f172a]/80'}`}>
                 {BACK_OFFICE_CASES.length}
               </span>
             </button>
             <button
               type="button"
               role="tab"
-              aria-selected={workspaceMode === 'admin-chat'}
+              aria-selected={!isErp}
               data-testid="mode-admin-chat"
               disabled={busy}
               onClick={() => switchMode('admin-chat')}
-              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold transition-colors disabled:opacity-50 ${workspaceMode === 'admin-chat' ? 'bg-[#0f172a] text-white shadow-sm' : 'text-[#0f172a]/80 hover:text-[#0f766e]'}`}
+              className={`inline-flex min-h-[34px] items-center gap-1 rounded-full px-2.5 py-1 text-sm font-bold transition-colors disabled:opacity-50 sm:min-h-[36px] sm:gap-1.5 sm:px-3 ${!isErp ? 'bg-[#0f172a] text-white shadow-sm' : 'text-white/80 hover:text-white'}`}
             >
-              <MessageSquare size={13} aria-hidden="true" />
-              <span>{lang === 'id' ? 'Chat pelanggan' : 'Customer chat'}</span>
-              <span className={`rounded-full px-1.5 py-0.5 text-sm leading-none ${workspaceMode === 'admin-chat' ? 'bg-white/20 text-white' : 'bg-[#e7e2d9] text-[#0f172a]/80'}`}>
+              <span>Chat</span>
+              <span className={`hidden rounded-full px-1.5 py-0.5 text-sm leading-none sm:inline ${!isErp ? 'bg-white/20 text-white' : 'bg-white/15 text-white'}`}>
                 {ADMIN_CHAT_CASES.length}
               </span>
             </button>
           </div>
-
-          <div className="flex shrink-0 items-center gap-1.5">
-            <button
-              type="button"
-              data-testid="toolbar-upload-csv"
-              onClick={onShowOtherCases}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#d8dee9] bg-white px-3 py-1 text-sm font-bold text-[#0f766e] transition-colors hover:border-[#0f766e] hover:bg-teal-50"
-            >
-              <Upload size={13} aria-hidden="true" />
-              <span className="hidden sm:inline">{lang === 'id' ? 'Pakai file sendiri' : 'Use your own file'}</span>
-              <span className="sm:hidden">{lang === 'id' ? 'Pakai file' : 'Own file'}</span>
-            </button>
-            {confirmReset ? (
-              <span className="flex shrink-0 items-center gap-1 text-sm font-bold">
-                <button type="button" data-testid="reset-confirm-button" onClick={onReset} disabled={busy} className="inline-flex min-h-[44px] items-center rounded-full bg-red-700 px-2.5 py-1 text-white disabled:opacity-50">{c.yes}</button>
-                <button type="button" onClick={() => setConfirmReset(false)} className="inline-flex min-h-[44px] items-center rounded-full border border-[#cbd5e1] bg-white px-2.5 py-1 text-[#0f172a]">{c.no}</button>
-              </span>
-            ) : (
-              <button type="button" aria-label={c.reset} data-testid="chat-reset-button" onClick={() => setConfirmReset(true)} disabled={busy}
-                className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-[#d8dee9] bg-white px-2.5 py-1 text-sm font-bold text-[#0f172a]/80 transition-colors hover:border-[#0f766e] hover:text-[#0f766e] disabled:opacity-50 sm:px-3">
-                <RotateCcw size={13} aria-hidden="true" /> <span className="hidden sm:inline">{c.reset}</span>
-              </button>
-            )}
-          </div>
+          {isErp && (
+            <span className="hidden rounded-full bg-white/10 px-2.5 py-1 text-sm font-semibold text-teal-100 xl:inline-flex">
+              {lang === 'id' ? 'Manajer Operasional · data contoh' : 'Operations Manager · sample data'}
+            </span>
+          )}
         </div>
 
-        <div className={`relative ${workspaceMode === 'back-office' ? 'xl:hidden' : ''}`}>
-          <div className="max-lg:[mask-image:linear-gradient(to_right,black_88%,transparent)] no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto px-3 py-1.5 sm:px-4 lg:flex-wrap lg:overflow-x-visible" data-testid="context-chips" aria-label={lang === 'id' ? 'Pilih kasus bisnis' : 'Choose a business case'}>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {/* Desktop toggle Riwayat keputusan langsung di top bar (menghapus 1 bar ekstra) */}
+          <button
+            type="button"
+            data-testid="canvas-tab-audit"
+            aria-pressed={canvasTab === 'audit'}
+            onClick={() => setCanvasTab((t) => (t === 'audit' ? 'data' : 'audit'))}
+            className={`hidden min-h-[36px] items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold transition-colors lg:inline-flex ${
+              canvasTab === 'audit'
+                ? 'bg-[#0f766e] text-white'
+                : isErp
+                  ? 'bg-white/10 text-white hover:bg-white/20'
+                  : 'border border-[#d8dee9] bg-white text-[#0f172a] hover:border-[#0f766e]'
+            }`}
+          >
+            <History size={14} aria-hidden="true" />
+            <span>{lang === 'id' ? 'Riwayat' : 'History'}</span>
+            <span className={`rounded-full px-1.5 py-0.5 text-sm leading-none ${canvasTab === 'audit' ? 'bg-white/20 text-white' : isErp ? 'bg-white/15 text-teal-100' : 'bg-[#e7e2d9] text-[#0f172a]'}`}>
+              {auditCount}
+            </span>
+          </button>
+
+          {confirmReset ? (
+            <span className="flex shrink-0 items-center gap-1 text-sm font-bold">
+              <button type="button" data-testid="reset-confirm-button" onClick={onReset} disabled={busy} className="inline-flex min-h-[36px] items-center rounded-full bg-red-600 px-3 py-1 text-white disabled:opacity-50">{c.yes}</button>
+              <button type="button" onClick={() => setConfirmReset(false)} className="inline-flex min-h-[36px] items-center rounded-full bg-white px-2.5 py-1 text-[#0f172a]">{c.no}</button>
+            </span>
+          ) : (
+            <button
+              type="button"
+              aria-label={c.reset}
+              title={c.reset}
+              data-testid="chat-reset-button"
+              onClick={() => setConfirmReset(true)}
+              disabled={busy}
+              className={`inline-flex min-h-[36px] shrink-0 items-center justify-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-bold transition-colors disabled:opacity-50 ${
+                isErp
+                  ? 'bg-white/10 text-white/90 hover:bg-white/20'
+                  : 'border border-[#d8dee9] bg-white text-[#0f172a]/80 hover:border-[#0f766e] hover:text-[#0f766e]'
+              }`}
+            >
+              <RotateCcw size={14} aria-hidden="true" />
+              <span className="hidden md:inline">{lang === 'id' ? 'Reset' : 'Reset'}</span>
+            </button>
+          )}
+
+          {isErp && (
+            <button
+              type="button"
+              data-testid="toggle-copilot"
+              aria-pressed={copilotOpen}
+              onClick={() => setCopilotOpen((v) => !v)}
+              className={`hidden min-h-[36px] items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold transition-colors lg:inline-flex ${
+                copilotOpen
+                  ? 'bg-[#0f766e] text-white hover:bg-[#115e59]'
+                  : 'bg-white text-[#0f172a] hover:bg-teal-50'
+              }`}
+            >
+              <span className={`h-2 w-2 rounded-full ${copilotOpen ? 'bg-teal-200' : 'bg-[#0f766e]'}`} aria-hidden="true" />
+              <span data-testid="erp-kuon-active">{copilotOpen ? (lang === 'id' ? 'Kuon aktif' : 'Kuon on') : (lang === 'id' ? 'Buka Kuon' : 'Open Kuon')}</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Pemilih modul ringkas untuk tablet/mobile (<xl) atau 3 kasus Chat */}
+      {isErp ? (
+        <div className="flex items-center gap-2 border-b border-[#e7e2d9] bg-[#fbfaf7] px-3 py-1.5 xl:hidden">
+          <label htmlFor="erp-module-select" className="shrink-0 text-sm font-bold text-[#0f172a]/80">
+            {lang === 'id' ? 'Modul:' : 'Module:'}
+          </label>
+          <select
+            id="erp-module-select"
+            data-testid="erp-module-select"
+            value={context === 'all' ? 'purchase-request' : context}
+            disabled={busy}
+            onChange={(e) => selectContext(e.target.value as CaseId)}
+            className="min-h-[40px] min-w-0 flex-1 rounded-xl border border-[#cbd5e1] bg-white px-3 py-1.5 text-sm font-bold text-[#0f172a]"
+          >
+            {erpGroups.map((group) => (
+              <optgroup key={group.heading.id} label={group.heading[lang]}>
+                {group.ids.map((id) => (
+                  <option key={id} value={id}>{CASE_SHORT_LABELS[id][lang]}</option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </div>
+      ) : (
+        <div className="border-b border-[#e7e2d9] bg-[#fbfaf7] px-3 py-1.5 sm:px-4">
+          <div className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto" data-testid="context-chips" aria-label={lang === 'id' ? 'Pilih kasus chat' : 'Choose a chat case'}>
             {visibleModeCases.map((cs) => {
               const Icon = CASE_ICONS[cs.id];
               const shortLabel = CASE_SHORT_LABELS[cs.id]?.[lang] ?? cs.title[lang];
               return (
                 <button key={cs.id} type="button" data-testid={`context-chip-${cs.id}`} aria-pressed={context === cs.id} onClick={() => selectContext(cs.id)} disabled={busy}
                   aria-label={cs.title[lang]}
-                  className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-sm font-bold transition-colors disabled:opacity-50 ${context === cs.id ? 'bg-[#0f766e] text-white' : 'border border-[#e7e2d9] bg-[#fbfaf7] text-[#0f172a]/80 hover:border-[#0f766e] hover:bg-teal-50 hover:text-[#0f766e]'}`}>
-                  <Icon size={13} aria-hidden="true" />
+                  className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-sm font-bold transition-colors disabled:opacity-50 ${context === cs.id ? 'bg-[#0f766e] text-white' : 'border border-[#e7e2d9] bg-white text-[#0f172a]/80 hover:border-[#0f766e] hover:text-[#0f766e]'}`}>
+                  <Icon size={14} aria-hidden="true" />
                   <span>{shortLabel}</span>
                 </button>
               );
             })}
           </div>
-          <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-white to-transparent lg:hidden" />
-        </div>
-      </div>
-
-      {workspaceMode === 'back-office' && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#0f766e] bg-[#0f172a] px-3 py-2 text-white sm:px-4" data-testid="erp-app-header">
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 text-base font-bold">
-              <Building2 size={17} aria-hidden="true" />
-              <span className="truncate">Nusa Rasa ERP</span>
-            </span>
-            <span className="hidden rounded-full bg-teal-500/25 px-2.5 py-1 text-sm font-bold text-teal-100 sm:inline-flex">
-              {lang === 'id' ? 'Sistem aktif · data contoh' : 'Live system · sample data'}
-            </span>
-            <span className="hidden rounded-full bg-white/15 px-2.5 py-1 text-sm font-bold text-white md:inline-flex">
-              {lang === 'id' ? 'Manajer Operasional' : 'Operations Manager'}
-            </span>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 text-sm font-bold text-teal-100" data-testid="erp-kuon-active">
-              <span className="h-2.5 w-2.5 rounded-full bg-teal-300" aria-hidden="true" />
-              {lang === 'id' ? 'Kuon AI aktif' : 'Kuon AI active'}
-            </span>
-            <button type="button" data-testid="toggle-copilot" aria-pressed={copilotOpen}
-              onClick={() => setCopilotOpen((v) => !v)}
-              className="hidden min-h-[44px] items-center rounded-full bg-white px-3.5 py-1.5 text-sm font-bold text-[#0f172a] transition-colors hover:bg-teal-50 lg:inline-flex">
-              {copilotOpen ? (lang === 'id' ? 'Sembunyikan Kuon' : 'Hide Kuon') : (lang === 'id' ? 'Buka Kuon' : 'Open Kuon')}
-            </button>
-          </div>
         </div>
       )}
 
-      {/* Tab mobile: menyesuaikan mode aktif */}
-      <div className="grid grid-cols-2 border-b border-[#e7e2d9] bg-[#fbfaf7] lg:hidden" role="tablist" aria-label={`${c.chatTab} / ${panelTabLabel}`}>
-        {workspaceMode === 'back-office' ? (
-          <>
-            <button type="button" role="tab" aria-selected={mobileTab === 'catalog'} data-testid="mobile-tab-catalog"
-              onClick={() => setMobileTab('catalog')}
-              className={`inline-flex min-h-[44px] items-center justify-center px-4 py-2 text-sm font-bold ${mobileTab === 'catalog' ? 'bg-white text-[#0f766e] shadow-[inset_0_-2px_0_#0f766e]' : 'text-[#0f172a]/80'}`}>
-              {lang === 'id' ? 'Data & riwayat' : 'Data & history'}
-            </button>
-            <button type="button" role="tab" aria-selected={mobileTab === 'chat'} data-testid="mobile-tab-chat"
-              onClick={() => setMobileTab('chat')}
-              className={`inline-flex min-h-[44px] items-center justify-center px-4 py-2 text-sm font-bold ${mobileTab === 'chat' ? 'bg-white text-[#0f766e] shadow-[inset_0_-2px_0_#0f766e]' : 'text-[#0f172a]/80'}`}>
-              Kuon
-            </button>
-          </>
-        ) : (
-          <>
-            <button type="button" role="tab" aria-selected={mobileTab === 'chat'} data-testid="mobile-tab-chat"
-              onClick={() => setMobileTab('chat')}
-              className={`inline-flex min-h-[44px] items-center justify-center px-4 py-2 text-sm font-bold ${mobileTab === 'chat' ? 'bg-white text-[#0f766e] shadow-[inset_0_-2px_0_#0f766e]' : 'text-[#0f172a]/80'}`}>
-              {c.chatTab}
-            </button>
-            <button type="button" role="tab" aria-selected={mobileTab === 'catalog'} data-testid="mobile-tab-catalog"
-              onClick={() => setMobileTab('catalog')}
-              className={`inline-flex min-h-[44px] items-center justify-center px-4 py-2 text-sm font-bold ${mobileTab === 'catalog' ? 'bg-white text-[#0f766e] shadow-[inset_0_-2px_0_#0f766e]' : 'text-[#0f172a]/80'}`}>
-              {panelTabLabel}
-            </button>
-          </>
-        )}
+      {/* Satu baris tab mobile (<lg): Data | Kuon | Riwayat (tidak ada tab berlapis) */}
+      <div className="grid grid-cols-3 border-b border-[#e7e2d9] bg-white lg:hidden" role="tablist" aria-label="Navigasi tampilan">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobileTab === 'catalog' && canvasTab === 'data'}
+          data-testid="mobile-tab-catalog"
+          onClick={() => { setMobileTab('catalog'); setCanvasTab('data'); }}
+          className={`inline-flex min-h-[42px] items-center justify-center px-2 py-1.5 text-sm font-bold ${mobileTab === 'catalog' && canvasTab === 'data' ? 'text-[#0f766e] shadow-[inset_0_-2px_0_#0f766e]' : 'text-[#0f172a]/75'}`}
+        >
+          {isErp ? (lang === 'id' ? 'Data ERP' : 'ERP Data') : (lang === 'id' ? 'Data' : 'Data')}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobileTab === 'chat'}
+          data-testid="mobile-tab-chat"
+          onClick={() => setMobileTab('chat')}
+          className={`inline-flex min-h-[42px] items-center justify-center px-2 py-1.5 text-sm font-bold ${mobileTab === 'chat' ? 'text-[#0f766e] shadow-[inset_0_-2px_0_#0f766e]' : 'text-[#0f172a]/75'}`}
+        >
+          Kuon
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobileTab === 'catalog' && canvasTab === 'audit'}
+          data-testid="mobile-tab-audit"
+          onClick={() => { setMobileTab('catalog'); setCanvasTab('audit'); }}
+          className={`inline-flex min-h-[42px] items-center justify-center gap-1 px-2 py-1.5 text-sm font-bold ${mobileTab === 'catalog' && canvasTab === 'audit' ? 'text-[#0f766e] shadow-[inset_0_-2px_0_#0f766e]' : 'text-[#0f172a]/75'}`}
+        >
+          <span>{lang === 'id' ? 'Riwayat' : 'History'}</span>
+          <span className="rounded-full bg-[#eef2f7] px-1.5 text-sm leading-none">{auditCount}</span>
+        </button>
       </div>
 
-      <div className={`grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] ${workspaceMode === 'back-office' ? (copilotOpen ? 'lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_430px]' : 'lg:grid-cols-[minmax(0,1fr)]') : 'lg:grid-cols-[430px_minmax(0,1fr)] xl:grid-cols-[470px_minmax(0,1fr)]'}`}>
-        {/* Kolom asisten: di KANAN pada mode Back-Office, di KIRI pada mode Admin Chat */}
+      <div className={`grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] ${isErp ? (copilotOpen ? 'lg:grid-cols-[minmax(0,1fr)_350px] xl:grid-cols-[minmax(0,1fr)_370px]' : 'lg:grid-cols-[minmax(0,1fr)]') : 'lg:grid-cols-[410px_minmax(0,1fr)] xl:grid-cols-[440px_minmax(0,1fr)]'}`}>
+        {/* Kolom asisten: di KANAN pada mode ERP, di KIRI pada mode Chat */}
         <section
-          aria-label={workspaceMode === 'back-office' ? 'Kuon' : c.assistantName}
-          className={`min-h-0 min-w-0 flex-col border-[#e7e2d9] bg-[#fbfaf7] ${workspaceMode === 'back-office' && !copilotOpen ? 'lg:hidden' : 'lg:flex'} ${workspaceMode === 'back-office' ? 'lg:order-2 lg:border-l' : 'lg:order-1 lg:border-r'} ${mobileTab === 'chat' ? 'flex' : 'hidden'}`}
+          aria-label={isErp ? 'Kuon' : c.assistantName}
+          className={`min-h-0 min-w-0 flex-col border-[#e7e2d9] bg-[#fbfaf7] ${isErp && !copilotOpen ? 'lg:hidden' : 'lg:flex'} ${isErp ? 'lg:order-2 lg:border-l' : 'lg:order-1 lg:border-r'} ${mobileTab === 'chat' ? 'flex' : 'hidden'}`}
         >
-          <div className="flex items-center justify-between gap-2 border-b border-[#e7e2d9] bg-white px-3 py-2 sm:px-4 sm:py-2.5">
-            <div className="flex min-w-0 flex-1 items-center gap-2.5">
-              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0f766e] text-white" aria-hidden="true">
-                <Bot size={16} />
+          <div className="flex items-center justify-between gap-2 border-b border-[#e7e2d9] bg-white px-3 py-2 sm:px-3.5">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#0f766e] text-white" aria-hidden="true">
+                <Bot size={15} />
               </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-bold leading-tight text-[#0f172a]">
-                  {workspaceMode === 'back-office' ? 'Kuon' : (state?.contextMeta?.title[lang] ?? c.assistantName)}
-                </p>
-                <p className="truncate text-sm leading-tight text-[#0f172a]/80">
-                  {context === 'all' ? state?.contextMeta?.greeting[lang] : state?.cases?.find(cs => cs.id === context)?.fact[lang]}
-                </p>
-                {workspaceMode === 'back-office' && context !== 'all' && (
-                  <p className="truncate text-sm font-semibold leading-tight text-[#0f766e]" data-testid="copilot-context-badge">
-                    {lang === 'id' ? 'Terhubung ke: Nusa Rasa ERP · ' : 'Connected to: Nusa Rasa ERP · '}{state?.cases?.find(cs => cs.id === context)?.title[lang] ?? CASE_SHORT_LABELS[context as CaseId]?.[lang] ?? context}
-                  </p>
-                )}
-              </div>
+              <p className="min-w-0 truncate text-sm font-bold text-[#0f172a]" data-testid="copilot-context-badge">
+                {isErp
+                  ? `Kuon · ${context !== 'all' ? (CASE_SHORT_LABELS[context as CaseId]?.[lang] ?? context) : 'ERP'}`
+                  : (state?.contextMeta?.title[lang] ?? c.assistantName)}
+              </p>
             </div>
           </div>
 
@@ -1473,23 +1529,18 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
           </form>
         </section>
 
-        {/* Panel data / Panel + Tab Riwayat keputusan */}
+        {/* Panel data ERP / sidebar kiri (xl:) — tanpa sub-bar tambahan */}
         <section
           aria-label={panelTabLabel}
-          className={`min-h-0 min-w-0 flex-col bg-white lg:flex xl:flex-row ${workspaceMode === 'back-office' ? 'lg:order-1' : 'lg:order-2'} ${mobileTab === 'catalog' ? 'flex' : 'hidden'}`}
+          className={`min-h-0 min-w-0 flex-col bg-white lg:flex xl:flex-row ${isErp ? 'lg:order-1' : 'lg:order-2'} ${mobileTab === 'catalog' ? 'flex' : 'hidden'}`}
           data-testid="side-panel"
         >
-          {workspaceMode === 'back-office' && (
-            <nav className="hidden w-[220px] shrink-0 flex-col gap-4 overflow-y-auto border-r border-[#e7e2d9] bg-[#fbfaf7] px-3 py-3 xl:flex" aria-label={lang === 'id' ? 'Modul ERP Nusa Rasa' : 'Nusa Rasa ERP modules'} data-testid="erp-module-sidebar">
-              {([
-                { heading: { id: 'Pembelian', en: 'Purchasing' }, ids: ['purchase-request', 'evaluasi-rfq', 'pengadaan-restoran'] as CaseId[] },
-                { heading: { id: 'Gudang & Produksi', en: 'Warehouse & Production' }, ids: ['goods-receipt', 'production-order', 'food-cost-fnb'] as CaseId[] },
-                { heading: { id: 'Penjualan & Keuangan', en: 'Sales & Finance' }, ids: ['sales-pos', 'tutup-buku-gl', 'budget-control', 'fixed-assets'] as CaseId[] },
-                { heading: { id: 'Operasional & Tim', en: 'Operations & Team' }, ids: ['ulasan-kedai-kopi', 'tanya-sdm'] as CaseId[] },
-              ]).map((group) => (
+          {isErp && (
+            <nav className="hidden w-[198px] shrink-0 flex-col gap-3 overflow-y-auto border-r border-[#e7e2d9] bg-[#fbfaf7] px-2.5 py-2.5 xl:flex" aria-label={lang === 'id' ? 'Modul ERP Nusa Rasa' : 'Nusa Rasa ERP modules'} data-testid="erp-module-sidebar">
+              {erpGroups.map((group) => (
                 <div key={group.heading.id}>
-                  <p className="px-2 text-sm font-bold uppercase tracking-wide text-[#0f172a]/70">{group.heading[lang]}</p>
-                  <div className="mt-1.5 flex flex-col gap-1">
+                  <p className="px-2 text-sm font-bold uppercase tracking-wide text-[#0f172a]/55">{group.heading[lang]}</p>
+                  <div className="mt-1 flex flex-col gap-0.5">
                     {group.ids.map((id) => {
                       const cs = state?.cases?.find((item) => item.id === id);
                       const Icon = CASE_ICONS[id];
@@ -1514,12 +1565,12 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
                                         : undefined;
                       return (
                         <button key={id} type="button" data-testid={`context-chip-${id}`} aria-pressed={context === id} aria-label={cs?.title[lang] ?? CASE_SHORT_LABELS[id][lang]}
-                          onClick={() => selectContext(id)} disabled={busy}
-                          className={`inline-flex min-h-[44px] w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-sm font-bold transition-colors disabled:opacity-50 ${context === id ? 'bg-[#0f766e] text-white' : 'text-[#0f172a]/85 hover:bg-teal-50 hover:text-[#0f766e]'}`}>
-                          <Icon size={16} className="shrink-0" aria-hidden="true" />
-                          <span className="min-w-0 flex-1 break-words">{CASE_SHORT_LABELS[id][lang]}</span>
+                          onClick={() => { setCanvasTab('data'); selectContext(id); }} disabled={busy}
+                          className={`inline-flex min-h-[36px] w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm font-semibold transition-colors disabled:opacity-50 ${context === id ? 'bg-[#0f766e] font-bold text-white' : 'text-[#0f172a]/85 hover:bg-teal-50 hover:text-[#0f766e]'}`}>
+                          <Icon size={15} className="shrink-0" aria-hidden="true" />
+                          <span className="min-w-0 flex-1 truncate">{CASE_SHORT_LABELS[id][lang]}</span>
                           {badge !== undefined && badge > 0 && (
-                            <span className={`shrink-0 rounded-full px-2 py-0.5 text-sm font-bold ${context === id ? 'bg-white/25 text-white' : 'bg-amber-100 text-amber-900'}`}>{badge}</span>
+                            <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-sm font-bold leading-none ${context === id ? 'bg-white/25 text-white' : 'bg-amber-100 text-amber-900'}`}>{badge}</span>
                           )}
                         </button>
                       );
@@ -1530,45 +1581,9 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
             </nav>
           )}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="flex items-center justify-between gap-2 border-b border-[#e7e2d9] bg-[#fbfaf7] px-3 py-1.5 sm:px-5" role="tablist" aria-label={lang === 'id' ? 'Tampilan panel' : 'Panel view'}>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={canvasTab === 'data'}
-                data-testid="canvas-tab-data"
-                onClick={() => setCanvasTab('data')}
-                className={`inline-flex min-h-[44px] items-center rounded-full px-3 py-1 text-sm font-bold transition-colors ${canvasTab === 'data' ? 'bg-white text-[#0f766e] shadow-sm ring-1 ring-[#e7e2d9]' : 'text-[#0f172a]/80 hover:text-[#0f172a]'}`}
-              >
-                {workspaceMode === 'back-office'
-                  ? (lang === 'id' ? 'Data & yang perlu dicek' : 'Data & what to check')
-                  : (lang === 'id' ? 'Data contoh' : 'Sample data')}
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={canvasTab === 'audit'}
-                data-testid="canvas-tab-audit"
-                onClick={() => setCanvasTab('audit')}
-                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold transition-colors ${canvasTab === 'audit' ? 'bg-white text-[#0f766e] shadow-sm ring-1 ring-[#e7e2d9]' : 'text-[#0f172a]/80 hover:text-[#0f172a]'}`}
-              >
-                <History size={12} aria-hidden="true" />
-                <span>{lang === 'id' ? 'Riwayat keputusan' : 'Decision history'}</span>
-                <span className={`rounded-full px-1.5 py-0.5 text-sm leading-none ${auditCount > 0 ? 'bg-teal-100 text-[#0f766e]' : 'bg-[#e7e2d9] text-[#0f172a]/80'}`}>
-                  {auditCount}
-                </span>
-              </button>
-            </div>
-            <span className="hidden text-sm font-medium text-[#0f172a]/80 sm:inline">
-              {workspaceMode === 'back-office'
-                ? (lang === 'id' ? 'Klik baris mana saja untuk minta Kuon mengecek' : 'Click any row to ask Kuon to check it')
-                : (lang === 'id' ? 'Data contoh sesi ini' : 'This session’s sample data')}
-            </span>
-          </div>
-
-          {canvasTab === 'audit'
-            ? <AgenticAuditLogPanel auditLog={state?.auditLog ?? []} lang={lang} />
-            : renderPanel()}
+            {canvasTab === 'audit'
+              ? <AgenticAuditLogPanel auditLog={state?.auditLog ?? []} lang={lang} onBack={() => setCanvasTab('data')} />
+              : renderPanel()}
           </div>
         </section>
       </div>
