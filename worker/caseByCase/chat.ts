@@ -2,14 +2,16 @@ const randomUUID = (): string => crypto.randomUUID();
 import { z } from 'zod';
 import { getTool } from './tools';
 import type { Lang } from './types';
-import { cekStokBahan, formatRupiah, type StockNeed, type Store } from './store';
+import { cekStokBahan, formatRupiah, seedStock, MENU_RECIPES, type StockNeed, type Store } from './store';
 import { formatTimeMin, parseNumberId, slugify, type CatalogRow, type ScenarioDataset } from './datasets';
 import { tryLoadPackDataset } from './packs';
 import {
   datasetAsOf, evaluateSalonRequest, freeSlotsFor, guideMatch, isDeliveredStatus, isLateOrder,
-  keluhanCheck, parseChatRequest, pengadaanCheck, productionForDay,
+  keluhanCheck, parseChatRequest, pengadaanCheck, productionForDay, reviewThemes,
   sdmCheck, slotLabel, ulasanCheck,
 } from './checks';
+import { attachSandboxDb, sandboxDbFor, SQL, type SandboxDB, type SandboxSeed } from './db';
+import { generateGroundedReply, isKuonConfigured, type KuonResponderEnv } from './kuonResponder';
 
 /**
  * Percakapan chat sesi untuk ruang kerja utama /demo-agentic.
@@ -39,6 +41,8 @@ export interface ChatTraceStep {
   tool: string;
   summary: string;
   detail?: unknown;
+  /** Query SQLite sandbox yang benar-benar dijalankan langkah ini. */
+  sql?: string;
 }
 
 export interface ChatMessage {
@@ -48,6 +52,8 @@ export interface ChatMessage {
   text: string;
   ts: string;
   trace?: ChatTraceStep[];
+  /** True bila teks balasan dihasilkan ulang Kuon 1 dari fakta terverifikasi. */
+  aiReply?: boolean;
 }
 
 export interface ProductDraft {
@@ -167,7 +173,8 @@ export interface ChatSessionView {
   welcome?: Record<Lang, { text: string; suggestions: string[] }>;
   sessionId: string;
   lang: Lang;
-  engine: 'rule-based';
+  engine: 'rule-based' | 'kuon-1';
+  dbEngine: 'sqlite' | 'memory';
   shop: { name: string; tagline: Record<Lang, string> };
   catalog: SessionCatalogItem[];
   production: ProductionDayView[];
@@ -251,6 +258,8 @@ export interface ChatSession {
   sdmLastIndex: number | null;
   sdmHandledIndexes: number[];
   lastIntentKind: string | null;
+  /** Engine balasan terakhir sesi ini; kosong = rule-based. */
+  engine?: 'kuon-1' | 'rule-based';
 }
 
 const SESSION_TTL_MS = 2 * 60 * 60 * 1000;
@@ -459,6 +468,80 @@ function baseProductionFromPack(): Record<string, { capacity: number; booked: nu
   return structuredClone(ds.production);
 }
 
+/** Ikat DB sandbox ke objek sesi (runtime saja; tidak ikut snapshot JSON). */
+export function bindSessionSandbox(session: ChatSession, db: SandboxDB | null): void {
+  attachSandboxDb(session, db);
+}
+
+function resolveSandboxDb(session?: ChatSession | null, store?: Store | null): SandboxDB | null {
+  return sandboxDbFor(session, store);
+}
+
+/** Seed sandbox SQLite untuk satu sesi: katalog sesi + pack enam kasus. */
+export function buildSandboxSeed(session: ChatSession): SandboxSeed {
+  const kel = keluhanDataset();
+  const sal = salonDataset();
+  const pen = pengadaanDataset();
+  const ula = ulasanDataset();
+  const sdm = sdmDataset();
+  const orders: SandboxSeed['orders'] = [];
+  if (kel?.kind === 'keluhan') {
+    const asOf = datasetAsOf(kel.orders);
+    for (const o of kel.orders) {
+      const delayedDays = isLateOrder(o, asOf) ? daysLateOf(o.tglJanjiKirim, asOf) : 0;
+      orders.push({
+        orderId: o.orderId, customerName: o.pelanggan, channel: 'toko-online', status: o.statusTerakhir,
+        promisedDate: o.tglJanjiKirim, courier: o.kurir, trackingNo: o.orderId,
+        delayedDays, rawJson: JSON.stringify(o),
+      });
+    }
+  }
+  const bookings: SandboxSeed['bookings'] = [];
+  if (sal) {
+    for (const s of sal.schedule) {
+      if (s.status === 'free') continue;
+      bookings.push({
+        slotId: s.id, staff: s.staff, day: s.hari, timeLabel: slotLabel(s),
+        customer: s.holder || (s.status === 'blocked' ? 'Istirahat' : 'Pelanggan lain'),
+        service: '', status: s.status === 'blocked' ? 'blocked' : 'seed_booked',
+      });
+    }
+  }
+  const stock: SandboxSeed['stock'] = seedStock().map((row) => {
+    const recipe: Record<string, number> = {};
+    for (const [menuId, recs] of Object.entries(MENU_RECIPES)) {
+      const hit = recs.find((r) => r.stockId === row.id);
+      if (hit) recipe[menuId] = hit.perUnit;
+    }
+    return { stockId: row.id, label: row.label, unit: row.unit, available: row.qty, recipeJson: JSON.stringify(recipe) };
+  });
+  return {
+    catalog: session.catalog.map((c) => ({ id: c.id, nama: c.nama, harga: c.harga, minOrder: c.minOrder, satuan: c.satuan, kategori: c.kategori, deskripsi: c.deskripsi, isNew: Boolean(c.isNew) })),
+    stock,
+    production: Object.entries(session.production).map(([day, p]) => ({ day, capacity: p.capacity, booked: p.booked })),
+    orders,
+    bookings,
+    procurement: pen ? [{
+      poId: pen.po.id, supplier: pen.po.supplier, item: pen.po.item, orderedQty: pen.po.qty,
+      receivedQty: pen.sj.qtyDiterima, poPrice: pen.po.hargaSatuan, billedPrice: pen.invoice.hargaSatuan,
+      sjId: pen.sj.id, invoiceId: pen.invoice.id,
+    }] : [],
+    reviews: ula ? ula.reviews.map((r, idx) => ({
+      reviewId: `rev-${idx + 1}`, branch: r.cabang, rating: r.rating, theme: reviewThemes(r.teks).join(','), text: r.teks,
+    })) : [],
+    hrDocs: sdm ? sdm.sections.map((s) => ({ sectionId: s.id, title: s.title, content: s.body })) : [],
+  };
+}
+
+/** Catat aksi yang sudah disetujui manusia ke sandbox_audit_log. Kegagalan DB tidak menggagalkan balasan. */
+function logApprovalAudit(session: ChatSession, store: Store | null, context: string, toolName: string, summary: string): void {
+  const db = resolveSandboxDb(session, store);
+  if (!db) return;
+  try {
+    db.insertAudit(session.id, { context, toolName, sqlPreview: SQL.auditInsert, summary, actor: 'manusia', createdAt: nowIso() });
+  } catch { /* audit adalah jejak tambahan; balasan demo tetap jalan */ }
+}
+
 function welcomeText(lang: Lang): string {
   return lang === 'id'
     ? 'Halo, saya Kuon — asisten admin usaha. Semua di sini data contoh demo, bukan chat sungguhan. Ketuk satu contoh pesan di bawah: Kuon yang mengecek data dan menyiapkan drafnya, Anda cukup memeriksa lalu menyetujui sekali. Tidak ada yang terkirim otomatis.'
@@ -527,6 +610,29 @@ interface ApprovalGrant {
 export class ChatSessions {
   private sessions = new Map<string, ChatSession>();
   private grants = new Map<string, ApprovalGrant>();
+  sandboxDb: SandboxDB | null = null;
+  kuonEnv?: KuonResponderEnv;
+
+  /** Ikat DB sandbox + env Kuon 1 ke registry sesi ini (runtime, tidak dipersistensikan). */
+  attachSandbox(db: SandboxDB | null, kuonEnv?: KuonResponderEnv): void {
+    this.sandboxDb = db;
+    if (kuonEnv) this.kuonEnv = kuonEnv;
+    if (!db) return;
+    for (const s of this.sessions.values()) attachSandboxDb(s, db);
+  }
+
+  seedAllSessions(): void {
+    if (!this.sandboxDb) return;
+    for (const s of this.sessions.values()) this.ensureSessionSeed(s);
+  }
+
+  ensureSessionSeed(session: ChatSession): void {
+    if (!this.sandboxDb) return;
+    attachSandboxDb(session, this.sandboxDb);
+    try {
+      this.sandboxDb.ensureSession(session.id, buildSandboxSeed(session));
+    } catch { /* DB gagal -> sesi tetap jalan dari memori */ }
+  }
 
   sweep(): void {
     const now = Date.now();
@@ -595,6 +701,7 @@ export class ChatSessions {
     });
     finalizeRecommendations(session);
     this.sessions.set(session.id, session);
+    this.ensureSessionSeed(session);
     return session;
   }
 
@@ -603,6 +710,7 @@ export class ChatSessions {
     const s = this.sessions.get(id);
     if (!s) return null;
     s.expiresAt = Date.now() + SESSION_TTL_MS;
+    this.ensureSessionSeed(s);
     return s;
   }
 
@@ -644,9 +752,15 @@ export class ChatSessions {
     s.sdmLastIndex = null;
     s.sdmHandledIndexes = [];
     s.lastIntentKind = null;
+    s.engine = undefined;
     finalizeRecommendations(s);
     for (const [token, g] of this.grants) {
       if (g.sessionId === id) this.grants.delete(token);
+    }
+    if (this.sandboxDb) {
+      try {
+        this.sandboxDb.resetSession(s.id, buildSandboxSeed(s));
+      } catch { /* reset memori tetap berlaku */ }
     }
     return s;
   }
@@ -680,9 +794,10 @@ export class ChatSessions {
       this.sessions.set(s.id, {
         ...s,
         offeredActions: new Map(s.offeredActions ?? []),
-        paused: new Map(s.paused ?? []),
+        paused: new Map(s.paused ?? []) as ChatSession['paused'],
       });
     }
+    this.seedAllSessions();
   }
 
   view(session: ChatSession): ChatSessionView {
@@ -706,7 +821,8 @@ export class ChatSessions {
         en: { text: welcomeText('en'), suggestions: computeRecommendations(session, 'en').map((r) => r.label) },
       } : undefined,
       lang: session.lang,
-      engine: 'rule-based',
+      engine: session.engine ?? 'rule-based',
+      dbEngine: this.sandboxDb || sandboxDbFor(session) ? 'sqlite' : 'memory',
       shop: {
         name: 'Dapur Nusantara',
         tagline: {
@@ -753,9 +869,10 @@ function keluhanDataset(): ScenarioDataset | undefined {
   return tryLoadPackDataset('keluhan-toko-online');
 }
 
-function callReadTool(store: Store, dataset: ScenarioDataset | undefined, name: string, args: Record<string, unknown>): Record<string, unknown> {
+function callReadTool(store: Store, dataset: ScenarioDataset | undefined, name: string, args: Record<string, unknown>, session?: ChatSession): Record<string, unknown> {
   const tool = getTool(name);
-  return tool.handler({ store, run: null, dataset }, args) as Record<string, unknown>;
+  const db = resolveSandboxDb(session, store);
+  return tool.handler({ store, run: null, dataset, sandbox: db, sessionId: session?.id }, args) as Record<string, unknown>;
 }
 
 /* ============ Enam kasus: fakta, panel, rekomendasi, aksi ============ */
@@ -787,10 +904,29 @@ function kateringPackChats(): string[] {
   return ds?.kind === 'katering' ? ds.chats : [];
 }
 
-/** Slot yang sudah dibooking sesi ini dihitung terisi — sesi lain tidak tercemar. */
+/** Slot yang sudah dibooking sesi ini dihitung terisi — sesi lain tidak tercemar. Termasuk baris sandbox_bookings sesi ini. */
 function salonTaken(session: ChatSession): (id: string) => boolean {
   const mine = new Set(session.salonBookings.map((b) => b.slotId));
-  return (id: string) => mine.has(id);
+  const db = resolveSandboxDb(session, null);
+  let dbTaken = new Set<string>();
+  if (db) {
+    try { dbTaken = db.bookedSlotIds(session.id); } catch { dbTaken = new Set<string>(); }
+  }
+  return (id: string) => mine.has(id) || dbTaken.has(id);
+}
+
+/** Ulasan dari sandbox_reviews sesi ini bila DB terikat; selain itu pack lama. */
+function ulasanSource(session: ChatSession): UlasanPack | undefined {
+  const db = resolveSandboxDb(session, null);
+  if (db) {
+    try {
+      const rows = db.listReviews(session.id);
+      if (rows.length > 0) {
+        return { kind: 'ulasan', reviews: rows.map((r) => ({ platform: '', cabang: r.branch, rating: r.rating, teks: r.text, tanggal: '' })) };
+      }
+    } catch { /* jatuh ke pack */ }
+  }
+  return ulasanDataset();
 }
 
 /**
@@ -1212,19 +1348,22 @@ function doCheckOrder(session: ChatSession, store: Store, orderId: string): void
   session.tokoLastOrderId = null;
   session.tokoLastDelayed = false;
   try {
-    const status = callReadTool(store, ds, 'cek_status_order', { orderId });
-    const resi = callReadTool(store, ds, 'cek_resi', { orderId });
+    const status = callReadTool(store, ds, 'cek_status_order', { orderId }, session);
+    const resi = callReadTool(store, ds, 'cek_resi', { orderId }, session);
     if (!session.tokoChecked.includes(orderId)) session.tokoChecked.push(orderId);
     session.tokoLastOrderId = orderId;
     session.tokoLastDelayed = Boolean(status.delayed);
+    const db = resolveSandboxDb(session, store);
     const trace: ChatTraceStep[] = [
       {
         tool: 'cek_status_order',
+        sql: db ? SQL.orderById : undefined,
         summary: L(session.lang, `Di catatan pesanan contoh, #${orderId} ditemukan: ${String(status.item ?? '')} untuk ${String(status.customer ?? '')}, status terakhir “${String(status.rawStatus ?? status.status ?? '')}”.`, `In the sample order notes, #${orderId} was found: ${String(status.item ?? '')} for ${String(status.customer ?? '')}, latest status “${String(status.rawStatus ?? status.status ?? '')}”.`),
         detail: status,
       },
       {
         tool: 'cek_resi',
+        sql: db ? SQL.orderById : undefined,
         summary: L(session.lang, `Catatan terakhir di data contoh: kurir ${String(resi.kurir ?? '-')}, terakhir tercatat di ${String((resi.lastScan as Record<string, unknown>)?.place ?? '-')} (${String((resi.lastScan as Record<string, unknown>)?.when ?? '-')}), janji kirim ${String(resi.eta ?? '-')}${status.delayed ? ' — sudah lewat janji' : ''}. Ini catatan contoh, bukan pelacakan langsung.`, `Latest note in the sample data: courier ${String(resi.kurir ?? '-')}, last recorded in ${String((resi.lastScan as Record<string, unknown>)?.place ?? '-')} (${String((resi.lastScan as Record<string, unknown>)?.when ?? '-')}), promised by ${String(resi.eta ?? '-')}${status.delayed ? ' — past the promise' : ''}. Sample notes, not live tracking.`),
         detail: resi,
       },
@@ -1250,7 +1389,7 @@ function doCheckOrder(session: ChatSession, store: Store, orderId: string): void
     pushAssistant(session, L(session.lang,
       `Saya tidak menemukan #${orderId} di ${orderCount} pesanan contoh. Saya tidak mengarang statusnya — coba nomor lain dari panel Daftar terlambat.`,
       `Order #${orderId} was not found among the ${orderCount} sample orders. I will not invent its status — try another number from the late-orders panel.`), [
-      { tool: 'cek_status_order', summary: L(session.lang, `Pesanan #${orderId} tidak ada di dataset aktif (${orderCount} order).`, `Order #${orderId} is not in the active dataset (${orderCount} orders).`) },
+      { tool: 'cek_status_order', sql: resolveSandboxDb(session, store) ? SQL.orderById : undefined, summary: L(session.lang, `Pesanan #${orderId} tidak ada di dataset aktif (${orderCount} order).`, `Order #${orderId} is not in the active dataset (${orderCount} orders).`) },
     ]);
   }
   session.suggestionsManual = false;
@@ -1302,7 +1441,7 @@ function prepareTokoTicket(session: ChatSession, orderId: string, quiet = false)
 
 /** Siapkan kartu draf balasan ulasan untuk cabang yang sudah tervalidasi ke data contoh. */
 function prepareUlasanResponse(session: ChatSession, branch: string, quiet = false): void {
-  const ula = ulasanDataset();
+  const ula = ulasanSource(session);
   focusCase(session, 'ulasan-kedai-kopi');
   session.lastIntentKind = 'ulasan';
   const canonical = ula ? branchStats(ula).find((b) => b.name.toLowerCase() === branch.toLowerCase())?.name : undefined;
@@ -1373,7 +1512,7 @@ function prepareKateringAsk(session: ChatSession): void {
 }
 
 function doUlasanBranch(session: ChatSession, store: Store, branch: string): void {
-  const ula = ulasanDataset();
+  const ula = ulasanSource(session);
   session.lastIntentKind = 'ulasan';
   focusCase(session, 'ulasan-kedai-kopi');
   session.pendingApproval = null;
@@ -1403,14 +1542,14 @@ function doUlasanBranch(session: ChatSession, store: Store, branch: string): voi
   pushAssistant(session, L(session.lang,
     `Di ${canonical} ada ${scoped.length} ulasan, rata-rata ${check.avgRating.toFixed(1)}. ${check.lowCount} di antaranya bintang 1–2${check.topTheme ? `, dan yang paling sering disebut: ${check.topTheme.label.id.toLowerCase()}` : ''}.\nContoh keluhan:\n${lowSamples || '(tidak ada)'}\n\nPanel samping menampilkan rinciannya.${willDraft ? '\nDraf balasan untuk satu ulasan rendah sudah saya siapkan di kartu bawah — pemilik cukup setujui sekali, lalu tempelkan balasannya di platform ulasan.' : ''}`,
     `${canonical} has ${scoped.length} reviews, average ${check.avgRating.toFixed(1)}. ${check.lowCount} are rated 1–2${check.topTheme ? `, most often about ${check.topTheme.label.en.toLowerCase()}` : ''}.\nSample complaints:\n${lowSamples || '(none)'}\n\nThe side panel lists the full breakdown.${willDraft ? '\nA reply draft for one low review is prepared on the card below — the owner approves once, then pastes the reply on the review platform.' : ''}`), [
-    { tool: 'ringkas_ulasan', summary: L(session.lang, `Menghitung ${scoped.length} ulasan ${canonical} dari data contoh: ${check.lowCount} bintang 1–2, rata-rata ${check.avgRating.toFixed(1)}.`, `Counting ${scoped.length} ${canonical} reviews from the sample data: ${check.lowCount} rated 1–2, average ${check.avgRating.toFixed(1)}.`) },
+    { tool: 'ringkas_ulasan', sql: resolveSandboxDb(session, store) ? SQL.reviewsByBranch : undefined, summary: L(session.lang, `Menghitung ${scoped.length} ulasan ${canonical} dari data contoh: ${check.lowCount} bintang 1–2, rata-rata ${check.avgRating.toFixed(1)}.`, `Counting ${scoped.length} ${canonical} reviews from the sample data: ${check.lowCount} rated 1–2, average ${check.avgRating.toFixed(1)}.`) },
   ]);
   if (willDraft) prepareUlasanResponse(session, canonical, true);
   session.suggestionsManual = false;
 }
 
 function doUlasanSummary(session: ChatSession): void {
-  const ula = ulasanDataset();
+  const ula = ulasanSource(session);
   session.lastIntentKind = 'ulasan';
   focusCase(session, 'ulasan-kedai-kopi');
   session.pendingApproval = null;
@@ -1425,7 +1564,7 @@ function doUlasanSummary(session: ChatSession): void {
   pushAssistant(session, L(session.lang,
     `Dari ${ula.reviews.length} ulasan (rata-rata ${check.avgRating.toFixed(1)}), ${check.lowCount} bintang 1–2. Cabang yang paling perlu dibaca dulu: ${weak ? `${weak.name} (${weak.low} bintang rendah dari ${weak.count} ulasan, rata-rata ${weak.avg.toFixed(1)})` : '-'}${check.topTheme ? `. Keluhan yang paling sering disebut: ${check.topTheme.label.id.toLowerCase()} (${check.topTheme.count})` : ''}.\nSebutkan cabang — misalnya “Tebet” — atau ketuk rekomendasinya: keluhan cabang itu dibuka dan draf balasannya disiapkan sekaligus.`,
     `Of ${ula.reviews.length} reviews (average ${check.avgRating.toFixed(1)}), ${check.lowCount} are rated 1–2. Branch to read first: ${weak ? `${weak.name} (${weak.low} low ratings out of ${weak.count} reviews, average ${weak.avg.toFixed(1)})` : '-'}${check.topTheme ? `. Most-mentioned complaint: ${check.topTheme.label.en.toLowerCase()} (${check.topTheme.count})` : ''}.\nName a branch — for example “Tebet” — or tap its recommendation: that branch's complaints open and a reply draft is prepared at the same time.`), [
-    { tool: 'ringkas_ulasan', summary: L(session.lang, `Menghitung ${ula.reviews.length} ulasan dari data contoh: ${check.lowCount} bintang 1–2.`, `Counting ${ula.reviews.length} sample reviews: ${check.lowCount} rated 1–2.`) },
+    { tool: 'ringkas_ulasan', sql: resolveSandboxDb(session, null) ? SQL.reviewStats : undefined, summary: L(session.lang, `Menghitung ${ula.reviews.length} ulasan dari data contoh: ${check.lowCount} bintang 1–2.`, `Counting ${ula.reviews.length} sample reviews: ${check.lowCount} rated 1–2.`) },
   ]);
   session.suggestionsManual = false;
 }
@@ -1442,9 +1581,11 @@ function doSalonCheck(session: ChatSession, store: Store, req: { staf: string; h
     return;
   }
   const taken = salonTaken(session);
+  const db = resolveSandboxDb(session, store);
   const ev = evaluateSalonRequest(sal, { nama: req.nama, staf: req.staf, hari: req.hari, tanggal: '', jamMin: req.jamMin, durasiMenit: req.durasiMenit, layanan: req.layanan }, taken);
   const trace: ChatTraceStep[] = [{
     tool: 'cek_kalender',
+    sql: db ? SQL.bookedSlotIds : undefined,
     summary: ev.available
       ? L(session.lang, `Di jadwal contoh, ${req.staf} hari ${req.hari} ${formatTimeMin(req.jamMin)} masih kosong.`, `In the sample schedule, ${req.staf} on ${locDay('en', req.hari)} at ${formatTimeMin(req.jamMin)} is still free.`)
       : L(session.lang, `Di jadwal contoh, ${req.staf} hari ${req.hari} ${formatTimeMin(req.jamMin)} sudah terisi${ev.holderLabel ? ` (${ev.holderLabel})` : ''}.`, `In the sample schedule, ${req.staf} on ${locDay('en', req.hari)} at ${formatTimeMin(req.jamMin)} is booked${ev.holderLabel ? ` (${ev.holderLabel})` : ''}.`),
@@ -1474,7 +1615,7 @@ function doSalonCheck(session: ChatSession, store: Store, req: { staf: string; h
   if (!session.salonCheckedKeys.includes(key)) session.salonCheckedKeys.push(key);
   if (options.length) {
     const freeRes = freeSlotsFor(sal, req.staf, req.durasiMenit, { hari: req.hari || undefined, taken, limit: 3 });
-    trace.push({ tool: 'cari_slot_kosong', summary: L(session.lang, `Slot kosong untuk ${req.staf}: ${freeRes.map((s) => slotLabel(s)).join(', ')}.`, `Free slots for ${req.staf}: ${freeRes.map((s) => slotLabel(s)).join(', ')}.`), detail: { slots: freeRes.map((s) => ({ id: s.id, label: slotLabel(s) })) } });
+    trace.push({ tool: 'cari_slot_kosong', sql: db ? SQL.bookedSlotIds : undefined, summary: L(session.lang, `Slot kosong untuk ${req.staf}: ${freeRes.map((s) => slotLabel(s)).join(', ')}.`, `Free slots for ${req.staf}: ${freeRes.map((s) => slotLabel(s)).join(', ')}.`), detail: { slots: freeRes.map((s) => ({ id: s.id, label: slotLabel(s) })) } });
   }
   const exampleTime = options.length ? formatTimeMin(parseTimeMinRaw(options[0].label)) : null;
   pushAssistant(session, L(session.lang,
@@ -1500,7 +1641,7 @@ function doPengadaan(session: ChatSession, store: Store): void {
   session.pengadaanViewed = true;
   const check = pengadaanCheck(pen, session.lang);
   const c = check.calc;
-  const cocok = callReadTool(store, pen, 'cocokkan_dokumen', { docSetId: 'pack' });
+  const cocok = callReadTool(store, pen, 'cocokkan_dokumen', { docSetId: 'pack' }, session);
   const text = c.hasGap
     ? L(session.lang,
       `Halo ${pen.po.supplier}, kami cek tagihan ${pen.invoice.id} untuk ${pen.po.item}:\n• Pesanan ${pen.po.id}: ${pen.po.qty}, diterima ${pen.sj.qtyDiterima} (bukti terima ${pen.sj.id}), kurang ${c.missingQty}\n• Harga di PO ${formatRupiah(pen.po.hargaSatuan)}, di tagihan ${formatRupiah(pen.invoice.hargaSatuan)} — naik ${c.priceVariancePct}% (batas kami 2%)\n• Seharusnya dibayar ${formatRupiah(c.correctAmount)} (${pen.sj.qtyDiterima} × harga PO), tertagih ${formatRupiah(c.billedAmount)} — selisih ${formatRupiah(c.gap)}\nMohon revisi tagihan ${pen.invoice.id} menjadi ${formatRupiah(c.correctAmount)} sebelum kami bayar. Terima kasih.`,
@@ -1519,7 +1660,7 @@ function doPengadaan(session: ChatSession, store: Store): void {
   pushAssistant(session, L(session.lang,
     `${pen.po.item} dari ${pen.po.supplier}: pesan ${pen.po.qty}, diterima ${pen.sj.qtyDiterima} (bukti terima ${pen.sj.id}).\nHarga di PO ${formatRupiah(pen.po.hargaSatuan)}, di tagihan ${formatRupiah(pen.invoice.hargaSatuan)} — naik ${c.priceVariancePct}%, melewati batas 2%.\nSeharusnya dibayar ${formatRupiah(c.correctAmount)}; tertagih ${formatRupiah(c.billedAmount)}. Selisih ${formatRupiah(c.gap)}.\nLangkah admin: minta pemasok revisi tagihan ${pen.invoice.id} sebelum dibayar. Draf pesannya siap di kartu bawah — setujui sekali untuk menyiapkan teksnya disalin/diunduh. Demo tidak membayar atau mengirim apa pun.`,
     `${pen.po.item} from ${pen.po.supplier}: ordered ${pen.po.qty}, received ${pen.sj.qtyDiterima} (delivery proof ${pen.sj.id}).\nPO price ${formatRupiah(pen.po.hargaSatuan)}, billed ${formatRupiah(pen.invoice.hargaSatuan)} — up ${c.priceVariancePct}%, beyond the 2% limit.\nAmount that should be paid: ${formatRupiah(c.correctAmount)}; billed: ${formatRupiah(c.billedAmount)}. Difference: ${formatRupiah(c.gap)}.\nAdmin step: ask the supplier to revise invoice ${pen.invoice.id} before paying. The draft message is ready on the card below — approve once to prepare its text for copying/downloading. The demo pays and sends nothing.`), [
-    { tool: 'cocokkan_dokumen', summary: L(session.lang, `PO ${pen.po.id}, surat jalan ${pen.sj.id} (${pen.sj.qtyDiterima} diterima), tagihan ${pen.invoice.id} ${formatRupiah(c.billedAmount)}. Selisih ${formatRupiah(c.gap)}; variansi ${c.priceVariancePct}% (batas 2%).`, `PO ${pen.po.id}, delivery note ${pen.sj.id} (${pen.sj.qtyDiterima} received), invoice ${pen.invoice.id} ${formatRupiah(c.billedAmount)}. Gap ${formatRupiah(c.gap)}; variance ${c.priceVariancePct}% (2% limit).`), detail: cocok },
+    { tool: 'cocokkan_dokumen', sql: resolveSandboxDb(session, store) ? SQL.procurementBySession : undefined, summary: L(session.lang, `PO ${pen.po.id}, surat jalan ${pen.sj.id} (${pen.sj.qtyDiterima} diterima), tagihan ${pen.invoice.id} ${formatRupiah(c.billedAmount)}. Selisih ${formatRupiah(c.gap)}; variansi ${c.priceVariancePct}% (batas 2%).`, `PO ${pen.po.id}, delivery note ${pen.sj.id} (${pen.sj.qtyDiterima} received), invoice ${pen.invoice.id} ${formatRupiah(c.billedAmount)}. Gap ${formatRupiah(c.gap)}; variance ${c.priceVariancePct}% (2% limit).`), detail: cocok },
   ]);
   session.suggestionsManual = false;
 }
@@ -1535,7 +1676,7 @@ function doSdmQuestion(session: ChatSession, store: Store, question: string, ind
   const matchIndex = index ?? sdm.questions.findIndex(q => q.toLowerCase() === question.toLowerCase());
   session.sdmLastIndex = matchIndex >= 0 ? matchIndex : null;
   const section = guideMatch(sdm.sections, question);
-  const panduan = callReadTool(store, sdm, 'cari_panduan', { query: question });
+  const panduan = callReadTool(store, sdm, 'cari_panduan', { query: question }, session);
   if (section) {
     const text = L(session.lang,
       `Untuk “${trunc(question, 90)}”: menurut ${section.title} — ${section.body} Atasan/HRD tetap menyetujui pengajuan terkait bila ada.`,
@@ -1550,7 +1691,7 @@ function doSdmQuestion(session: ChatSession, store: Store, question: string, ind
     pushAssistant(session, L(session.lang,
       `Staf tanya: “${trunc(question, 90)}”\nMenurut ${section.title} di panduan contoh: ${section.body}\n\nKartu di bawah menyimpan jawaban ini untuk disalin admin ke staf. Belum ada yang terkirim.`,
       `Staff member asks: “${trunc(question, 90)}”\nPer ${section.title} in the sample guide: ${section.body}\n\nThe card below keeps this answer for the admin to copy to the staff member. Nothing has been sent.`), [
-      { tool: 'cari_panduan', summary: L(session.lang, `Bab cocok: ${section.title}.`, `Matching chapter: ${section.title}.`), detail: panduan },
+      { tool: 'cari_panduan', sql: resolveSandboxDb(session, store) ? SQL.hrDocsList : undefined, summary: L(session.lang, `Bab cocok: ${section.title}.`, `Matching chapter: ${section.title}.`), detail: panduan },
     ]);
   } else {
     const text = L(session.lang,
@@ -1566,7 +1707,7 @@ function doSdmQuestion(session: ChatSession, store: Store, question: string, ind
     pushAssistant(session, L(session.lang,
       `Staf tanya: “${trunc(question, 90)}”\nDi panduan contoh tidak ada aturan soal ini, jadi saya tidak menyimpulkannya. Yang bisa dilakukan admin: kirim draf pertanyaan di kartu bawah ke HRD. Setujui kartunya untuk menyiapkan teksnya.`,
       `Staff member asks: “${trunc(question, 90)}”\nThe sample guide has no rule on this, so I am not drawing a conclusion. What the admin can do: send the draft question on the card below to HR. Approve its card to prepare the text.`), [
-      { tool: 'cari_panduan', summary: L(session.lang, 'Tidak ada bab panduan yang cocok dengan aman — tidak ada aturan yang dikarang.', 'No guide chapter matched safely — no rule was invented.'), detail: panduan },
+      { tool: 'cari_panduan', sql: resolveSandboxDb(session, store) ? SQL.hrDocsList : undefined, summary: L(session.lang, 'Tidak ada bab panduan yang cocok dengan aman — tidak ada aturan yang dikarang.', 'No guide chapter matched safely — no rule was invented.'), detail: panduan },
     ]);
   }
   session.suggestionsManual = false;
@@ -1601,7 +1742,7 @@ function chooseSalonSlot(session: ChatSession, store: Store, slotId: string): vo
   pushAssistant(session, L(session.lang,
     `${slotLabel(slot)} diperiksa ulang: masih kosong. Bila pelanggan sudah setuju jam ini, setujui kartu di bawah untuk mencatat janjinya di jadwal demo.`,
     `${locDay('en', slotLabel(slot))} rechecked: still free. If the customer has agreed to this time, approve the card below to record the appointment in the demo schedule.`), [
-    { tool: 'cek_kalender', summary: L(session.lang, `${slotLabel(slot)} masih kosong untuk ${pending.staff}.`, `${locDay('en', slotLabel(slot))} is still free for ${pending.staff}.`), detail: { slotId, label: slotLabel(slot), busy: false } },
+    { tool: 'cek_kalender', sql: resolveSandboxDb(session, store) ? SQL.bookingBySlot : undefined, summary: L(session.lang, `${slotLabel(slot)} masih kosong untuk ${pending.staff}.`, `${locDay('en', slotLabel(slot))} is still free for ${pending.staff}.`), detail: { slotId, label: slotLabel(slot), busy: false } },
   ]);
   void store;
 }
@@ -1636,7 +1777,7 @@ export function executeChatAction(session: ChatSession, store: Store, actionId: 
         pushAssistant(session, L(session.lang,
           `${check.lateCount} dari ${kel.orders.length} order contoh melewati janji kirim per ${asOf}:\n${lines}\nSebutkan nomornya (mis. “Cek pesanan #842”) untuk detail dan draf balasannya.`,
           `${check.lateCount} of ${kel.orders.length} sample orders are past their promised date as of ${asOf}:\n${lines}\nName a number (e.g. “Check order #842”) for details and a reply draft.`), [
-          { tool: 'cek_status_order', summary: L(session.lang, `${check.lateCount} order terlambat dihitung dari orders.csv contoh.`, `${check.lateCount} late orders computed from the sample orders.csv.`) },
+          { tool: 'cek_status_order', sql: resolveSandboxDb(session, store) ? SQL.lateOrders : undefined, summary: L(session.lang, `${check.lateCount} order terlambat dihitung dari orders.csv contoh.`, `${check.lateCount} late orders computed from the sample orders.csv.`) },
         ]);
       }
     } else if (ns === 'toko' && verb === 'ticket') {
@@ -1727,8 +1868,9 @@ export function decidePendingApproval(session: ChatSession, approvalId: string, 
     const ticketId = `TIKET-SIM-${String(n).padStart(3, '0')}`;
     session.tokoTickets.push({ ticketId, orderId: p.orderId ?? '' });
     markArtifact(session, 'toko', L(session.lang, `Catatan kurir ${ticketId} untuk #${p.orderId ?? ''} (simulasi)`, `Courier note ${ticketId} for #${p.orderId ?? ''} (simulated)`), p.text);
+    logApprovalAudit(session, null, 'keluhan-toko-online', 'buat_tiket', `Tiket simulasi ${ticketId} dicatat untuk pesanan #${p.orderId ?? ''} setelah approval manusia.`);
     pushAssistant(session, L(session.lang, `${ticketId} tercatat untuk pesanan #${p.orderId ?? ''} di sesi demo. Ini catatan internal — kurir belum dihubungi sungguhan. Teksnya siap disalin admin.`, `${ticketId} recorded for order #${p.orderId ?? ''} in this demo session. This is an internal note — the courier was not actually contacted. The text is ready for the admin to copy.`), [
-      { tool: 'buat_tiket', summary: L(session.lang, `Tiket simulasi ${ticketId} dibuat untuk #${p.orderId ?? ''}.`, `Simulated ticket ${ticketId} created for #${p.orderId ?? ''}.`), detail: { ticketId, status: 'simulated', orderId: p.orderId ?? '' } },
+      { tool: 'buat_tiket', sql: resolveSandboxDb(session, null) ? SQL.auditInsert : undefined, summary: L(session.lang, `Tiket simulasi ${ticketId} dibuat untuk #${p.orderId ?? ''}.`, `Simulated ticket ${ticketId} created for #${p.orderId ?? ''}.`), detail: { ticketId, status: 'simulated', orderId: p.orderId ?? '' } },
     ]);
   } else if (p.kind === 'salon-booking') {
     const sal = salonDataset();
@@ -1741,29 +1883,51 @@ export function decidePendingApproval(session: ChatSession, approvalId: string, 
       session.salonSeq += 1;
       const bookingId = `BOOK-SIM-${String(session.salonSeq).padStart(3, '0')}`;
       session.salonBookings.push({ bookingId, slotId: slot.id, slotLabel: slotLabel(slot), staff: p.staff ?? slot.staff, customer: p.customer ?? 'Pelanggan salon', service: p.service ?? 'Layanan salon' });
+      const salonDb = resolveSandboxDb(session, null);
+      if (salonDb) {
+        try {
+          salonDb.insertBooking(session.id, {
+            slotId: slot.id, staff: p.staff ?? slot.staff, day: slot.hari, timeLabel: slotLabel(slot),
+            customer: p.customer ?? 'Pelanggan salon', service: p.service ?? 'Layanan salon', status: 'confirmed',
+          });
+        } catch { /* booking memori sesi tetap tercatat */ }
+      }
+      logApprovalAudit(session, null, 'reservasi-salon', 'buat_booking_simulasi', `Booking simulasi ${bookingId} tercatat untuk ${slotLabel(slot)} setelah approval manusia.`);
       session.salonPending = null;
       markArtifact(session, 'salon', L(session.lang, `Konfirmasi janji ${bookingId} — ${slotLabel(slot)}`, `Appointment confirmation ${bookingId} — ${slotLabel(slot)}`), p.text);
       pushAssistant(session, L(session.lang, `Janji tercatat: ${bookingId} untuk ${slotLabel(slot)} dengan ${p.staff ?? slot.staff} (jadwal demo sesi ini). Slot ini tidak akan ditawarkan lagi.`, `Appointment recorded: ${bookingId} for ${slotLabel(slot)} with ${p.staff ?? slot.staff} (this session's demo schedule). This slot will not be offered again.`), [
-        { tool: 'buat_booking_simulasi', summary: L(session.lang, `Booking simulasi ${bookingId} tercatat untuk ${slotLabel(slot)}.`, `Simulated booking ${bookingId} recorded for ${slotLabel(slot)}.`), detail: { bookingId, status: 'simulated', slotId: slot.id, slotLabel: slotLabel(slot) } },
+        { tool: 'buat_booking_simulasi', sql: salonDb ? SQL.bookingInsert : undefined, summary: L(session.lang, `Booking simulasi ${bookingId} tercatat untuk ${slotLabel(slot)}.`, `Simulated booking ${bookingId} recorded for ${slotLabel(slot)}.`), detail: { bookingId, status: 'simulated', slotId: slot.id, slotLabel: slotLabel(slot) } },
       ]);
     }
   } else if (p.kind === 'katering-tanya') {
     markArtifact(session, 'katering', L(session.lang, 'Draf pesan untuk tanya pelanggan', 'Draft message asking the customer'), p.text);
-    pushAssistant(session, L(session.lang, 'Draf pesan untuk pelanggan siap disalin/diunduh. Admin yang mengirimnya — ini bukan pesanan atau tagihan, dan pelanggan belum menjawab apa pun.', 'The draft message for the customer is ready to copy/download. The admin sends it — this is not an order or a bill, and the customer has not replied yet.'));
+    logApprovalAudit(session, null, 'chat-katering', 'katering_tanya', 'Draf pesan tanya pelanggan disetujui dan disiapkan dari kartu persetujuan.');
+    pushAssistant(session, L(session.lang, 'Draf pesan untuk pelanggan siap disalin/diunduh. Admin yang mengirimnya — ini bukan pesanan atau tagihan, dan pelanggan belum menjawab apa pun.', 'The draft message for the customer is ready to copy/download. The admin sends it — this is not an order or a bill, and the customer has not replied yet.'), [
+      { tool: 'katering_tanya', sql: resolveSandboxDb(session, null) ? SQL.auditInsert : undefined, summary: L(session.lang, 'Draf pesan tanya pelanggan dicatat di audit log sesi setelah approval.', 'Customer clarification draft recorded in the session audit log after approval.') },
+    ]);
   } else if (p.kind === 'pengadaan-klarifikasi') {
     session.pengadaanApproved = true;
     markArtifact(session, 'pengadaan', L(session.lang, 'Draf klarifikasi pemasok', 'Supplier clarification draft'), p.text);
-    pushAssistant(session, L(session.lang, 'Draf pesan untuk pemasok siap disalin/diunduh. Admin yang mengirimnya — demo tidak membayar atau mengirim apa pun.', 'The draft message for the supplier is ready to copy/download. The admin sends it — the demo pays and sends nothing.'));
+    logApprovalAudit(session, null, 'pengadaan-restoran', 'pengadaan_klarifikasi', 'Draf klarifikasi pemasok disetujui dan disiapkan dari kartu persetujuan.');
+    pushAssistant(session, L(session.lang, 'Draf pesan untuk pemasok siap disalin/diunduh. Admin yang mengirimnya — demo tidak membayar atau mengirim apa pun.', 'The draft message for the supplier is ready to copy/download. The admin sends it — the demo pays and sends nothing.'), [
+      { tool: 'pengadaan_klarifikasi', sql: resolveSandboxDb(session, null) ? SQL.auditInsert : undefined, summary: L(session.lang, 'Klarifikasi pemasok dicatat di audit log sesi setelah approval.', 'Supplier clarification recorded in the session audit log after approval.') },
+    ]);
   } else if (p.kind === 'ulasan-response') {
     if (p.branch && !session.ulasanRespondedBranches.includes(p.branch)) session.ulasanRespondedBranches.push(p.branch);
     markArtifact(session, 'ulasan', L(session.lang, `Draf balasan ${p.branch ?? ''}`, `Reply draft for ${p.branch ?? ''}`), p.text);
-    pushAssistant(session, L(session.lang, `Draf balasan ${p.branch ?? ''} siap disalin admin ke platform ulasan. Demo tidak membalas ulasan sungguhan — ini baru disetujui sebagai draf.`, `The reply draft for ${p.branch ?? ''} is ready for the admin to paste on the review platform. The demo posted no real reply — this is approved only as a draft.`));
+    logApprovalAudit(session, null, 'ulasan-kedai-kopi', 'ulasan_response', `Draf balasan ulasan cabang ${p.branch ?? '-'} disetujui dan disiapkan dari kartu persetujuan.`);
+    pushAssistant(session, L(session.lang, `Draf balasan ${p.branch ?? ''} siap disalin admin ke platform ulasan. Demo tidak membalas ulasan sungguhan — ini baru disetujui sebagai draf.`, `The reply draft for ${p.branch ?? ''} is ready for the admin to paste on the review platform. The demo posted no real reply — this is approved only as a draft.`), [
+      { tool: 'ulasan_response', sql: resolveSandboxDb(session, null) ? SQL.auditInsert : undefined, summary: L(session.lang, `Follow-up balasan ulasan ${p.branch ?? ''} dicatat di audit log sesi setelah approval.`, `Review follow-up for ${p.branch ?? ''} recorded in the session audit log after approval.`) },
+    ]);
   } else if (p.kind === 'sdm-answer' || p.kind === 'sdm-hr') {
     if (session.sdmLastIndex !== null && !session.sdmHandledIndexes.includes(session.sdmLastIndex)) {
       session.sdmHandledIndexes.push(session.sdmLastIndex);
     }
     markArtifact(session, 'sdm', L(session.lang, p.kind === 'sdm-answer' ? 'Jawaban panduan' : 'Draf tanya HR', p.kind === 'sdm-answer' ? 'Guide answer' : 'Ask-HR draft'), p.text);
-    pushAssistant(session, L(session.lang, 'Teksnya siap disalin admin dari panel. Belum ada pesan yang terkirim ke staf atau HRD.', 'The text is ready for the admin to copy from the panel. Nothing was sent to staff or HR.'));
+    logApprovalAudit(session, null, 'tanya-sdm', p.kind, `Teks ${p.kind === 'sdm-answer' ? 'jawaban panduan' : 'draf tanya HR'} disetujui dan disiapkan dari kartu persetujuan.`);
+    pushAssistant(session, L(session.lang, 'Teksnya siap disalin admin dari panel. Belum ada pesan yang terkirim ke staf atau HRD.', 'The text is ready for the admin to copy from the panel. Nothing was sent to staff or HR.'), [
+      { tool: p.kind, sql: resolveSandboxDb(session, null) ? SQL.auditInsert : undefined, summary: L(session.lang, 'Teks SDM yang disetujui dicatat di audit log sesi.', 'Approved HR text recorded in the session audit log.') },
+    ]);
   }
   finalizeRecommendations(session);
   return { ok: true, status: 200, message: 'Disetujui.' };
@@ -1810,11 +1974,12 @@ function refreshDraft(session: ChatSession, store: Store): ChatTraceStep[] {
   const trace: ChatTraceStep[] = [];
   let searchCount = session.catalog.length;
   try {
-    const res = callReadTool(store, sessionDataset(session), 'cari_katalog', { query: draft.nama });
+    const res = callReadTool(store, sessionDataset(session), 'cari_katalog', { query: draft.nama }, session);
     const items = (res.items as unknown[]) ?? [];
     searchCount = items.length;
     trace.push({
       tool: 'cari_katalog',
+      sql: resolveSandboxDb(session, store) ? SQL.catalogSearch : undefined,
       summary: L(session.lang, `Mencari “${trunc(draft.nama, 40)}” di katalog sesi: ${items.length} hasil dari ${session.catalog.length} menu.`, `Searching “${trunc(draft.nama, 40)}” in the session catalog: ${items.length} result(s) out of ${session.catalog.length} items.`),
       detail: res,
     });
@@ -1913,16 +2078,25 @@ export function simpanMenuTool(reg: ChatSessions, store: Store, args: SaveMenuAr
     deskripsi: args.deskripsi,
     isNew: true,
   };
+  const db = resolveSandboxDb(session, store) ?? reg.sandboxDb;
+  if (db) {
+    // Tulis hanya di sini: grant approval tombol Simpan sudah terverifikasi di atas.
+    db.insertCatalogItem(session.id, item);
+  }
   session.catalog.push(item);
   // Verifikasi baca-ulang dari katalog sesi (bukan dari args).
-  const verify = callReadTool(store, sessionDataset(session), 'cari_katalog', { query: item.nama });
+  const verify = callReadTool(store, sessionDataset(session), 'cari_katalog', { query: item.nama }, session);
   const found = ((verify.items as Array<Record<string, unknown>>) ?? []).find((i) => i.id === item.id);
   if (!found) {
     session.catalog = session.catalog.filter((c) => c.id !== item.id);
+    if (db) {
+      try { db.deleteCatalogItem(session.id, item.id); } catch { /* rollback memori tetap berlaku */ }
+    }
     throw new Error('Verifikasi gagal: produk baru tidak ditemukan saat katalog dibaca ulang. Produk dibatalkan dari katalog sesi.');
   }
   session.draftProduct = null;
   session.lastCreatedId = item.id;
+  logApprovalAudit(session, store, 'chat-katering', 'simpan_menu_katalog', `Menu baru "${item.nama}" (${item.id}) disimpan ke sandbox_catalog sesi ini setelah approval tombol Simpan.`);
   return {
     saved: true,
     item: { ...item },
@@ -2133,22 +2307,25 @@ function findAltMenu(
 
 function buildQuote(session: ChatSession, store: Store, item: SessionCatalogItem, qty: number, day: string): { quote: QuoteDraft; trace: ChatTraceStep[] } {
   const trace: ChatTraceStep[] = [];
-  const hitung = callReadTool(store, sessionDataset(session), 'hitung_penawaran', { itemId: item.id, qty });
+  const db = resolveSandboxDb(session, store);
+  const hitung = callReadTool(store, sessionDataset(session), 'hitung_penawaran', { itemId: item.id, qty }, session);
   trace.push({
     tool: 'hitung_penawaran',
+    sql: db ? SQL.catalogById : undefined,
     summary: L(session.lang, `Menghitung ${qty} × ${item.nama} dari harga katalog sesi ${formatRupiah(item.harga)}${hitung.meetsMinimum ? '' : ` — belum memenuhi minimum ${item.minOrder} ${unitWord(session.lang, item.satuan)}`}.`, `Computing ${qty} × ${item.nama} from the session catalog price ${formatRupiah(item.harga)}${hitung.meetsMinimum ? '' : ` — below the minimum of ${item.minOrder} ${unitWord(session.lang, item.satuan)}`}.`),
     detail: hitung,
   });
   const ds = sessionDataset(session);
   const prod = ds.kind === 'katering' ? productionForDay(ds, day) : null;
   if (!prod) throw new Error(`Hari “${day}” tidak ada di data produksi.`);
-  const slot = callReadTool(store, ds, 'cek_slot_produksi', { day });
+  const slot = callReadTool(store, ds, 'cek_slot_produksi', { day }, session);
   trace.push({
     tool: 'cek_slot_produksi',
+    sql: db ? SQL.productionByDay : undefined,
     summary: L(session.lang, `Kapasitas ${prod.day}: sisa ${prod.remaining} kotak dari ${prod.capacity} (terisi ${prod.booked}).`, `${locDay('en', prod.day)} capacity: ${prod.remaining} boxes left out of ${prod.capacity} (${prod.booked} booked).`),
     detail: slot,
   });
-  const stock = callReadTool(store, ds, 'cek_stok_bahan', { itemId: item.id, qty }) as unknown as {
+  const stock = callReadTool(store, ds, 'cek_stok_bahan', { itemId: item.id, qty }, session) as unknown as {
     enough: boolean; unknown: boolean;
     rows: Array<{ bahan: string; tersedia: number | null; butuh: number; satuan: string; cukup: boolean }>;
   };
@@ -2159,6 +2336,7 @@ function buildQuote(session: ChatSession, store: Store, item: SessionCatalogItem
   const limitRow = limitingStockRow(stockRows);
   trace.push({
     tool: 'cek_stok_bahan',
+    sql: db ? SQL.stockBySession : undefined,
     summary: L(
       session.lang,
       `Stok bahan di database demo untuk ${qty} ${unitWord(session.lang, item.satuan)} ${item.nama}: ${stockRows.map((r) => `${r.label} tersedia ${r.available ?? '-'} ${r.unit} (butuh ${r.required})`).join('; ')} — ${stock.enough ? 'cukup' : 'kurang'}.`,
@@ -2475,10 +2653,11 @@ function handleCatalogQuery(session: ChatSession, store: Store, text: string): b
   if (!isQuery) return false;
   focusCase(session, 'chat-katering');
   session.waitingForMenu = false;
-  const res = callReadTool(store, sessionDataset(session), 'cari_katalog', { query: text });
+  const res = callReadTool(store, sessionDataset(session), 'cari_katalog', { query: text }, session);
   const items = (res.items as Array<Record<string, unknown>>) ?? [];
   const trace: ChatTraceStep[] = [{
     tool: 'cari_katalog',
+    sql: resolveSandboxDb(session, store) ? SQL.catalogSearch : undefined,
     summary: L(session.lang, `Mencari di katalog sesi (${session.catalog.length} menu): ${items.length} hasil.`, `Searching the session catalog (${session.catalog.length} items): ${items.length} result(s).`),
     detail: res,
   }];
@@ -2503,8 +2682,8 @@ export function validateChatMessageText(raw: unknown): string {
   return text;
 }
 
-/** Satu giliran chat: pesan user masuk, cabang dipilih dari isi pesan + observasi tool, balasan disimpan server. */
-export function processChatTurn(reg: ChatSessions, store: Store, session: ChatSession, rawText: unknown, lang?: Lang): ChatSession {
+/** Satu giliran chat deterministik: pesan user masuk, cabang dipilih dari isi pesan + observasi tool, balasan disimpan server. */
+export function processChatTurnDeterministic(reg: ChatSessions, store: Store, session: ChatSession, rawText: unknown, lang?: Lang): ChatSession {
   void reg;
   const text = validateChatMessageText(rawText);
   if (lang === 'id' || lang === 'en') {
@@ -2691,7 +2870,7 @@ export function processChatTurn(reg: ChatSessions, store: Store, session: ChatSe
     const inUlasan = session.activeContext === 'ulasan-kedai-kopi'
       || (session.activeContext === 'all' && (session.lastIntentKind === 'ulasan' || session.ulasanBranch !== null));
     if (inUlasan) {
-      const ulaR = ulasanDataset();
+      const ulaR = ulasanSource(session);
       const mentionR = ulaR ? branchStats(ulaR).find((b) => lower.includes(b.name.toLowerCase())) : undefined;
       if (mentionR) {
         prepareUlasanResponse(session, mentionR.name);
@@ -2717,7 +2896,7 @@ export function processChatTurn(reg: ChatSessions, store: Store, session: ChatSe
   }
 
   // Ulasan mendahului pencarian katalog generik (“Lihat ulasan …” bukan menu).
-  const ula = ulasanDataset();
+  const ula = ulasanSource(session);
   const branchMention = ula ? branchStats(ula).find((b) => lower.includes(b.name.toLowerCase())) : undefined;
   const branchReply = ula && session.activeContext === 'ulasan-kedai-kopi' && text.trim().length <= 24
     ? branchStats(ula).find((b) => b.name.toLowerCase() === text.trim().toLowerCase())
@@ -2827,6 +3006,101 @@ export function processChatTurn(reg: ChatSessions, store: Store, session: ChatSe
   pushAssistant(session, helpText(session.lang));
   session.suggestionsManual = false;
   session.suggestions = [];
+  return session;
+}
+
+export interface ProcessChatTurnOpts {
+  db?: SandboxDB | null;
+  kuonEnv?: KuonResponderEnv | null;
+  fetchFn?: typeof fetch;
+  kuonTimeoutMs?: number;
+}
+
+/**
+ * Satu giliran chat penuh: router deterministik + tool SQLite dulu (semua
+ * fakta dan kartu approval lahir dari situ), lalu — bila Kuon 1 terkonfigurasi
+ * — balasan terakhir ditulis ulang secara grounded oleh Kuon 1. Semua
+ * kegagalan Kuon 1 jatuh diam-diam ke balasan deterministik (rule-based).
+ * Pesan bebas yang tidak cocok router (fallback helpText) dijawab Kuon 1
+ * dari ringkasan sandbox SQLite sesi ini, bukan jalan buntu template.
+ */
+export async function processChatTurn(
+  reg: ChatSessions,
+  store: Store,
+  session: ChatSession,
+  rawText: unknown,
+  lang?: Lang,
+  opts?: ProcessChatTurnOpts,
+): Promise<ChatSession> {
+  const text = validateChatMessageText(rawText);
+  if (opts?.db) attachSandboxDb(session, opts.db);
+  const before = session.messages.length;
+  processChatTurnDeterministic(reg, store, session, text, lang);
+  session.engine = 'rule-based';
+  const kuonEnv = opts?.kuonEnv ?? reg.kuonEnv;
+  if (!isKuonConfigured(kuonEnv)) return session;
+  let msgIdx = -1;
+  for (let i = session.messages.length - 1; i >= before; i -= 1) {
+    if (session.messages[i].role === 'assistant') { msgIdx = i; break; }
+  }
+  if (msgIdx < 0) return session;
+  const msg = session.messages[msgIdx];
+  const deterministicText = msg.text;
+  const unmatched = deterministicText === helpText(session.lang);
+  const db = opts?.db ?? resolveSandboxDb(session, store) ?? reg.sandboxDb ?? null;
+  let sandboxSummary: unknown = null;
+  if (db) {
+    try {
+      const summarized = db.summarize(session.id);
+      sandboxSummary = summarized.summary;
+      if (unmatched) {
+        msg.trace = [
+          ...(msg.trace ?? []),
+          {
+            tool: 'sandbox_summary',
+            sql: summarized.sql.join(' | '),
+            summary: L(session.lang, 'Ringkasan sandbox SQLite sesi ini dipakai sebagai grounding Kuon 1 untuk pesan bebas.', 'This session SQLite sandbox summary is used as Kuon 1 grounding for the free-form message.'),
+            detail: summarized.summary,
+          },
+        ];
+      }
+    } catch { sandboxSummary = null; }
+  }
+  const approvalState = {
+    pendingApproval: session.pendingApproval ? {
+      id: session.pendingApproval.id, kind: session.pendingApproval.kind,
+      title: session.pendingApproval.title[session.lang], text: trunc(session.pendingApproval.text, 600),
+    } : null,
+    quote: session.quote ? {
+      id: session.quote.id, status: session.quote.status, nama: session.quote.nama, qty: session.quote.qty,
+      day: session.quote.day, harga: session.quote.harga, total: session.quote.total,
+      minOrder: session.quote.minOrder, meetsMinimum: session.quote.meetsMinimum,
+      fits: session.quote.fits, stockOk: session.quote.stockOk, remaining: session.quote.remaining,
+    } : null,
+    draftProduct: session.draftProduct ? {
+      id: session.draftProduct.id, status: session.draftProduct.status, nama: session.draftProduct.nama,
+      harga: session.draftProduct.harga, minOrder: session.draftProduct.minOrder,
+    } : null,
+  };
+  const aiText = await generateGroundedReply({
+    env: kuonEnv,
+    timeoutMs: opts?.kuonTimeoutMs,
+    fetchFn: opts?.fetchFn,
+    grounding: {
+      userText: text,
+      lang: session.lang,
+      deterministicText,
+      trace: msg.trace ?? [],
+      sandboxSummary,
+      approvalState,
+      computed: { catalogCount: session.catalog.length, production: session.production, activeContext: session.activeContext },
+    },
+  });
+  if (aiText) {
+    msg.text = aiText;
+    msg.aiReply = true;
+    session.engine = 'kuon-1';
+  }
   return session;
 }
 
@@ -3042,11 +3316,13 @@ export function saveDraftFromButton(reg: ChatSessions, store: Store, session: Ch
       ...trace,
       {
         tool: 'simpan_menu_katalog',
+        sql: resolveSandboxDb(session, store) ? SQL.catalogInsert : undefined,
         summary: L(session.lang, `Menyimpan “${item.nama}” ke katalog.`, `Saved “${item.nama}” to the catalog.`),
         detail: result,
       },
       {
         tool: 'cari_katalog',
+        sql: resolveSandboxDb(session, store) ? SQL.catalogSearch : undefined,
         summary: L(session.lang, `Verifikasi baca-ulang: “${String(verified.name)}” ditemukan di katalog sesi (${formatRupiah(Number(verified.priceIdr))}, minimal ${String(verified.minQty)} ${String(verified.unit)}). Jumlah menu sekarang ${session.catalog.length}.`, `Read-back verification: “${String(verified.name)}” found in the session catalog (${formatRupiah(Number(verified.priceIdr))}, minimum ${String(verified.minQty)} ${String(verified.unit)}). Item count is now ${session.catalog.length}.`),
         detail: result,
       },
@@ -3157,6 +3433,7 @@ export function approveQuote(session: ChatSession, store: Store, quoteId: string
       'This breakdown cannot be approved yet because the kitchen is full or stock is short for this quantity. The card offers other options, or prepare a message asking the customer first.'));
     return { ok: false, message: 'Rincian belum memenuhi syarat.', status: 409 };
   }
+  logApprovalAudit(session, store, 'chat-katering', 'approve_quote', `Rincian harga ${q.nama} (${q.id}, ${q.qty} untuk ${q.day}) disetujui setelah dicek ulang dan dicatat di audit log sesi.`);
   q.messageId = session.messages.at(-1)?.id;
   session.suggestionsManual = false;
   session.suggestions = [];

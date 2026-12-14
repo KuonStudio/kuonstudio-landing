@@ -2,11 +2,20 @@ interface AssetsFetcher {
   fetch(request: Request): Promise<Response>;
 }
 
+interface DurableObjectStubLike {
+  fetch(request: Request): Promise<Response>;
+}
+
+interface DurableObjectNamespaceLike {
+  idFromName(name: string): unknown;
+  get(id: unknown): DurableObjectStubLike;
+}
+
 interface Env {
   ASSETS: AssetsFetcher;
   KUON_API_URL?: string;
   KUON_API_KEY?: string;
-  CASE_BY_CASE: DurableObjectNamespace;
+  CASE_BY_CASE: DurableObjectNamespaceLike;
 }
 
 export { CaseByCaseDemo } from "./caseByCase/state";

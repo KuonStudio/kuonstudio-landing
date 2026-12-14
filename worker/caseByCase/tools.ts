@@ -13,6 +13,7 @@ import {
   productionForDay,
   slotLabel,
 } from './checks';
+import type { OrderDbRow, SandboxDB } from './db';
 
 /**
  * Registry tool MCP sandbox. Handler yang sama dipakai oleh:
@@ -23,6 +24,9 @@ import {
 
 export interface ToolCtx {
   store: Store;
+  /** Sandbox SQLite sesi chat bila pemanggil mengikatnya; tanpa ini handler memakai dataset/store lama. */
+  sandbox?: SandboxDB | null;
+  sessionId?: string;
   /** Null bila dipanggil langsung lewat MCP (tidak ada run yang disetujui). */
   run: Run | null;
   /**
@@ -68,6 +72,48 @@ function num(args: Record<string, unknown>, key: string): number {
   return v;
 }
 
+/** Baris pesanan sandbox SQLite -> field mentah untuk pemetaan status yang sama seperti cabang dataset. */
+function orderRawFromDb(row: OrderDbRow): {
+  pelanggan: string; barang: string; statusTerakhir: string; tglJanjiKirim: string; tglStatus: string; kurir: string; kota: string;
+} {
+  try {
+    const raw = JSON.parse(row.raw_json || '{}') as Record<string, unknown>;
+    const s = (v: unknown, fallback: string) => (typeof v === 'string' && v ? v : fallback);
+    return {
+      pelanggan: s(raw.pelanggan, row.customer_name),
+      barang: s(raw.barang, ''),
+      statusTerakhir: s(raw.status_terakhir, row.status),
+      tglJanjiKirim: s(raw.tgl_janji_kirim, row.promised_date),
+      tglStatus: s(raw.tgl_status, ''),
+      kurir: s(raw.kurir, row.courier),
+      kota: s(raw.kota, ''),
+    };
+  } catch {
+    return { pelanggan: row.customer_name, barang: '', statusTerakhir: row.status, tglJanjiKirim: row.promised_date, tglStatus: '', kurir: row.courier, kota: '' };
+  }
+}
+
+function orderStatusFromDb(rawStatus: string): 'delivered' | 'in_transit' | 'processing' {
+  if (isDeliveredStatus(rawStatus)) return 'delivered';
+  return /perjalanan|transit|jalan/i.test(rawStatus) ? 'in_transit' : 'processing';
+}
+
+/** Slot terisi dari memori store dan/atau sandbox_bookings sesi ini. */
+function salonTakenFromCtx(ctx: ToolCtx): (id: string) => boolean {
+  const dbTaken = ctx.sandbox && ctx.sessionId ? ctx.sandbox.bookedSlotIds(ctx.sessionId) : new Set<string>();
+  return (id: string) => Boolean(ctx.store.slotHolders[id]) || dbTaken.has(id);
+}
+
+function salonHolderFromCtx(ctx: ToolCtx, slotId: string, fallback: string | null): string | null {
+  const fromStore = ctx.store.slotHolders[slotId];
+  if (fromStore) return fromStore;
+  if (ctx.sandbox && ctx.sessionId) {
+    const booking = ctx.sandbox.getBooking(ctx.sessionId, slotId);
+    if (booking?.customer) return booking.customer;
+  }
+  return fallback;
+}
+
 export const TOOLS: ToolDef[] = [
   {
     name: 'cek_status_order',
@@ -76,6 +122,22 @@ export const TOOLS: ToolDef[] = [
     write: false,
     handler: (ctx, args) => {
       const orderId = str(args, 'orderId');
+      if (ctx.sandbox && ctx.sessionId && ctx.dataset?.kind === 'keluhan') {
+        const row = ctx.sandbox.getOrder(ctx.sessionId, orderId);
+        if (!row) throw new Error(`Pesanan #${orderId} tidak ditemukan di dataset aktif (${ctx.sandbox.countOrders(ctx.sessionId)} order terbaca).`);
+        const raw = orderRawFromDb(row);
+        return {
+          orderId: row.order_id,
+          customer: raw.pelanggan,
+          item: raw.barang,
+          status: orderStatusFromDb(raw.statusTerakhir),
+          rawStatus: raw.statusTerakhir,
+          delayed: row.delayed_days > 0,
+          kurir: raw.kurir,
+          kota: raw.kota,
+          tglJanjiKirim: raw.tglJanjiKirim,
+        };
+      }
       if (ctx.dataset?.kind === 'keluhan') {
         const ds = ctx.dataset;
         const order = ds.orders.find((o) => o.orderId === orderId);
@@ -111,6 +173,23 @@ export const TOOLS: ToolDef[] = [
     write: false,
     handler: (ctx, args) => {
       const orderId = str(args, 'orderId');
+      if (ctx.sandbox && ctx.sessionId && ctx.dataset?.kind === 'keluhan') {
+        const row = ctx.sandbox.getOrder(ctx.sessionId, orderId);
+        if (!row) throw new Error(`Pesanan #${orderId} tidak ditemukan di dataset aktif (${ctx.sandbox.countOrders(ctx.sessionId)} order terbaca).`);
+        const raw = orderRawFromDb(row);
+        const status = orderStatusFromDb(raw.statusTerakhir);
+        return {
+          orderId: row.order_id,
+          status,
+          rawStatus: raw.statusTerakhir,
+          delayed: row.delayed_days > 0,
+          lastScan: { place: raw.kota || '-', when: raw.tglStatus || '-' },
+          eta: status === 'delivered' ? raw.tglStatus : raw.tglJanjiKirim,
+          signedBy: null,
+          kurir: raw.kurir,
+          kota: raw.kota,
+        };
+      }
       if (ctx.dataset?.kind === 'keluhan') {
         const ds = ctx.dataset;
         const order = ds.orders.find((o) => o.orderId === orderId);
@@ -150,6 +229,17 @@ export const TOOLS: ToolDef[] = [
     write: false,
     handler: (ctx, args) => {
       const query = typeof args.query === 'string' ? args.query.toLowerCase() : '';
+      if (ctx.sandbox && ctx.sessionId && ctx.dataset?.kind === 'katering') {
+        const items = ctx.sandbox.searchCatalog(ctx.sessionId, query).map((item) => ({
+          id: item.id,
+          name: item.nama,
+          priceIdr: item.harga,
+          minQty: item.min_order,
+          unit: item.satuan,
+          includes: [] as string[],
+        }));
+        return { items };
+      }
       if (ctx.dataset?.kind === 'katering') {
         const tokens = query.split(/[^a-z0-9]+/).filter((t) => t.length > 2);
         const items = ctx.dataset.catalog
@@ -184,6 +274,26 @@ export const TOOLS: ToolDef[] = [
     handler: (ctx, args) => {
       const itemId = str(args, 'itemId');
       const qty = num(args, 'qty');
+      if (ctx.sandbox && ctx.sessionId && ctx.dataset?.kind === 'katering') {
+        const dsItem = ctx.sandbox.findCatalogItem(ctx.sessionId, itemId);
+        if (!dsItem) throw new Error(`Item katalog "${itemId}" tidak ditemukan di dataset aktif.`);
+        const subtotal = dsItem.harga * qty;
+        return {
+          itemId: dsItem.id,
+          itemName: dsItem.nama,
+          unitPrice: dsItem.harga,
+          unitPriceLabel: formatRupiah(dsItem.harga),
+          qty,
+          subtotal,
+          subtotalLabel: formatRupiah(subtotal),
+          minQty: dsItem.min_order,
+          meetsMinimum: qty >= dsItem.min_order,
+          note:
+            qty >= dsItem.min_order
+              ? 'Estimasi sebelum ongkos kirim.'
+              : `Belum memenuhi pesanan minimum ${dsItem.min_order} ${dsItem.satuan}; tawarkan tambahan atau paket lain.`,
+        };
+      }
       if (ctx.dataset?.kind === 'katering') {
         const dsItem = ctx.dataset.catalog.find(
           (c) => c.id === itemId || c.nama.toLowerCase() === itemId.toLowerCase() || c.nama.toLowerCase().includes(itemId.toLowerCase()),
@@ -233,6 +343,16 @@ export const TOOLS: ToolDef[] = [
     write: false,
     handler: (ctx, args) => {
       const day = str(args, 'day');
+      if (ctx.sandbox && ctx.sessionId && ctx.dataset?.kind === 'katering') {
+        const found = ctx.sandbox.getProduction(ctx.sessionId, day);
+        if (!found) throw new Error(`Data produksi untuk "${day}" tidak ada di dataset aktif. Pilihan: ${ctx.sandbox.listProduction(ctx.sessionId).map((p) => p.day).join(', ')}.`);
+        return {
+          day: found.day,
+          capacityBoxes: found.capacity,
+          bookedBoxes: found.booked,
+          remainingBoxes: found.capacity - found.booked,
+        };
+      }
       if (ctx.dataset?.kind === 'katering') {
         const found = productionForDay(ctx.dataset, day);
         if (!found) throw new Error(`Data produksi untuk "${day}" tidak ada di dataset aktif. Pilihan: ${Object.keys(ctx.dataset.production).join(', ')}.`);
@@ -264,6 +384,22 @@ export const TOOLS: ToolDef[] = [
     handler: (ctx, args) => {
       const itemId = str(args, 'itemId');
       const qty = num(args, 'qty');
+      if (ctx.sandbox && ctx.sessionId) {
+        const needs = ctx.sandbox.stockNeeds(ctx.sessionId, itemId, qty);
+        return {
+          itemId,
+          qty,
+          enough: needs.enough,
+          unknown: needs.unknown,
+          rows: needs.rows.map((r) => ({
+            bahan: r.label,
+            tersedia: r.available,
+            butuh: r.required,
+            satuan: r.unit,
+            cukup: r.enough,
+          })),
+        };
+      }
       const result = cekStokBahan(ctx.store, itemId, qty);
       return {
         itemId,
@@ -294,7 +430,7 @@ export const TOOLS: ToolDef[] = [
       const staff = str(args, 'staff');
       if (ctx.dataset?.kind === 'salon') {
         const ds = ctx.dataset;
-        const taken = (id: string) => Boolean(ctx.store.slotHolders[id]);
+        const taken = salonTakenFromCtx(ctx);
         const effective = (s: { id: string; status: string }) =>
           taken(s.id) ? 'booked' : s.status === 'free' ? 'free' : s.status;
         const withSlot = typeof args.slotId === 'string' ? args.slotId : undefined;
@@ -302,7 +438,7 @@ export const TOOLS: ToolDef[] = [
           const slot = ds.schedule.find((s) => s.id === withSlot);
           if (!slot) throw new Error(`Slot "${withSlot}" tidak ditemukan di jadwal dataset aktif.`);
           const st = effective(slot);
-          return { slotId: slot.id, label: slotLabel(slot), staff: slot.staff, busy: st !== 'free', status: st, holder: ctx.store.slotHolders[slot.id] ?? slot.holder ?? null };
+          return { slotId: slot.id, label: slotLabel(slot), staff: slot.staff, busy: st !== 'free', status: st, holder: salonHolderFromCtx(ctx, slot.id, slot.holder ?? null) };
         }
         const timeLabel = typeof args.timeLabel === 'string' ? args.timeLabel : '';
         const dateLabel = typeof args.dateLabel === 'string' ? args.dateLabel : '';
@@ -317,7 +453,7 @@ export const TOOLS: ToolDef[] = [
           return { slotId: '', label, staff, busy: true, status: 'booked', holder: 'tidak ada slot pada jam itu di jadwal aktif' };
         }
         const st = effective(slot);
-        return { slotId: slot.id, label: slotLabel(slot), staff: slot.staff, busy: st !== 'free', status: st, holder: ctx.store.slotHolders[slot.id] ?? slot.holder ?? null };
+        return { slotId: slot.id, label: slotLabel(slot), staff: slot.staff, busy: st !== 'free', status: st, holder: salonHolderFromCtx(ctx, slot.id, slot.holder ?? null) };
       }
       const slotId = typeof args.slotId === 'string' ? args.slotId : undefined;
       if (slotId) {
@@ -366,7 +502,7 @@ export const TOOLS: ToolDef[] = [
       const limit = typeof args.limit === 'number' ? args.limit : 2;
       const dayLabel = typeof args.dayLabel === 'string' ? args.dayLabel : undefined;
       if (ctx.dataset?.kind === 'salon') {
-        const taken = (id: string) => Boolean(ctx.store.slotHolders[id]);
+        const taken = salonTakenFromCtx(ctx);
         const slots = freeSlotsFor(ctx.dataset, staff, durationMin, { hari: dayLabel, taken, limit })
           .map((s) => ({ id: s.id, label: slotLabel(s), staff: s.staff, startMin: s.startMin, durationMin: s.durationMin }));
         return { staff, durationMin, slots };
@@ -387,6 +523,14 @@ export const TOOLS: ToolDef[] = [
     write: false,
     handler: (ctx, args) => {
       const query = str(args, 'query').toLowerCase();
+      if (ctx.sandbox && ctx.sessionId && ctx.dataset?.kind === 'sdm') {
+        const docs = ctx.sandbox.listHrDocs();
+        const mapped = docs.map((d) => ({ id: d.section_id, title: d.title, body: d.content }));
+        const matched = guideMatch(mapped, query);
+        const sections = (matched ? [matched] : mapped)
+          .map((s) => ({ id: s.id, title: s.title, keywords: [] as string[], summary: s.body, formRef: s.title }));
+        return { query, sections };
+      }
       if (ctx.dataset?.kind === 'sdm') {
         const matched = guideMatch(ctx.dataset.sections, query);
         const sections = (matched ? [matched] : ctx.dataset.sections)
@@ -411,6 +555,38 @@ export const TOOLS: ToolDef[] = [
     write: false,
     handler: (ctx, args) => {
       const docSetId = str(args, 'docSetId');
+      if (ctx.sandbox && ctx.sessionId && ctx.dataset?.kind === 'pengadaan') {
+        const pen = ctx.sandbox.getProcurement(ctx.sessionId);
+        if (!pen) throw new Error(`Set dokumen "${docSetId}" tidak ditemukan. Pilihan: ${docSetId}.`);
+        const correctAmount = pen.received_qty * pen.po_price;
+        const billedAmount = pen.billed_price * pen.ordered_qty;
+        const priceVariancePct = pen.po_price === 0 ? 0 : ((pen.billed_price - pen.po_price) / pen.po_price) * 100;
+        const gap = billedAmount - correctAmount;
+        return {
+          docSetId: pen.po_id,
+          item: pen.item,
+          supplier: pen.supplier,
+          poId: pen.po_id,
+          sjId: pen.sj_id,
+          invoiceId: pen.invoice_id,
+          orderedQty: pen.ordered_qty,
+          receivedQty: pen.received_qty,
+          missingQty: pen.ordered_qty - pen.received_qty,
+          billedQty: pen.ordered_qty,
+          agreedUnitPrice: pen.po_price,
+          billedUnitPrice: pen.billed_price,
+          billedAmount,
+          billedAmountLabel: formatRupiah(billedAmount),
+          correctAmount,
+          correctAmountLabel: formatRupiah(correctAmount),
+          priceVariancePct: Math.round(priceVariancePct * 10) / 10,
+          tolerancePct: 2,
+          exceedsTolerance: priceVariancePct > 2,
+          gap,
+          gapLabel: formatRupiah(gap),
+          hasGap: gap !== 0,
+        };
+      }
       if (ctx.dataset?.kind === 'pengadaan') {
         const ds = ctx.dataset;
         const c = pengadaanCalc(ds);

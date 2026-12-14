@@ -22,6 +22,7 @@ export interface ChatTraceView {
   tool: string;
   summary: string;
   detail?: unknown;
+  sql?: string;
 }
 
 export interface ChatMessageView {
@@ -31,6 +32,7 @@ export interface ChatMessageView {
   text: string;
   ts: string;
   trace?: ChatTraceView[];
+  aiReply?: boolean;
 }
 
 export interface ProductDraftView {
@@ -147,7 +149,8 @@ export interface ChatStateView {
   message?: string;
   sessionId: string;
   lang: Lang;
-  engine: 'rule-based';
+  engine: 'kuon-1' | 'rule-based';
+  dbEngine?: 'sqlite' | 'memory';
   shop: { name: string; tagline: Record<Lang, string> };
   catalog: SessionCatalogItemView[];
   production: ProductionDayView[];

@@ -4,7 +4,7 @@
   "compatibility_date": "2026-01-02",
   "compatibility_flags": ["nodejs_compat"],
   "vars": {
-    "KUON_API_URL": "https://api.kuonstudio.com"
+    "KUON_API_URL": "https://8000-agrf7boclmb6e466vzvitqgksq.instabox.tech"
   },
   "durable_objects": {
     "bindings": [

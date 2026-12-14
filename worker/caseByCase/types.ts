@@ -29,6 +29,8 @@ export interface TraceStep {
   summary: string;
   /** Hasil tool lengkap (JSON) untuk panel detail. */
   detail?: unknown;
+  /** Query SQLite sandbox yang dijalankan langkah ini, bila dibaca dari sandbox_catalog dst. */
+  sql?: string;
   status: 'running' | 'done' | 'error';
 }
 

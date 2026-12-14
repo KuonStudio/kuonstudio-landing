@@ -14,6 +14,7 @@ import { buildCsvArtifact, buildReportArtifact, artifactFileName } from './artif
 import { buildDatasetWithPackFallback, listPackFiles, listPacks, tryLoadPackDataset } from './packs';
 import {
   approveQuote,
+  bindSessionSandbox,
   buildChatArtifact,
   buildQuoteDownload,
   cancelDraft,
@@ -28,6 +29,8 @@ import {
   setChatContext,
   type DraftFieldsInput,
 } from './chat';
+import { attachSandboxDb, type SandboxDB } from './db';
+import type { KuonResponderEnv } from './kuonResponder';
 
 /**
  * HTTP bridge /api/demo/* versi Worker (fetch). Logika bisnisnya sama persis
@@ -40,10 +43,21 @@ export interface DemoState {
   /** Kalender per-run salon, dikunci run.id supaya bisa dipersistensikan. */
   calendars: Map<string, Store>;
   chatSessions: ChatSessions;
+  /** Sandbox SQLite DO bila tersedia; null = fallback memori (dbEngine 'memory'). */
+  db: SandboxDB | null;
+  kuonEnv?: KuonResponderEnv;
 }
 
-export function createDemoState(): DemoState {
-  return { store: createStore(), runs: new Map(), calendars: new Map(), chatSessions: new ChatSessions() };
+export function createDemoState(db: SandboxDB | null = null, kuonEnv?: KuonResponderEnv): DemoState {
+  const store = createStore();
+  const chatSessions = new ChatSessions();
+  if (db) {
+    attachSandboxDb(store, db);
+    chatSessions.attachSandbox(db, kuonEnv);
+  } else if (kuonEnv) {
+    chatSessions.attachSandbox(null, kuonEnv);
+  }
+  return { store, runs: new Map(), calendars: new Map(), chatSessions, db, kuonEnv };
 }
 
 const MAX_JSON_BYTES = 4_000_000;
@@ -175,7 +189,7 @@ export async function handleDemoRequest(state: DemoState, req: Request): Promise
   }
 
   if (method === 'GET' && path === '/api/demo/health') {
-    return jsonResponse(200, { ok: true, service: 'kuon-agent-demo', tools: toolNames(), packs: [...SCENARIO_IDS] });
+    return jsonResponse(200, { ok: true, service: 'kuon-agent-demo', tools: toolNames(), packs: [...SCENARIO_IDS], dbEngine: state.db ? 'sqlite' : 'memory' });
   }
 
   if (method === 'GET' && path === '/api/demo/scenarios') {
@@ -238,6 +252,7 @@ export async function handleDemoRequest(state: DemoState, req: Request): Promise
 
   if (method === 'POST' && path === '/api/demo/chat/sessions') {
     try {
+      if (state.db) chatSessions.attachSandbox(state.db, state.kuonEnv);
       const body = await readJsonBody(req).catch(() => ({} as Record<string, unknown>));
       const session = chatSessions.create(body.lang === 'en' ? 'en' : 'id');
       return jsonResponse(201, { ok: true, ...chatSessions.view(session) });
@@ -252,6 +267,11 @@ export async function handleDemoRequest(state: DemoState, req: Request): Promise
     const session = chatSessions.get(chatMatch[1]);
     if (!session) {
       return errorResponse(404, 'chat_session_not_found', 'Sesi demo ini tidak ditemukan atau sudah kedaluwarsa. Buat sesi baru lewat tombol mulai ulang.');
+    }
+    if (state.db) {
+      bindSessionSandbox(session, state.db);
+      attachSandboxDb(store, state.db);
+      chatSessions.attachSandbox(state.db, state.kuonEnv);
     }
     const action = chatMatch[2]?.slice(1);
     const view = () => chatSessions.view(session);
@@ -281,7 +301,7 @@ export async function handleDemoRequest(state: DemoState, req: Request): Promise
       try {
         const body = await readJsonBody(req);
         const lang = body.lang === 'en' ? 'en' : body.lang === 'id' ? 'id' : undefined;
-        processChatTurn(chatSessions, store, session, body.text, lang);
+        await processChatTurn(chatSessions, store, session, body.text, lang, { db: state.db, kuonEnv: state.kuonEnv });
         return jsonResponse(200, { ok: true, ...view() });
       } catch (err) {
         const e = errStatus(err);

@@ -123,7 +123,7 @@ export function seedStock(): StockRow[] {
 }
 
 /** Kebutuhan bahan per 1 unit menu (id katalog = slug nama menu pack). */
-const MENU_RECIPES: Record<string, Array<{ stockId: string; perUnit: number }>> = {
+export const MENU_RECIPES: Record<string, Array<{ stockId: string; perUnit: number }>> = {
   'paket-hemat-rendang-mini': [
     { stockId: 'kemasan-kotak', perUnit: 1 },
     { stockId: 'nasi-porsi', perUnit: 1 },
@@ -142,7 +142,7 @@ const MENU_RECIPES: Record<string, Array<{ stockId: string; perUnit: number }>> 
   ],
 };
 
-const DEFAULT_RECIPE: Array<{ stockId: string; perUnit: number }> = [
+export const DEFAULT_RECIPE: Array<{ stockId: string; perUnit: number }> = [
   { stockId: 'kemasan-kotak', perUnit: 1 },
   { stockId: 'lauk-utama', perUnit: 1 },
 ];

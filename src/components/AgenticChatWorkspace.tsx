@@ -487,22 +487,22 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
     if (!pa) return null;
     const copied = copiedKey === pa.id;
     return (
-      <section aria-labelledby="pending-approval-title" className="scroll-mt-2 rounded-2xl border-2 border-[#d97706] bg-white p-4 shadow-[0_8px_24px_rgba(217,119,6,0.10)]" data-testid="pending-approval-card">
-        <h3 id="pending-approval-title" className="text-base font-bold text-[#0f172a]">{pa.title}</h3>
-        <pre className="mt-2 max-h-56 overflow-y-auto whitespace-pre-wrap break-words rounded-xl bg-[#fbfaf7] px-3 py-2.5 font-sans text-[13px] leading-relaxed text-[#0f172a]" data-testid="pending-approval-text">{pa.text}</pre>
+      <section aria-labelledby="pending-approval-title" className="scroll-mt-2 min-w-0 rounded-2xl border-2 border-[#d97706] bg-white p-3.5 shadow-[0_8px_24px_rgba(217,119,6,0.10)] sm:p-4" data-testid="pending-approval-card">
+        <h3 id="pending-approval-title" className="break-words text-base font-bold text-[#0f172a]">{pa.title}</h3>
+        <pre className="mt-2 max-h-56 max-w-full overflow-y-auto whitespace-pre-wrap break-words rounded-xl bg-[#fbfaf7] px-3 py-2.5 font-sans text-[13px] leading-relaxed text-[#0f172a]" data-testid="pending-approval-text">{pa.text}</pre>
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
           <button type="button" data-testid="pending-approve-button" onClick={() => onDecideApproval('approve')} disabled={busy}
-            className="inline-flex items-center gap-2 rounded-full bg-[#b45309] px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#92400e] disabled:cursor-not-allowed disabled:opacity-50">
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#b45309] px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#92400e] disabled:cursor-not-allowed disabled:opacity-50">
             {busy ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Check size={16} aria-hidden="true" />}
             {pa.approveLabel}
           </button>
           <button type="button" data-testid="pending-copy-button" onClick={() => void copyText(pa.text, pa.id)} disabled={busy}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#0f766e] bg-white px-4 py-2.5 text-sm font-bold text-[#0f766e] transition-colors hover:bg-teal-50 disabled:opacity-50">
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#0f766e] bg-white px-4 py-2.5 text-sm font-bold text-[#0f766e] transition-colors hover:bg-teal-50 disabled:opacity-50">
             {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
             {copied ? (lang === 'id' ? 'Tersalin' : 'Copied') : (lang === 'id' ? 'Salin teks' : 'Copy text')}
           </button>
           <button type="button" data-testid="pending-reject-button" onClick={() => onDecideApproval('reject')} disabled={busy}
-            className="inline-flex items-center gap-1.5 rounded-full px-3 py-2.5 text-sm font-bold text-[#0f172a]/70 transition-colors hover:text-red-700 disabled:opacity-50">
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3 py-2.5 text-sm font-bold text-[#0f172a]/70 transition-colors hover:text-red-700 disabled:opacity-50">
             <X size={15} aria-hidden="true" /> {lang === 'id' ? 'Tolak draf' : 'Reject draft'}
           </button>
         </div>
@@ -523,6 +523,12 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
       : (lang === 'id' ? 'Panduan' : 'Guide');
 
   const welcome = state?.welcome?.[lang];
+  const engine = state?.engine as string | undefined;
+  const engineLabel = engine === 'kuon-1'
+    ? (state?.dbEngine === 'sqlite' ? 'Kuon 1 · SQLite Sandbox' : 'Kuon 1 · Live')
+    : state?.dbEngine === 'sqlite'
+      ? (lang === 'id' ? 'SQLite Sandbox · Mode aturan' : 'SQLite Sandbox · Rule mode')
+      : null;
   const suggestions = state?.suggestions ?? [];
   const newCount = catalog.filter((i) => i.isNew).length;
   const q = query.trim().toLowerCase();
@@ -533,7 +539,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
     if (msg.role === 'user') {
       return (
         <div key={msg.id} className="flex justify-end">
-          <p className="max-w-[86%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-[#0f766e] px-3.5 py-2.5 text-[15px] leading-relaxed text-white shadow-sm [@media(max-height:700px)]:py-2 [@media(max-height:700px)]:text-[13.5px] [@media(max-height:700px)]:leading-snug">
+          <p className="min-w-0 max-w-[86%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-[#0f766e] px-3.5 py-2.5 text-[15px] leading-relaxed text-white shadow-sm [@media(max-height:700px)]:py-2 [@media(max-height:700px)]:text-[13.5px] [@media(max-height:700px)]:leading-snug">
             {msg.text}
           </p>
         </div>
@@ -546,20 +552,28 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
         </span>
         <div className="min-w-0 max-w-[92%] flex-1 rounded-2xl rounded-tl-md border border-[#e7e2d9] bg-white px-3.5 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.05)]">
           <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed text-[#0f172a] [@media(max-height:700px)]:text-[13.5px] [@media(max-height:700px)]:leading-snug">{!msg.context && context !== 'all' ? state?.contextMeta?.greeting[lang] : welcome?.text ?? msg.text}</p>
+          {msg.aiReply && (
+            <p className="mt-2">
+              <span className="inline-flex items-center rounded-full bg-[#0f172a] px-2 py-0.5 text-[10px] font-bold leading-none text-white">Kuon 1</span>
+            </p>
+          )}
           {msg.trace && msg.trace.length > 0 && (
             <details className="mt-2.5 border-t border-[#eef2f7] pt-2">
-              <summary className="inline-flex cursor-pointer items-center gap-1 text-xs font-bold text-[#0f766e]">
+              <summary className="inline-flex min-h-[40px] cursor-pointer items-center gap-1 py-1 text-xs font-bold text-[#0f766e]">
                 <ChevronDown size={13} aria-hidden="true" /> {c.traceTitle(msg.trace.length)}
               </summary>
               <ul className="mt-2 space-y-2">
                 {msg.trace.map((step, i) => (
                   <li key={i} className="min-w-0">
                     <p className="break-words text-xs leading-relaxed text-[#0f172a]/80">
-                      <code className="rounded bg-[#0f172a] px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">{step.tool}</code>{' '}
+                      <code className="break-all rounded bg-[#0f172a] px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">{step.tool}</code>{' '}
                       {step.summary}
                     </p>
+                    {step.sql && (
+                      <pre className="mt-1 max-h-36 max-w-full overflow-x-auto overflow-y-auto whitespace-pre rounded-lg bg-slate-100 p-2 font-mono text-[11px] leading-relaxed text-[#0f172a]/80" data-testid="chat-trace-sql">{step.sql}</pre>
+                    )}
                     {step.detail !== undefined && (
-                      <pre className="mt-1 max-h-36 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-2 font-mono text-[10.5px] leading-relaxed text-[#0f172a]/70">
+                      <pre className="mt-1 max-h-36 max-w-full overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-2 font-mono text-[10.5px] leading-relaxed text-[#0f172a]/70">
                         {JSON.stringify(step.detail, null, 2)}
                       </pre>
                     )}
@@ -573,13 +587,13 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
     );
   };
 
-  const fieldCls = 'mt-1 w-full rounded-xl border border-[#d8dee9] bg-white px-3 py-2 text-[15px] text-[#0f172a] placeholder:text-[#64748b]';
+  const fieldCls = 'mt-1 min-h-[44px] w-full min-w-0 max-w-full rounded-xl border border-[#d8dee9] bg-white px-3 py-2.5 text-base text-[#0f172a] placeholder:text-[#64748b] sm:text-sm';
   const labelCls = 'block text-xs font-bold text-[#0f172a]/70';
 
   const renderDraftCard = () => {
     if (!draft || draft.status === 'collecting' && !draft.duplicateOf && state?.ok !== false) return null;
     return (
-      <section ref={draftCardRef} aria-labelledby="draf-menu-title" className="scroll-mt-2 rounded-2xl border-2 border-[#0f766e] bg-white p-4 shadow-[0_8px_24px_rgba(15,118,110,0.12)]" data-testid="draft-card">
+      <section ref={draftCardRef} aria-labelledby="draf-menu-title" className="scroll-mt-2 min-w-0 rounded-2xl border-2 border-[#0f766e] bg-white p-3.5 shadow-[0_8px_24px_rgba(15,118,110,0.12)] sm:p-4" data-testid="draft-card">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 id="draf-menu-title" className="text-base font-bold text-[#0f172a]">{c.draftTitle}</h3>
           <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${draft.status === 'ready' ? 'bg-teal-100 text-[#0f766e]' : 'bg-amber-100 text-amber-900'}`}>
@@ -609,7 +623,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
           </div>
         </div>
         <details className="mt-3">
-          <summary className="cursor-pointer text-[13px] font-semibold text-[#0f766e]">
+          <summary className="inline-flex min-h-[40px] cursor-pointer items-center break-words text-[13px] font-semibold text-[#0f766e]">
             {draftForm.kategori} · {draftForm.satuan} · {lang === 'id' ? 'Edit detail' : 'Edit details'}
           </summary>
           <div className="mt-2 grid grid-cols-2 gap-2">
@@ -650,18 +664,18 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
         </details>
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
           <button type="button" data-testid="save-draft-button" onClick={onSaveDraft} disabled={busy}
-            className="inline-flex items-center gap-2 rounded-full bg-[#0f766e] px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#115e59] disabled:cursor-not-allowed disabled:opacity-50">
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#0f766e] px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#115e59] disabled:cursor-not-allowed disabled:opacity-50">
             {busy ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Check size={16} aria-hidden="true" />}
             {busy ? c.saving : c.saveDraft}
           </button>
           {draft.status !== 'ready' && (
             <button type="button" data-testid="revise-draft-button" onClick={onReviseDraft} disabled={busy}
-              className="rounded-full border border-[#0f766e] bg-white px-4 py-2.5 text-sm font-bold text-[#0f766e] transition-colors hover:bg-teal-50 disabled:opacity-50">
+              className="inline-flex min-h-[44px] items-center rounded-full border border-[#0f766e] bg-white px-4 py-2.5 text-sm font-bold text-[#0f766e] transition-colors hover:bg-teal-50 disabled:opacity-50">
               {c.reviseDraft}
             </button>
           )}
           <button type="button" data-testid="cancel-draft-button" onClick={onCancelDraft} disabled={busy}
-            className="inline-flex items-center gap-1.5 rounded-full px-3 py-2.5 text-sm font-bold text-[#0f172a]/70 transition-colors hover:text-red-700 disabled:opacity-50">
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3 py-2.5 text-sm font-bold text-[#0f172a]/70 transition-colors hover:text-red-700 disabled:opacity-50">
             <X size={15} aria-hidden="true" /> {c.cancel}
           </button>
         </div>
@@ -715,12 +729,12 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
     })();
     const cancelButton = (
       <button type="button" data-testid="cancel-quote-button" onClick={onCancelQuote} disabled={busy}
-        className="inline-flex items-center gap-1.5 rounded-full px-3 py-2.5 text-sm font-bold text-[#0f172a]/70 transition-colors hover:text-red-700 disabled:opacity-50">
+        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3 py-2.5 text-sm font-bold text-[#0f172a]/70 transition-colors hover:text-red-700 disabled:opacity-50">
         <X size={15} aria-hidden="true" /> {c.cancel}
       </button>
     );
     return (
-      <section ref={quoteCardRef} aria-labelledby="penawaran-title" className="scroll-mt-2 rounded-2xl border-2 border-[#d97706] bg-white p-4 shadow-[0_8px_24px_rgba(217,119,6,0.10)]" data-testid="quote-card">
+      <section ref={quoteCardRef} aria-labelledby="penawaran-title" className="scroll-mt-2 min-w-0 rounded-2xl border-2 border-[#d97706] bg-white p-3.5 shadow-[0_8px_24px_rgba(217,119,6,0.10)] sm:p-4" data-testid="quote-card">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 id="penawaran-title" className="text-base font-bold text-[#0f172a]">{c.quoteTitle}</h3>
           {quote.status === 'approved' && (
@@ -734,14 +748,14 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
             {issue}
           </p>
         )}
-        {quote.status !== 'approved' && <p className="mt-1 text-sm text-[#0f172a]/70">{c.qProduct}: <strong className="text-[#0f172a]">{quote.nama}</strong></p>}
+        {quote.status !== 'approved' && <p className="mt-1 break-words text-sm text-[#0f172a]/70">{c.qProduct}: <strong className="text-[#0f172a]">{quote.nama}</strong></p>}
         {quote.status !== 'approved' && <dl className="mt-2 space-y-1 text-sm text-[#0f172a]/80">
-          <div className="flex justify-between gap-3"><dt>{c.qUnitPrice}</dt><dd className="font-bold text-[#0f172a]">{formatRupiah(quote.harga)}</dd></div>
-          {!quoteChanged && <div className="flex justify-between gap-3"><dt>{c.qCapacity(locDayText(lang, quote.day), quote.remaining, quote.capacity)}</dt><dd className="whitespace-nowrap font-semibold">min. {quote.minOrder}</dd></div>}
+          <div className="flex min-w-0 justify-between gap-3"><dt className="min-w-0 break-words">{c.qUnitPrice}</dt><dd className="shrink-0 font-bold text-[#0f172a]">{formatRupiah(quote.harga)}</dd></div>
+          {!quoteChanged && <div className="flex min-w-0 justify-between gap-3"><dt className="min-w-0 break-words">{c.qCapacity(locDayText(lang, quote.day), quote.remaining, quote.capacity)}</dt><dd className="shrink-0 whitespace-nowrap font-semibold">min. {quote.minOrder}</dd></div>}
           {!quoteChanged && quote.status === 'ready' && (
-            <div className="flex items-baseline justify-between gap-3 border-t border-[#eef2f7] pt-2">
+            <div className="flex min-w-0 items-baseline justify-between gap-3 border-t border-[#eef2f7] pt-2">
               <dt className="font-bold text-[#0f172a]">{c.qTotal}</dt>
-              <dd className="text-lg font-bold text-[#0f766e]" data-testid="quote-total">{formatRupiah(quote.total)}</dd>
+              <dd className="shrink-0 text-lg font-bold text-[#0f766e]" data-testid="quote-total">{formatRupiah(quote.total)}</dd>
             </div>
           )}
         </dl>}
@@ -753,7 +767,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
         {quote.status !== 'approved' && !quoteChanged && (
           <div className="mt-2" data-testid="quote-draft-preview-wrap">
             <p className="text-sm font-semibold text-[#0f172a]">{c.draftPreviewLabel}</p>
-            <pre data-testid="quote-draft-preview" className="mt-1.5 max-h-[80px] overflow-y-auto whitespace-pre-wrap break-words rounded-xl border border-[#e7e2d9] bg-[#fbfaf7] px-3 py-2.5 font-sans text-[13px] leading-relaxed text-[#0f172a] sm:max-h-[154px]">{quote.waText}</pre>
+            <pre data-testid="quote-draft-preview" className="mt-1.5 max-h-[80px] max-w-full overflow-y-auto whitespace-pre-wrap break-words rounded-xl border border-[#e7e2d9] bg-[#fbfaf7] px-3 py-2.5 font-sans text-[13px] leading-relaxed text-[#0f172a] sm:max-h-[154px]">{quote.waText}</pre>
           </div>
         )}
         {quote.status !== 'approved' && quoteChanged && (
@@ -764,7 +778,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
             <p className="mt-3 hidden text-[13px] leading-relaxed text-[#0f172a]/70 sm:block">{c.approveHelper}</p>
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               <button type="button" data-testid="approve-quote-button" onClick={onApproveQuote} disabled={busy}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#b45309] px-5 py-3 text-base font-bold text-white transition-colors hover:bg-[#92400e] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
+                className="inline-flex min-h-[44px] w-full max-w-full items-center justify-center gap-2 rounded-full bg-[#b45309] px-5 py-3 text-base font-bold text-white transition-colors hover:bg-[#92400e] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
                 <Check size={18} aria-hidden="true" /> {c.approveQuote}
               </button>
               {cancelButton}
@@ -776,7 +790,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
             <p className="mt-3 hidden text-[13px] leading-relaxed text-[#0f172a]/70 sm:block">{c.approveOfferHelper}</p>
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               <button type="button" data-testid="approve-quote-button" onClick={onApproveQuote} disabled={busy}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#b45309] px-5 py-3 text-base font-bold text-white transition-colors hover:bg-[#92400e] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
+                className="inline-flex min-h-[44px] w-full max-w-full items-center justify-center gap-2 rounded-full bg-[#b45309] px-5 py-3 text-base font-bold text-white transition-colors hover:bg-[#92400e] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
                 <Check size={18} aria-hidden="true" /> {c.approveOffer}
               </button>
               {cancelButton}
@@ -789,7 +803,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
         {quote.status !== 'approved' && quoteChanged && (
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <button type="button" data-testid="update-quote-button" onClick={onUpdateQuote} disabled={busy}
-              className="rounded-full border border-[#d97706] bg-white px-4 py-2.5 text-sm font-bold text-[#92400e] transition-colors hover:bg-amber-50 disabled:opacity-50">
+              className="inline-flex min-h-[44px] items-center rounded-full border border-[#d97706] bg-white px-4 py-2.5 text-sm font-bold text-[#92400e] transition-colors hover:bg-amber-50 disabled:opacity-50">
               {c.updateQuote}
             </button>
             {cancelButton}
@@ -797,31 +811,31 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
         )}
         {quote.status !== 'approved' && (
           <details className="mt-3 border-t border-[#eef2f7] pt-2" data-testid="quote-edit-details">
-            <summary className="cursor-pointer text-[13px] font-bold text-[#92400e]">{c.editDisclosureTitle}</summary>
+            <summary className="inline-flex min-h-[40px] cursor-pointer items-center break-words text-[13px] font-bold text-[#92400e]">{c.editDisclosureTitle}</summary>
         {proposal && (
           <div className="mt-3" data-testid="quote-proposal">
             <button type="button" data-testid="quote-proposal-button" onClick={() => onApplyProposal(proposal.qty, proposal.day)} disabled={busy}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#b45309] px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#92400e] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
+              className="inline-flex min-h-[44px] w-full max-w-full items-center justify-center gap-2 rounded-full bg-[#b45309] px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#92400e] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
               <Check size={16} aria-hidden="true" />
               {quote.meetsMinimum ? c.moveToDay(locDayText(lang, proposal.day)) : proposal.day === quote.day ? `${c.changeToQty(proposal.qty, unit)} — ${lang === 'id' ? 'bila pelanggan setuju' : 'only if the customer agrees'}` : `${c.changeToQty(proposal.qty, unit)} · ${locDayText(lang, proposal.day)}`}
             </button>
-            <p className="mt-1.5 text-[13px] font-semibold text-[#92400e]">{c.proposalDetail(proposal.qty, unit, locDayText(lang, proposal.day), formatRupiah(proposal.total))}</p>
+            <p className="mt-1.5 min-w-0 break-words text-[13px] font-semibold text-[#92400e]">{c.proposalDetail(proposal.qty, unit, locDayText(lang, proposal.day), formatRupiah(proposal.total))}</p>
           </div>
         )}
         {altMenu && (
           <div className="mt-2" data-testid="quote-alt">
             <button type="button" data-testid="quote-alt-button" onClick={() => onApplyProposal(quote.qty, quote.day, altMenu.itemId)} disabled={busy}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-[#0f766e] bg-white px-5 py-2.5 text-sm font-bold text-[#0f766e] transition-colors hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
+              className="inline-flex min-h-[44px] w-full max-w-full items-center justify-center gap-2 rounded-full border border-[#0f766e] bg-white px-5 py-2.5 text-sm font-bold text-[#0f766e] transition-colors hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
               <Check size={16} aria-hidden="true" />
               {c.altMenuButton(quote.qty, unit)}: {altMenu.nama}
             </button>
-            <p className="mt-1.5 text-[13px] font-semibold text-[#0f766e]">{c.proposalDetail(quote.qty, unit, locDayText(lang, quote.day), formatRupiah(altMenu.total))}</p>
+            <p className="mt-1.5 min-w-0 break-words text-[13px] font-semibold text-[#0f766e]">{c.proposalDetail(quote.qty, unit, locDayText(lang, quote.day), formatRupiah(altMenu.total))}</p>
           </div>
         )}
         {needsFix && (
           <div className="mt-2">
             <button type="button" data-testid="quote-ask-button" onClick={onAskCustomer} disabled={busy}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#d8dee9] bg-white px-4 py-2 text-sm font-bold text-[#0f172a]/80 transition-colors hover:border-[#0f766e] hover:text-[#0f766e] disabled:opacity-50">
+              className="inline-flex min-h-[44px] max-w-full items-center gap-1.5 rounded-full border border-[#d8dee9] bg-white px-4 py-2 text-sm font-bold text-[#0f172a]/80 transition-colors hover:border-[#0f766e] hover:text-[#0f766e] disabled:opacity-50">
               <MessageCircle size={15} aria-hidden="true" /> {c.askCustomerButton}
             </button>
           </div>
@@ -844,21 +858,21 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
           </details>
         )}
         {quote.status === 'approved' && (
-          <div className="mt-3 rounded-xl border border-teal-200 bg-teal-50 p-3" data-testid="quote-downloads">
-            <p className="text-sm font-semibold text-teal-900">{c.waPreviewLabel}</p>
-            <pre data-testid="quote-wa-preview" className="mt-1.5 whitespace-pre-wrap break-words rounded-xl border border-teal-200 bg-white px-3 py-2.5 font-sans text-[13px] leading-relaxed text-[#0f172a]">{quote.waText}</pre>
+          <div className="mt-3 min-w-0 rounded-xl border border-teal-200 bg-teal-50 p-3" data-testid="quote-downloads">
+            <p className="break-words text-sm font-semibold text-teal-900">{c.waPreviewLabel}</p>
+            <pre data-testid="quote-wa-preview" className="mt-1.5 max-w-full whitespace-pre-wrap break-words rounded-xl border border-teal-200 bg-white px-3 py-2.5 font-sans text-[13px] leading-relaxed text-[#0f172a]">{quote.waText}</pre>
             <a href={quoteWaLink(quote.waText)} target="_blank" rel="noreferrer" data-testid="quote-wa-link"
-              className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-[#0f766e] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#115e59]">
+              className="mt-2.5 inline-flex min-h-[44px] max-w-full items-center gap-1.5 rounded-full bg-[#0f766e] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#115e59]">
               <MessageCircle size={16} aria-hidden="true" /> {c.waOpen}
             </a>
             <p className="mt-1.5 text-xs leading-relaxed text-teal-950/80">{c.waOpenNote}</p>
             <div className="mt-2.5 flex flex-wrap gap-2">
               <a href={quoteDownloadUrl(state.sessionId, 'md')} data-testid="quote-download-md"
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#0f766e] bg-white px-3 py-1.5 text-xs font-bold text-[#0f766e] hover:bg-teal-50">
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[#0f766e] bg-white px-3 py-1.5 text-xs font-bold text-[#0f766e] hover:bg-teal-50">
                 <Download size={13} aria-hidden="true" /> {c.downloadMd}
               </a>
               <a href={quoteDownloadUrl(state.sessionId, 'csv')} data-testid="quote-download-csv"
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#0f766e] bg-white px-3 py-1.5 text-xs font-bold text-[#0f766e] hover:bg-teal-50">
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[#0f766e] bg-white px-3 py-1.5 text-xs font-bold text-[#0f766e] hover:bg-teal-50">
                 <Download size={13} aria-hidden="true" /> {c.downloadCsv}
               </a>
             </div>
@@ -869,7 +883,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
   };
 
   const renderCaseCards = () => (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-4 sm:px-5 [@media(max-height:700px)]:py-2.5" data-testid="cases-panel">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3.5 py-3 sm:px-5 sm:py-4 [@media(max-height:700px)]:py-2.5" data-testid="cases-panel">
       <p className="text-sm leading-relaxed text-[#0f172a]/70 [@media(max-height:700px)]:hidden">
         {lang === 'id'
           ? 'Pilih pekerjaan untuk mulai. Ketuk satu kartu, lalu ikuti draf yang disiapkan Kuon di chat. Anda bisa pindah kapan saja dan melanjutkan draf saat kembali.'
@@ -881,7 +895,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
           return (
             <li key={cs.id}>
               <button type="button" data-testid={`case-card-${cs.id}`} onClick={() => selectContext(cs.id)} disabled={busy}
-                className="flex w-full min-w-0 items-start gap-3 rounded-2xl border border-[#e7e2d9] bg-white p-3.5 text-left transition-colors hover:border-[#0f766e] hover:bg-teal-50/50 disabled:opacity-50 [@media(max-height:700px)]:p-2.5">
+                className="flex min-h-[56px] w-full min-w-0 items-start gap-3 rounded-2xl border border-[#e7e2d9] bg-white p-3.5 text-left transition-colors hover:border-[#0f766e] hover:bg-teal-50/50 disabled:opacity-50 [@media(max-height:700px)]:p-2.5">
                 <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#fdf3e3] text-[#b45309] [@media(max-height:700px)]:h-8 [@media(max-height:700px)]:w-8" aria-hidden="true"><Icon size={20} /></span>
                 <span className="min-w-0">
                   <span className="block truncate text-[15px] font-bold text-[#0f172a]">{cs.title[lang]}</span>
@@ -896,7 +910,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
         {lang === 'id' ? 'Setiap kartu membuka contoh pesan pelanggan atau staf. Kuon mengecek data contoh dan menyiapkan draf; admin yang memeriksa, menyetujui, dan mengirim.' : 'Each card opens a sample customer or staff message. Kuon checks the sample data and prepares a draft; the admin reviews, approves, and sends.'}
       </p>
       <button type="button" onClick={onShowOtherCases}
-        className="mx-auto mt-2 block text-sm font-semibold text-[#0f766e] underline underline-offset-2">
+        className="mx-auto mt-2 inline-flex min-h-[44px] items-center text-sm font-semibold text-[#0f766e] underline underline-offset-2">
         {lang === 'id' ? 'Pakai data sendiri & kasus lanjutan ↓' : 'Use your own data & advanced cases ↓'}
       </button>
     </div>
@@ -916,12 +930,12 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
         <p className="min-w-0 text-sm font-semibold text-teal-950">{art.label}</p>
         <span className="flex shrink-0 items-center gap-1.5">
           <button type="button" data-testid="chat-artifact-copy" onClick={() => void copyArtifact()} disabled={busy}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#0f766e] bg-white px-3 py-1.5 text-xs font-bold text-[#0f766e] hover:bg-teal-50 disabled:opacity-50">
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[#0f766e] bg-white px-3 py-1.5 text-xs font-bold text-[#0f766e] hover:bg-teal-50 disabled:opacity-50">
             {copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
             {copied ? (lang === 'id' ? 'Tersalin' : 'Copied') : (lang === 'id' ? 'Salin' : 'Copy')}
           </button>
           <a href={chatArtifactUrl(state.sessionId, art.kind)} data-testid="chat-artifact-download"
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#0f766e] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#115e59]">
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#0f766e] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#115e59]">
             <Download size={13} aria-hidden="true" /> {lang === 'id' ? 'Unduh' : 'Download'}
           </a>
         </span>
@@ -932,12 +946,12 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
   const renderDetailPanel = () => {
     const p = state?.panels;
     const head = (
-      <div className="border-b border-[#e7e2d9] px-4 py-3.5 sm:px-5">
-        <h2 className="text-lg font-bold text-[#0f172a]">{state?.contextMeta?.title[lang] ?? c.assistantName}</h2>
-        <p className="mt-0.5 text-[13px] text-[#0f172a]/65">{state?.contextMeta?.greeting[lang]}</p>
+      <div className="border-b border-[#e7e2d9] px-3.5 py-3 sm:px-5 sm:py-3.5">
+        <h2 className="break-words text-base font-bold text-[#0f172a] sm:text-lg">{state?.contextMeta?.title[lang] ?? c.assistantName}</h2>
+        <p className="mt-0.5 break-words text-[13px] text-[#0f172a]/65">{state?.contextMeta?.greeting[lang]}</p>
       </div>
     );
-    const scrollCls = 'min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5';
+    const scrollCls = 'min-h-0 min-w-0 flex-1 overflow-y-auto px-3.5 py-3 sm:px-5 sm:py-4';
     if (context === 'keluhan-toko-online' && p?.toko) {
       const t = p.toko;
       return (<>
@@ -953,7 +967,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
           <ul className="mt-2 space-y-2">
             {t.lateOrders.map((o) => (
               <li key={o.orderId} data-testid="toko-late-row">
-                <button type="button" disabled={busy} onClick={() => sendText(`${lang === 'id' ? 'Cek pesanan' : 'Check order'} #${o.orderId}`)} className="w-full rounded-xl border border-[#e7e2d9] bg-white px-3 py-2.5 text-left hover:border-teal-700 hover:bg-teal-50">
+                <button type="button" disabled={busy} onClick={() => sendText(`${lang === 'id' ? 'Cek pesanan' : 'Check order'} #${o.orderId}`)} className="min-h-[44px] w-full min-w-0 rounded-xl border border-[#e7e2d9] bg-white px-3 py-2.5 text-left hover:border-teal-700 hover:bg-teal-50">
                 <p className="text-sm font-bold text-[#0f172a]">#{o.orderId} · {o.pelanggan} {o.checked && <span className="ml-1 rounded-full bg-teal-100 px-1.5 py-0.5 text-[10px] font-bold text-[#0f766e]">{lang === 'id' ? 'SUDAH DICEK' : 'CHECKED'}</span>}</p>
                 <p className="mt-0.5 text-[13px] text-[#0f172a]/65">{o.barang} · {o.kurir} · {o.kota} · {o.lateDays} {lang === 'id' ? 'hari lewat janji' : 'day(s) past promise'}</p>
                 </button>
@@ -987,7 +1001,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
           <ul className="mt-2 space-y-2">
             {s2.conflictRequests.map((r2, i) => (
               <li key={i}>
-                <button type="button" disabled={busy} onClick={() => sendText(`${lang === 'id' ? 'Cek jadwal' : 'Check schedule'} ${r2.staf} ${r2.hari} ${r2.jam}`)} className="w-full rounded-xl border border-[#e7e2d9] bg-white px-3 py-2.5 text-left hover:border-teal-700 hover:bg-teal-50">
+                <button type="button" disabled={busy} onClick={() => sendText(`${lang === 'id' ? 'Cek jadwal' : 'Check schedule'} ${r2.staf} ${r2.hari} ${r2.jam}`)} className="min-h-[44px] w-full min-w-0 rounded-xl border border-[#e7e2d9] bg-white px-3 py-2.5 text-left hover:border-teal-700 hover:bg-teal-50">
                 <p className="text-sm font-bold text-[#0f172a]">{r2.nama} · {r2.layanan}</p>
                 <p className="mt-0.5 text-[13px] text-[#0f172a]/65">{r2.staf} · {locDayText(lang, r2.hari)} {r2.jam}</p>
                 </button>
@@ -1005,12 +1019,12 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
         {head}
         <div className={scrollCls} data-testid="panel-pengadaan">
           <dl className="space-y-2 text-sm">
-            <div className="flex justify-between gap-3"><dt className="text-[#0f172a]/65">{lang === 'id' ? 'Pesanan (PO)' : 'Order (PO)'}</dt><dd className="font-bold">{g.poId}</dd></div>
-            <div className="flex justify-between gap-3"><dt className="text-[#0f172a]/65">{lang === 'id' ? 'Bukti terima barang' : 'Delivery proof'}</dt><dd className="font-bold">{g.sjId}</dd></div>
-            <div className="flex justify-between gap-3"><dt className="text-[#0f172a]/65">{lang === 'id' ? 'Tagihan pemasok' : 'Supplier invoice'}</dt><dd className="font-bold">{g.invoiceId}</dd></div>
-            <div className="flex justify-between gap-3"><dt className="text-[#0f172a]/65">{lang === 'id' ? 'Diterima dari pesanan' : 'Received of ordered'}</dt><dd className="font-bold">{g.receivedQty} / {g.orderedQty}</dd></div>
-            <div className="flex justify-between gap-3"><dt className="text-[#0f172a]/65">{lang === 'id' ? 'Seharusnya dibayar' : 'Amount that should be paid'}</dt><dd className="font-bold">{g.correctLabel}</dd></div>
-            <div className="flex justify-between gap-3"><dt className="text-[#0f172a]/65">{lang === 'id' ? 'Tertagih' : 'Billed'}</dt><dd className="font-bold">{g.billedLabel}</dd></div>
+            <div className="flex min-w-0 justify-between gap-3"><dt className="min-w-0 text-[#0f172a]/65">{lang === 'id' ? 'Pesanan (PO)' : 'Order (PO)'}</dt><dd className="min-w-0 break-words font-bold [overflow-wrap:anywhere]">{g.poId}</dd></div>
+            <div className="flex min-w-0 justify-between gap-3"><dt className="min-w-0 text-[#0f172a]/65">{lang === 'id' ? 'Bukti terima barang' : 'Delivery proof'}</dt><dd className="min-w-0 break-words font-bold [overflow-wrap:anywhere]">{g.sjId}</dd></div>
+            <div className="flex min-w-0 justify-between gap-3"><dt className="min-w-0 text-[#0f172a]/65">{lang === 'id' ? 'Tagihan pemasok' : 'Supplier invoice'}</dt><dd className="min-w-0 break-words font-bold [overflow-wrap:anywhere]">{g.invoiceId}</dd></div>
+            <div className="flex min-w-0 justify-between gap-3"><dt className="min-w-0 text-[#0f172a]/65">{lang === 'id' ? 'Diterima dari pesanan' : 'Received of ordered'}</dt><dd className="shrink-0 font-bold">{g.receivedQty} / {g.orderedQty}</dd></div>
+            <div className="flex min-w-0 justify-between gap-3"><dt className="min-w-0 text-[#0f172a]/65">{lang === 'id' ? 'Seharusnya dibayar' : 'Amount that should be paid'}</dt><dd className="shrink-0 font-bold">{g.correctLabel}</dd></div>
+            <div className="flex min-w-0 justify-between gap-3"><dt className="min-w-0 text-[#0f172a]/65">{lang === 'id' ? 'Tertagih' : 'Billed'}</dt><dd className="shrink-0 font-bold">{g.billedLabel}</dd></div>
           </dl>
           {g.hasGap ? (
             <p className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm font-semibold text-amber-950" data-testid="pengadaan-gap">
@@ -1037,7 +1051,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
             {u.branches.map((b) => (
               <li key={b.name} data-testid="ulasan-branch-row">
                 <button type="button" disabled={busy} onClick={() => sendText(b.name)} className="w-full text-left hover:text-teal-700">
-                <div className="flex justify-between gap-2 text-[13px]"><span className="font-bold text-[#0f172a]">{b.name}</span><span className="text-[#0f172a]/65">{b.count} · {b.low} {lang === 'id' ? 'rendah' : 'low'} · ★{b.avg.toFixed(1)}</span></div>
+                <div className="flex min-w-0 justify-between gap-2 text-[13px]"><span className="min-w-0 truncate font-bold text-[#0f172a]">{b.name}</span><span className="shrink-0 text-[#0f172a]/65">{b.count} · {b.low} {lang === 'id' ? 'rendah' : 'low'} · ★{b.avg.toFixed(1)}</span></div>
                 <div className="mt-1 h-2 overflow-hidden rounded-full bg-[#f0ece3]"><div className="h-full rounded-full bg-[#b45309]" style={{ width: `${Math.round((b.count / maxCount) * 100)}%` }} /></div>
                 </button>
               </li>
@@ -1067,7 +1081,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
           <ul className="mt-2 space-y-2">
             {d.questions.map((qq) => (
               <li key={qq.index}>
-                <button type="button" disabled={busy} onClick={() => sendText(qq.text)} className="w-full rounded-xl border border-[#e7e2d9] bg-white px-3 py-2.5 text-left hover:border-teal-700 hover:bg-teal-50">
+                <button type="button" disabled={busy} onClick={() => sendText(qq.text)} className="min-h-[44px] w-full min-w-0 rounded-xl border border-[#e7e2d9] bg-white px-3 py-2.5 text-left hover:border-teal-700 hover:bg-teal-50">
                 <p className="text-[13px] leading-relaxed text-[#0f172a]/85">{qq.text}</p>
                 <p className="mt-1 text-xs font-semibold">{qq.answered
                   ? <span className="text-[#0f766e]">{qq.sectionTitle}</span>
@@ -1091,34 +1105,34 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
 
   const renderKateringPanel = () => (
     <>
-          <div className="border-b border-[#e7e2d9] px-4 py-3.5 sm:px-5">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-3">
-                <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#fdf3e3] font-display text-lg font-bold text-[#b45309]" aria-hidden="true">
-                  <ChefHat size={25} />
+          <div className="border-b border-[#e7e2d9] px-3.5 py-3 sm:px-5 sm:py-3.5">
+            <div className="flex flex-wrap items-start justify-between gap-2.5 sm:gap-3">
+              <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
+                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#fdf3e3] font-display text-lg font-bold text-[#b45309] sm:h-11 sm:w-11" aria-hidden="true">
+                  <ChefHat size={24} />
                 </span>
                 <div className="min-w-0">
-                  <h2 className="truncate text-lg font-bold text-[#0f172a]">
+                  <h2 className="truncate text-base font-bold text-[#0f172a] sm:text-lg">
                     {state?.shop.name ?? 'Dapur Nusantara'}
                     <span className="ml-2 hidden rounded-full bg-amber-100 px-2 py-0.5 align-middle text-[11px] font-bold text-amber-900 sm:inline">{c.demoLabel}</span>
                   </h2>
-                  <p className="text-[13px] text-[#0f172a]/65">{state ? state.shop.tagline[lang] : ''}</p>
+                  <p className="truncate text-[13px] text-[#0f172a]/65">{state ? state.shop.tagline[lang] : ''}</p>
                   <p className="text-xs font-semibold text-[#0f766e]" data-testid="catalog-count">
                     {c.itemsCount(catalog.length)}{newCount > 0 ? ` · ${c.newInSession(newCount)}` : ''}
                   </p>
                 </div>
               </div>
-              <div className="relative w-full max-w-[240px]">
+              <div className="relative w-full min-w-0 sm:max-w-[240px]">
                 <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#0f172a]/45" aria-hidden="true" />
                 <label htmlFor="catalog-search" className="sr-only">{c.searchLabel}</label>
                 <input id="catalog-search" data-testid="catalog-search" type="search" value={query} placeholder={c.catalogSearch}
                   onChange={(e) => setQuery(e.target.value)}
-                  className="w-full rounded-full border border-[#d8dee9] bg-[#fbfaf7] py-2 pl-9 pr-3 text-sm text-[#0f172a] placeholder:text-[#64748b]" />
+                  className="min-h-[44px] w-full min-w-0 rounded-full border border-[#d8dee9] bg-[#fbfaf7] py-2 pl-9 pr-3 text-base text-[#0f172a] placeholder:text-[#64748b] sm:text-sm" />
               </div>
             </div>
           </div>
 
-          <div ref={catalogPanelRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5" data-testid="catalog-panel">
+          <div ref={catalogPanelRef} className="min-h-0 min-w-0 flex-1 overflow-y-auto px-3.5 py-3 sm:px-5 sm:py-4" data-testid="catalog-panel">
             {visibleCatalog.length === 0 ? (
               <p className="py-10 text-center text-sm text-[#0f172a]/65">
                 {lang === 'id' ? 'Tidak ada menu yang cocok dengan pencarianmu.' : 'No item matches your search.'}
@@ -1149,7 +1163,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
                       {item.deskripsi && <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-[#0f172a]/70">{item.deskripsi}</p>}
                       <div className="mt-auto flex flex-wrap items-center justify-between gap-1 pt-2">
                         <p className="text-[15px] font-bold text-[#0f766e]" data-testid="catalog-price">{formatRupiah(item.harga)}</p>
-                        <button type="button" disabled={busy} className="rounded-full bg-teal-50 px-2.5 py-1.5 text-xs font-bold text-teal-800 hover:bg-teal-100"
+                        <button type="button" disabled={busy} className="inline-flex min-h-[40px] items-center rounded-full bg-teal-50 px-2.5 py-1.5 text-xs font-bold text-teal-800 hover:bg-teal-100"
                           onClick={() => sendText(`${lang === 'id' ? 'Buat penawaran' : 'Quote'} “${item.nama}”`)}>
                           {lang === 'id' ? 'Hitung rincian harga' : 'Price breakdown'}
                         </button>
@@ -1165,16 +1179,54 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
                 : 'Newly saved items appear only in this browser session until reset or server restart.'}
             </p>
             <button type="button" onClick={onShowOtherCases}
-              className="mx-auto mt-2 block text-sm font-semibold text-[#0f766e] underline underline-offset-2">
+              className="mx-auto mt-2 flex min-h-[44px] items-center text-sm font-semibold text-[#0f766e] underline underline-offset-2">
               {lang === 'id' ? 'Pakai data sendiri & kasus lanjutan ↓' : 'Use your own data & advanced cases ↓'}
             </button>
           </div>
     </>
   );
 
+  const renderRecommendations = (inline: boolean) => {
+    const recs = state?.recommendations ?? [];
+    if (!state || recs.length === 0) return null;
+    const isWelcome = messages.length <= 1;
+    const heading = lang === 'id'
+      ? (isWelcome ? 'Contoh pekerjaan — ketuk untuk mulai' : 'Langkah berikutnya')
+      : (isWelcome ? 'Sample jobs — tap to start' : 'Next steps');
+    const ariaLabel = lang === 'id' ? 'Rekomendasi dari data contoh' : 'Recommendations from sample data';
+    if (inline) {
+      return (
+        <div className="mt-4 flex min-w-0 flex-col gap-2" data-testid="chat-recommendations" aria-label={ariaLabel}>
+          <p className="text-xs font-bold text-slate-600">{heading}</p>
+          {recs.map((r2, i) => (
+            <button key={r2.id} type="button" data-testid="chat-recommendation" onClick={() => onRecommendation(r2.actionId)} disabled={busy}
+              className={`flex min-h-[44px] w-full min-w-0 max-w-full flex-col justify-center rounded-xl border px-3 py-2 text-left transition-colors disabled:opacity-50 ${i === 0 ? 'border-teal-700 bg-teal-700 text-white hover:bg-teal-800' : 'border-teal-700/30 bg-white text-teal-800 hover:bg-teal-50'}`}>
+              <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-bold"><Sparkles size={13} className="shrink-0" aria-hidden="true" /><span className="min-w-0 break-words">{r2.label}</span></span>
+              {r2.detail && <span className={`mt-0.5 line-clamp-1 pl-[19px] text-xs leading-snug lg:line-clamp-2 ${i === 0 ? 'text-teal-50' : 'text-slate-600'}`}>{r2.detail}</span>}
+            </button>
+          ))}
+        </div>
+      );
+    }
+    return (
+      <div className="min-w-0 border-t border-[#e7e2d9] bg-[#fbfaf7] px-3.5 py-2 sm:px-4 lg:max-h-[31%] lg:overflow-y-auto lg:border-t-0 lg:bg-transparent lg:py-0 lg:pb-2" data-testid="chat-recommendations" aria-label={ariaLabel}>
+        <p className="sr-only text-xs font-bold text-slate-600 lg:not-sr-only lg:mb-1.5">{heading}</p>
+        <div className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 lg:flex-wrap lg:overflow-x-visible lg:pb-0">
+          {recs.map((r2, i) => (
+            <button key={r2.id} type="button" data-testid="chat-recommendation" onClick={() => onRecommendation(r2.actionId)} disabled={busy}
+              className={`flex min-h-[40px] max-w-[85vw] shrink-0 flex-col justify-center rounded-full border px-3 py-2 text-left transition-colors disabled:opacity-50 lg:min-h-11 lg:w-full lg:max-w-full lg:rounded-xl ${i === 0 && isWelcome ? 'border-teal-700 bg-teal-700 text-white hover:bg-teal-800' : 'border-teal-700/30 bg-white text-teal-800 hover:bg-teal-50'}`}>
+              <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-bold"><Sparkles size={13} className="shrink-0" aria-hidden="true" /><span className="max-w-[62vw] truncate lg:max-w-none lg:whitespace-normal lg:break-words">{r2.label}</span></span>
+              {r2.detail && <span className="mt-0.5 hidden pl-[19px] text-xs leading-snug text-slate-600 lg:block lg:line-clamp-2">{r2.detail}</span>}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
   if (loading && !state) {
     return (
-      <div className="flex h-full min-h-[320px] items-center justify-center rounded-3xl border border-[#e7e2d9] bg-white" role="status">
+      <div className="flex h-full min-h-[320px] items-center justify-center border-b border-[#e7e2d9] bg-white px-4 sm:rounded-3xl sm:border sm:shadow-[0_16px_48px_rgba(15,23,42,0.08)]" role="status">
         <p className="inline-flex items-center gap-2 text-sm font-semibold text-[#0f172a]/70">
           <Loader2 size={18} className="animate-spin" aria-hidden="true" /> {c.loading}
         </p>
@@ -1184,13 +1236,13 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
 
   if (serverOff && !state) {
     return (
-      <div className="flex h-full min-h-[320px] items-center justify-center rounded-3xl border border-amber-300 bg-amber-50 p-6" role="alert">
-        <div className="max-w-md text-center">
+      <div className="flex h-full min-h-[320px] items-center justify-center border-b border-amber-300 bg-amber-50 p-4 sm:rounded-3xl sm:border sm:p-6 sm:shadow-[0_16px_48px_rgba(15,23,42,0.08)]" role="alert">
+        <div className="w-full min-w-0 max-w-md text-center">
           <AlertTriangle size={28} className="mx-auto text-amber-700" aria-hidden="true" />
           <h2 className="mt-3 text-lg font-bold text-amber-950">{c.serverOffTitle}</h2>
           <p className="mt-1.5 text-sm leading-relaxed text-amber-950/85">{IS_PROD ? c.serverOffBodyProd : c.serverOffBody}</p>
-          {!IS_PROD && <code className="mt-3 block overflow-x-auto whitespace-nowrap rounded-lg bg-white px-3 py-2 font-mono text-[13px] text-[#0f172a]">{SERVER_CMD}</code>}
-          <button type="button" onClick={() => void init(true)} className="mt-4 rounded-full bg-[#0f766e] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#115e59]">
+          {!IS_PROD && <code className="mt-3 block max-w-full overflow-x-auto whitespace-nowrap rounded-lg bg-white px-3 py-2 font-mono text-[13px] text-[#0f172a]">{SERVER_CMD}</code>}
+          <button type="button" onClick={() => void init(true)} className="mt-4 inline-flex min-h-[44px] items-center rounded-full bg-[#0f766e] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#115e59]">
             {c.retry}
           </button>
         </div>
@@ -1199,17 +1251,17 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-3xl border border-[#e7e2d9] bg-white shadow-[0_16px_48px_rgba(15,23,42,0.08)]" data-testid="chat-workspace">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-none border-x-0 border-t-0 border-b border-[#e7e2d9] bg-white shadow-none sm:rounded-3xl sm:border sm:shadow-[0_16px_48px_rgba(15,23,42,0.08)]" data-testid="chat-workspace">
       {/* Tab mobile: chat dulu, katalog jelas */}
       <div className="grid grid-cols-2 border-b border-[#e7e2d9] bg-[#fbfaf7] lg:hidden" role="tablist" aria-label={`${c.chatTab} / ${c.catalogTab}`}>
         <button type="button" role="tab" aria-selected={mobileTab === 'chat'} data-testid="mobile-tab-chat"
           onClick={() => setMobileTab('chat')}
-          className={`px-4 py-2.5 text-sm font-bold [@media(max-height:700px)]:py-2 ${mobileTab === 'chat' ? 'bg-white text-[#0f766e] shadow-[inset_0_-2px_0_#0f766e]' : 'text-[#0f172a]/65'}`}>
+          className={`inline-flex min-h-[44px] items-center justify-center px-4 py-2 text-sm font-bold ${mobileTab === 'chat' ? 'bg-white text-[#0f766e] shadow-[inset_0_-2px_0_#0f766e]' : 'text-[#0f172a]/65'}`}>
           {c.chatTab}
         </button>
         <button type="button" role="tab" aria-selected={mobileTab === 'catalog'} data-testid="mobile-tab-catalog"
           onClick={() => setMobileTab('catalog')}
-          className={`px-4 py-2.5 text-sm font-bold [@media(max-height:700px)]:py-2 ${mobileTab === 'catalog' ? 'bg-white text-[#0f766e] shadow-[inset_0_-2px_0_#0f766e]' : 'text-[#0f172a]/65'}`}>
+          className={`inline-flex min-h-[44px] items-center justify-center px-4 py-2 text-sm font-bold ${mobileTab === 'catalog' ? 'bg-white text-[#0f766e] shadow-[inset_0_-2px_0_#0f766e]' : 'text-[#0f172a]/65'}`}>
           {panelTabLabel}
         </button>
       </div>
@@ -1217,45 +1269,53 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] lg:grid-cols-[430px_minmax(0,1fr)] xl:grid-cols-[470px_minmax(0,1fr)]">
         {/* Kolom chat */}
         <section aria-label={c.assistantName} className={`min-h-0 min-w-0 flex-col border-[#e7e2d9] bg-[#fbfaf7] lg:flex lg:border-r ${mobileTab === 'chat' ? 'flex' : 'hidden'}`}>
-          <div className="flex items-center justify-between gap-2 border-b border-[#e7e2d9] bg-white px-4 py-3 [@media(max-height:700px)]:py-2">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0f766e] text-white" aria-hidden="true">
-                <Bot size={18} />
+          <div className="flex items-center justify-between gap-2 border-b border-[#e7e2d9] bg-white px-3 py-2 sm:px-4 sm:py-3">
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0f766e] text-white sm:h-9 sm:w-9" aria-hidden="true">
+                <Bot size={17} />
               </span>
-              <div className="min-w-0">
-                <p className="truncate text-[15px] font-bold text-[#0f172a]">{state?.contextMeta?.title[lang] ?? c.assistantName}</p>
-                <p className="truncate text-xs text-[#0f172a]/70">{context === 'all' ? state?.contextMeta?.greeting[lang] : state?.cases?.find(cs => cs.id === context)?.fact[lang]}</p>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-bold leading-tight text-[#0f172a] sm:text-[15px]">{state?.contextMeta?.title[lang] ?? c.assistantName}</p>
+                <p className="flex min-w-0 items-center gap-1.5 text-[11px] leading-tight text-[#0f172a]/70 sm:text-xs">
+                  <span className="min-w-0 flex-1 truncate">{context === 'all' ? state?.contextMeta?.greeting[lang] : state?.cases?.find(cs => cs.id === context)?.fact[lang]}</span>
+                  {engineLabel && (
+                    <span className="inline-flex max-w-[46vw] shrink-0 items-center truncate rounded-full bg-teal-50 px-1.5 py-0.5 text-[9px] font-bold leading-none text-[#0f766e] sm:max-w-none sm:px-2 sm:text-[10px]">{engineLabel}</span>
+                  )}
+                </p>
               </div>
             </div>
             {confirmReset ? (
               <span className="flex shrink-0 items-center gap-1.5 text-xs font-bold">
                 <span className="hidden max-w-[150px] text-[#0f172a]/70 sm:block">{c.resetConfirm}</span>
-                <button type="button" data-testid="reset-confirm-button" onClick={onReset} disabled={busy} className="rounded-full bg-red-700 px-2.5 py-1.5 text-white disabled:opacity-50">{c.yes}</button>
-                <button type="button" onClick={() => setConfirmReset(false)} className="rounded-full border border-[#cbd5e1] bg-white px-2.5 py-1.5 text-[#0f172a]">{c.no}</button>
+                <button type="button" data-testid="reset-confirm-button" onClick={onReset} disabled={busy} className="inline-flex min-h-[40px] items-center rounded-full bg-red-700 px-2.5 py-1.5 text-white disabled:opacity-50">{c.yes}</button>
+                <button type="button" onClick={() => setConfirmReset(false)} className="inline-flex min-h-[40px] items-center rounded-full border border-[#cbd5e1] bg-white px-2.5 py-1.5 text-[#0f172a]">{c.no}</button>
               </span>
             ) : (
               <button type="button" aria-label={c.reset} data-testid="chat-reset-button" onClick={() => setConfirmReset(true)} disabled={busy}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#d8dee9] bg-white px-3 py-1.5 text-xs font-bold text-[#0f172a]/75 transition-colors hover:border-[#0f766e] hover:text-[#0f766e] disabled:opacity-50">
+                className="inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-[#d8dee9] bg-white px-2.5 py-1.5 text-xs font-bold text-[#0f172a]/75 transition-colors hover:border-[#0f766e] hover:text-[#0f766e] disabled:opacity-50 sm:px-3">
                 <RotateCcw size={13} aria-hidden="true" /> <span className="hidden sm:inline">{c.reset}</span>
               </button>
             )}
           </div>
 
-          <div className="flex flex-wrap gap-1.5 border-b border-[#e7e2d9] bg-white px-3 py-2 sm:px-4 [@media(max-height:700px)]:py-1.5" data-testid="context-chips" aria-label={lang === 'id' ? 'Pilih pekerjaan' : 'Choose a job'}>
-            <button type="button" data-testid="context-chip-all" aria-pressed={context === 'all'} onClick={() => selectContext('all')} disabled={busy}
-              className={`shrink-0 whitespace-nowrap rounded-full px-2 py-1.5 text-xs font-bold transition-colors disabled:opacity-50 sm:px-3 [@media(max-height:700px)]:py-1 ${context === 'all' ? 'bg-[#0f766e] text-white' : 'border border-teal-700/30 bg-white text-teal-800 hover:bg-teal-50'}`}>
-              {lang === 'id' ? 'Semua' : 'All'}
-            </button>
-            {(state?.cases ?? []).map((cs) => (
-              <button key={cs.id} type="button" data-testid={`context-chip-${cs.id}`} aria-pressed={context === cs.id} onClick={() => selectContext(cs.id)} disabled={busy}
-                aria-label={cs.title[lang]}
-                className={`shrink-0 whitespace-nowrap rounded-full px-2 py-1.5 text-xs font-bold transition-colors disabled:opacity-50 sm:px-3 [@media(max-height:700px)]:py-1 ${context === cs.id ? 'bg-[#0f766e] text-white' : 'border border-teal-700/30 bg-white text-teal-800 hover:bg-teal-50'}`}>
-                {cs.id === 'pengadaan-restoran' ? (lang === 'id' ? 'Pengadaan' : 'Procurement') : cs.id === 'ulasan-kedai-kopi' ? (lang === 'id' ? 'Ulasan' : 'Reviews') : cs.title[lang]}
+          <div className="relative border-b border-[#e7e2d9] bg-white">
+            <div className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto px-3 py-1.5 sm:px-4 lg:flex-wrap lg:overflow-x-visible" data-testid="context-chips" aria-label={lang === 'id' ? 'Pilih pekerjaan' : 'Choose a job'}>
+              <button type="button" data-testid="context-chip-all" aria-pressed={context === 'all'} onClick={() => selectContext('all')} disabled={busy}
+                className={`inline-flex min-h-[40px] shrink-0 items-center whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold transition-colors disabled:opacity-50 ${context === 'all' ? 'bg-[#0f766e] text-white' : 'border border-teal-700/30 bg-white text-teal-800 hover:bg-teal-50'}`}>
+                {lang === 'id' ? 'Semua' : 'All'}
               </button>
-            ))}
+              {(state?.cases ?? []).map((cs) => (
+                <button key={cs.id} type="button" data-testid={`context-chip-${cs.id}`} aria-pressed={context === cs.id} onClick={() => selectContext(cs.id)} disabled={busy}
+                  aria-label={cs.title[lang]}
+                  className={`inline-flex min-h-[40px] shrink-0 items-center whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold transition-colors disabled:opacity-50 ${context === cs.id ? 'bg-[#0f766e] text-white' : 'border border-teal-700/30 bg-white text-teal-800 hover:bg-teal-50'}`}>
+                  {cs.id === 'pengadaan-restoran' ? (lang === 'id' ? 'Pengadaan' : 'Procurement') : cs.id === 'ulasan-kedai-kopi' ? (lang === 'id' ? 'Ulasan' : 'Reviews') : cs.title[lang]}
+                </button>
+              ))}
+            </div>
+            <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-white to-transparent lg:hidden" />
           </div>
 
-          <div ref={messagesRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3.5 py-4 sm:px-4 [@media(max-height:700px)]:space-y-2 [@media(max-height:700px)]:py-2.5" data-testid="chat-messages" aria-live="polite">
+          <div ref={messagesRef} className="min-h-0 min-w-0 flex-1 space-y-2.5 overflow-y-auto px-3 py-3 sm:space-y-3 sm:px-4 sm:py-4 [@media(max-height:700px)]:space-y-2 [@media(max-height:700px)]:py-2.5" data-testid="chat-messages" aria-live="polite">
             {messages.map(msg => (
               <Fragment key={msg.id}>
                 {renderMessage(msg)}
@@ -1266,6 +1326,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
             {context === 'chat-katering' && renderDraftCard()}
             {context === 'chat-katering' && quote && !messages.some(msg => msg.id === quote.messageId) && renderQuoteCard()}
             {state?.lastArtifact && !state.pendingApproval && renderArtifactStrip()}
+            {messages.length <= 1 && renderRecommendations(true)}
             {busy && (
               <p className="inline-flex items-center gap-2 text-sm font-semibold text-[#0f172a]/60" role="status">
                 <Loader2 size={15} className="animate-spin" aria-hidden="true" /> {lang === 'id' ? 'Kuon memeriksa…' : 'Kuon is checking…'}
@@ -1279,41 +1340,26 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
             </p>
           )}
 
-          {state && (state.recommendations?.length ?? 0) > 0 && (
-            <div className={`flex ${messages.length === 1 ? 'max-h-[48%]' : 'max-h-[31%]'} flex-col gap-1.5 overflow-y-auto px-3.5 pb-2 sm:px-4 [@media(max-height:700px)]:gap-1 [@media(max-height:700px)]:pb-1.5`} data-testid="chat-recommendations" aria-label={lang === 'id' ? 'Rekomendasi dari data contoh' : 'Recommendations from sample data'}>
-              <p className="text-xs font-bold text-slate-600">
-                {lang === 'id'
-                  ? (messages.length === 1 ? 'Contoh pekerjaan — ketuk untuk mulai' : 'Langkah berikutnya')
-                  : (messages.length === 1 ? 'Sample jobs — tap to start' : 'Next steps')}
-              </p>
-              {(state.recommendations ?? []).map((r2, i) => (
-                <button key={r2.id} type="button" data-testid="chat-recommendation" onClick={() => onRecommendation(r2.actionId)} disabled={busy}
-                  className={`min-h-11 w-full min-w-0 rounded-xl border px-3 py-2 text-left transition-colors disabled:opacity-50 ${i === 0 && messages.length === 1 ? 'border-teal-700 bg-teal-700 text-white hover:bg-teal-800' : 'border-teal-700/30 bg-white text-teal-800 hover:bg-teal-50'}`}>
-                  <span className="flex items-center gap-1.5 text-[13px] font-bold"><Sparkles size={13} className="shrink-0" aria-hidden="true" /><span className="min-w-0 break-words">{r2.label}</span></span>
-                  {r2.detail && <span className={`mt-0.5 pl-[19px] text-xs leading-snug ${i === 0 || messages.length === 1 ? 'block [@media(max-height:700px)]:hidden' : 'hidden [@media(min-height:850px)]:block'} ${i === 0 && messages.length === 1 ? 'text-teal-50' : 'text-slate-600'}`}>{r2.detail}</span>}
-                </button>
-              ))}
-            </div>
-          )}
+          {messages.length > 1 && renderRecommendations(false)}
           {state && (state.recommendations?.length ?? 0) === 0 && suggestions.length > 0 && (
-            <div className="flex max-h-[36%] flex-wrap gap-1.5 overflow-y-auto px-3.5 pb-3 sm:px-4" data-testid="chat-suggestions" aria-label={lang === 'id' ? 'Pilihan berikutnya' : 'Next choices'}>
+            <div className="no-scrollbar flex max-w-full flex-nowrap gap-1.5 overflow-x-auto px-3.5 py-2 sm:px-4 lg:max-h-[36%] lg:flex-wrap lg:overflow-x-visible lg:overflow-y-auto lg:pb-3" data-testid="chat-suggestions" aria-label={lang === 'id' ? 'Pilihan berikutnya' : 'Next choices'}>
               {suggestions.map((sug) => (
                 <button key={sug} type="button" data-testid="chat-suggestion" onClick={() => sendText(sug)} disabled={busy}
-                  className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-2xl border border-teal-700/30 bg-white px-3 py-2 text-left text-[13px] font-semibold text-teal-800 transition-colors hover:bg-teal-50 disabled:opacity-50">
-                  <Sparkles size={13} className="shrink-0" aria-hidden="true" /> <span className="min-w-0 break-words">{sug}</span>
+                  className="inline-flex min-h-[40px] max-w-[85vw] shrink-0 items-center gap-1.5 rounded-full border border-teal-700/30 bg-white px-3 py-2 text-left text-[13px] font-semibold text-teal-800 transition-colors hover:bg-teal-50 disabled:opacity-50 lg:max-w-full lg:rounded-2xl">
+                  <Sparkles size={13} className="shrink-0" aria-hidden="true" /> <span className="max-w-[62vw] truncate lg:max-w-none lg:whitespace-normal lg:break-words">{sug}</span>
                 </button>
               ))}
             </div>
           )}
 
-          <form onSubmit={onSubmit} className="border-t border-[#e7e2d9] bg-white px-3.5 py-3 sm:px-4" data-testid="chat-composer">
+          <form onSubmit={onSubmit} className="shrink-0 border-t border-[#e7e2d9] bg-white px-3.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2.5 sm:px-4 sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))]" data-testid="chat-composer">
             <div className="flex items-center gap-2">
               <label htmlFor="chat-input" className="sr-only">{c.composerLabel}</label>
               <input
                 id="chat-input"
                 ref={composerRef}
                 data-testid="chat-input"
-                className="min-w-0 flex-1 rounded-full border border-[#d8dee9] bg-[#fbfaf7] px-4 py-2.5 text-[15px] text-[#0f172a] placeholder:text-[#64748b]"
+                className="min-h-[44px] min-w-0 flex-1 rounded-full border border-[#d8dee9] bg-[#fbfaf7] px-4 py-2.5 text-base text-[#0f172a] placeholder:text-[#64748b] sm:text-sm"
                 value={input}
                 disabled={busy}
                 placeholder={c.composerPlaceholder}
@@ -1321,11 +1367,11 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
               />
               <button type="submit" data-testid="chat-send-button" disabled={busy || input.trim() === ''}
                 aria-label={c.send}
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0f766e] text-white transition-colors hover:bg-[#115e59] disabled:cursor-not-allowed disabled:opacity-40">
+                className="inline-flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full bg-[#0f766e] text-white transition-colors hover:bg-[#115e59] disabled:cursor-not-allowed disabled:opacity-40">
                 {busy ? <Loader2 size={17} className="animate-spin" aria-hidden="true" /> : <ArrowUp size={18} aria-hidden="true" />}
               </button>
             </div>
-            <p className="mt-1.5 text-[11px] leading-relaxed text-slate-600 [@media(max-height:700px)]:hidden">{c.sessionNote}</p>
+            <p className="mt-1.5 hidden text-[11px] leading-relaxed text-slate-600 sm:block [@media(max-height:700px)]:hidden">{c.sessionNote}</p>
           </form>
         </section>
 

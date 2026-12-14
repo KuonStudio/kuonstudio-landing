@@ -1,5 +1,7 @@
 import { createDemoState, handleDemoRequest, type DemoState } from './handler';
 import { seedStock } from './store';
+import { attachSandboxDb, SandboxDB, type SqlStorageLike } from './db';
+import type { KuonResponderEnv } from './kuonResponder';
 import type { Run } from './types';
 
 interface Snapshot {
@@ -11,20 +13,39 @@ interface Snapshot {
 interface StorageLike {
   get<T>(key: string): Promise<T | undefined>;
   put(key: string, value: unknown): Promise<void>;
+  /** SQLite Durable Object (new_sqlite_classes). Tidak ada pada mock lama. */
+  sql?: SqlStorageLike;
+}
+
+interface DurableObjectCtxLike {
+  storage: StorageLike;
 }
 
 /**
  * Satu Durable Object "main" memegang seluruh state demo (sesi chat, run
  * workbench, store simulasi) supaya konsisten antar-request. Snapshot JSON
  * disimpan ke storage DO setelah request mutasi, agar sesi selamat saat
- * instance dihibernasi/dimulai ulang. Kalender per-run salon tidak
- * dipersistensikan; setelah restart run salon memakai store bersama.
+ * instance dihibernasi/dimulai ulang. Tabel sandbox per sesi hidup di
+ * SQLite DO yang sama (ctx.storage.sql) dan terisolasi per session_id;
+ * bila storage.sql tidak tersedia, sesi berjalan dari snapshot memori
+ * dengan dbEngine 'memory'.
  */
 export class CaseByCaseDemo {
-  private state: DemoState = createDemoState();
+  private state: DemoState;
   private loaded = false;
+  private db: SandboxDB | null = null;
+  private env: KuonResponderEnv;
 
-  constructor(private ctx: { storage: StorageLike }) {}
+  constructor(private ctx: DurableObjectCtxLike, env?: KuonResponderEnv) {
+    this.env = env ?? {};
+    try {
+      this.db = ctx.storage.sql ? new SandboxDB(ctx.storage.sql) : null;
+    } catch {
+      // SQLite tidak tersedia/rusak: fallback memori, tidak menggagalkan demo.
+      this.db = null;
+    }
+    this.state = createDemoState(this.db, this.env);
+  }
 
   async fetch(request: Request): Promise<Response> {
     await this.ensureLoaded();
@@ -49,6 +70,13 @@ export class CaseByCaseDemo {
       }
     } catch {
       // Storage kosong/rusak: mulai dari state segar.
+    }
+    if (this.db) {
+      this.state.db = this.db;
+      this.state.kuonEnv = this.env;
+      attachSandboxDb(this.state.store, this.db);
+      this.state.chatSessions.attachSandbox(this.db, this.env);
+      this.state.chatSessions.seedAllSessions();
     }
   }
 
