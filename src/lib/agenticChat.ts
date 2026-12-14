@@ -183,12 +183,15 @@ export class ChatSessionExpiredError extends Error {
   }
 }
 
+const CLIENT_REQUEST_TIMEOUT_MS = 40000;
+const CLIENT_STREAM_TIMEOUT_MS = 45000;
+
 async function chatRequest<T extends ChatStateView>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
-    // Harus lebih panjang dari KUON_TIMEOUT_MS Worker (18 detik) + overhead jaringan,
+    // Harus lebih panjang dari KUON_TIMEOUT_MS Worker (24 detik) + cold start & overhead jaringan,
     // supaya browser tidak memutus koneksi sebelum Kuon 1 / fallback selesai menjawab.
-    res = await fetch(path, { ...init, signal: AbortSignal.timeout(30000) });
+    res = await fetch(path, { ...init, signal: AbortSignal.timeout(CLIENT_REQUEST_TIMEOUT_MS) });
   } catch {
     throw new ChatServerUnavailableError();
   }
@@ -225,6 +228,177 @@ export function fetchChatSession(sessionId: string): Promise<ChatStateView> {
 
 export function postChatMessage(sessionId: string, text: string, lang: Lang): Promise<ChatStateView> {
   return chatRequest(`/api/demo/chat/sessions/${sessionId}/messages`, jsonInit({ text, lang }));
+}
+
+export interface ChatStreamStageEvent {
+  stage: 'db_done';
+  traceCount: number;
+  tools: string[];
+  engine: 'kuon-1' | 'rule-based';
+}
+
+export interface PostChatMessageStreamCallbacks {
+  onStage?: (stage: ChatStreamStageEvent) => void;
+  onToken?: (delta: string) => void;
+  signal?: AbortSignal;
+}
+
+export async function postChatMessageStream(
+  sessionId: string,
+  text: string,
+  lang: Lang,
+  callbacks?: PostChatMessageStreamCallbacks,
+): Promise<ChatStateView> {
+  const controller = new AbortController();
+  const externalSignal = callbacks?.signal;
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort();
+    } else {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+  }
+  const timeoutId = setTimeout(() => controller.abort(), CLIENT_STREAM_TIMEOUT_MS);
+  try {
+    let res: Response;
+    try {
+      res = await fetch(`/api/demo/chat/sessions/${sessionId}/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream, application/json' },
+        body: JSON.stringify({ text, lang, stream: true }),
+        signal: controller.signal,
+      });
+    } catch (err) {
+      if (callbacks?.signal?.aborted) throw err;
+      throw new ChatServerUnavailableError();
+    }
+
+    const contentType = res.headers.get('content-type') ?? '';
+    if (contentType.includes('application/json')) {
+      const payload = (await res.json().catch(() => null)) as (ChatStateView & { error?: { code?: string; message?: string } }) | null;
+      if (!payload) throw new ChatServerUnavailableError();
+      if (typeof payload.sessionId === 'string' && Array.isArray(payload.catalog)) {
+        return payload;
+      }
+      if (payload.error?.code === 'chat_session_not_found') throw new ChatSessionExpiredError();
+      if (payload.error?.code === 'demo_unavailable') throw new ChatServerUnavailableError();
+      throw new Error(payload.error?.message ?? `HTTP ${res.status}`);
+    }
+
+    if (contentType.includes('text/event-stream') && res.body) {
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let finalState: ChatStateView | null = null;
+
+      const parseBlock = (block: string) => {
+        let eventName = 'message';
+        const dataLines: string[] = [];
+        for (const line of block.split('\n')) {
+          if (line.startsWith(':')) continue;
+          if (line.startsWith('event:')) {
+            eventName = line.slice(6).trim();
+          } else if (line.startsWith('data:')) {
+            let value = line.slice(5);
+            if (value.startsWith(' ')) value = value.slice(1);
+            dataLines.push(value);
+          }
+        }
+        if (dataLines.length === 0) return;
+        let parsed: Record<string, unknown>;
+        try {
+          parsed = JSON.parse(dataLines.join('\n')) as Record<string, unknown>;
+        } catch {
+          return;
+        }
+        if (!parsed || typeof parsed !== 'object') return;
+
+        if (eventName === 'stage') {
+          if (
+            parsed.stage === 'db_done' &&
+            typeof parsed.traceCount === 'number' &&
+            Array.isArray(parsed.tools) &&
+            parsed.tools.every((tool) => typeof tool === 'string') &&
+            (parsed.engine === 'kuon-1' || parsed.engine === 'rule-based')
+          ) {
+            callbacks?.onStage?.(parsed as unknown as ChatStreamStageEvent);
+          }
+          return;
+        }
+        if (eventName === 'token') {
+          if (typeof parsed.delta === 'string' && parsed.delta) {
+            callbacks?.onToken?.(parsed.delta);
+          }
+          return;
+        }
+        if (eventName === 'done') {
+          if (typeof parsed.sessionId === 'string' && Array.isArray(parsed.catalog)) {
+            finalState = parsed as unknown as ChatStateView;
+          }
+          return;
+        }
+        if (eventName === 'error') {
+          if (typeof parsed.sessionId === 'string' && Array.isArray(parsed.catalog)) {
+            finalState = parsed as unknown as ChatStateView;
+            return;
+          }
+          if (parsed.code === 'chat_session_not_found') throw new ChatSessionExpiredError();
+          if (parsed.code === 'demo_unavailable') throw new ChatServerUnavailableError();
+          throw new Error(typeof parsed.message === 'string' ? parsed.message : 'Request failed');
+        }
+      };
+
+      try {
+        while (true) {
+          let done = false;
+          let value: Uint8Array | undefined;
+          try {
+            const chunk = await reader.read();
+            done = chunk.done;
+            value = chunk.value;
+          } catch (err) {
+            if (callbacks?.signal?.aborted) throw err;
+            throw new ChatServerUnavailableError();
+          }
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          buffer = buffer.replace(/\r\n/g, '\n');
+          let sepIndex: number;
+          while ((sepIndex = buffer.indexOf('\n\n')) !== -1) {
+            const block = buffer.slice(0, sepIndex);
+            buffer = buffer.slice(sepIndex + 2);
+            parseBlock(block);
+          }
+        }
+        buffer += decoder.decode();
+        buffer = buffer.replace(/\r\n/g, '\n');
+        let sepIndex: number;
+        while ((sepIndex = buffer.indexOf('\n\n')) !== -1) {
+          const block = buffer.slice(0, sepIndex);
+          buffer = buffer.slice(sepIndex + 2);
+          parseBlock(block);
+        }
+        if (buffer.trim()) {
+          parseBlock(buffer);
+        }
+      } finally {
+        try {
+          reader.releaseLock();
+        } catch {
+          // ignore if already released
+        }
+      }
+
+      if (finalState) return finalState;
+      throw new ChatServerUnavailableError();
+    }
+
+    throw new ChatServerUnavailableError();
+  } finally {
+    clearTimeout(timeoutId);
+    externalSignal?.removeEventListener('abort', onExternalAbort);
+  }
 }
 
 export interface DraftFieldsPayload {

@@ -74,7 +74,7 @@ async function bundleWorker() {
         "export { createDemoState, handleDemoRequest } from './worker/caseByCase/handler.ts';",
         "export { SandboxDB, SQL } from './worker/caseByCase/db.ts';",
         "export { ChatSessions, buildSandboxSeed } from './worker/caseByCase/chat.ts';",
-        "export { generateGroundedReply, generateGroundedTurn, parseKuonReplyAndSuggestions, isKuonConfigured, numericGuardOk, buildKuonPayload } from './worker/caseByCase/kuonResponder.ts';",
+        "export { generateGroundedReply, generateGroundedTurn, generateGroundedTurnStream, computeSafeStreamPrefix, parseKuonReplyAndSuggestions, isKuonConfigured, numericGuardOk, buildKuonPayload } from './worker/caseByCase/kuonResponder.ts';",
       ].join('\n'),
     },
     bundle: true,
@@ -104,7 +104,7 @@ function makeClient(demo) {
 
 async function main() {
   const W = await bundleWorker();
-  const { CaseByCaseDemo, SandboxDB, ChatSessions, buildSandboxSeed, generateGroundedReply, generateGroundedTurn, parseKuonReplyAndSuggestions, isKuonConfigured, numericGuardOk, buildKuonPayload } = W;
+  const { CaseByCaseDemo, createDemoState, handleDemoRequest, SandboxDB, ChatSessions, buildSandboxSeed, generateGroundedReply, generateGroundedTurn, generateGroundedTurnStream, computeSafeStreamPrefix, parseKuonReplyAndSuggestions, isKuonConfigured, numericGuardOk, buildKuonPayload } = W;
 
   section('1. Skema SQLite + isolasi per sesi (langsung di SandboxDB)');
   {
@@ -319,6 +319,20 @@ async function main() {
     if (mockMode === 'error') {
       res.writeHead(503, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: { code: 'waking_up', message: 'Kuon 1 waking up' } }));
+      return;
+    }
+    if (mockMode === 'sse_with_saran') {
+      // SSE upstream sungguhan: SARAN terbelah antar token + keepalive + [DONE].
+      res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8' });
+      const sseFrame = (content) => `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`;
+      res.write(sseFrame('Jadwal Rani Sabtu 11.00 kosong.'));
+      res.write(': keepalive\n\n');
+      res.write(sseFrame('\n'));
+      res.write(sseFrame('SA'));
+      res.write(sseFrame('RAN:'));
+      res.write(sseFrame(' Cek Dewi | Cek Sinta'));
+      res.write('data: [DONE]\n\n');
+      res.end();
       return;
     }
     const promptText = (payload.messages ?? []).map((m) => m.content ?? '').join('\n');
@@ -764,6 +778,302 @@ async function main() {
       check('fallback saran bad chips: memakai deterministic salon overview chips', rFb2.json?.engine === 'kuon-1' && (rFb2.json?.suggestions ?? []).length >= 2 && !(rFb2.json?.suggestions ?? []).some((c) => /99999|88888/.test(c)), JSON.stringify(rFb2.json?.suggestions));
 
       mockMode = 'ok';
+    }
+
+    section('7. Wave-1 SSE streaming: computeSafeStreamPrefix');
+    {
+      const prefixCases = [
+        ['prosa normal lolos utuh', 'Halo dunia, jadwal tersedia.', 'Halo dunia, jadwal tersedia.', false],
+        ['SARAN lengkap baris baru berhenti di penanda', 'Halo\nSARAN: Cek A | Cek B', 'Halo', true],
+        ['SARAN lengkap inline berhenti di penanda', 'Halo SARAN: Cek A | Cek B', 'Halo', true],
+        ['parsial trailing "Halo\\n" hanya menahan ekor', 'Halo\n', 'Halo', false],
+        ['parsial trailing "Halo\\n-" hanya menahan ekor', 'Halo\n-', 'Halo', false],
+        ['parsial trailing "Halo\\n**SAR" hanya menahan ekor', 'Halo\n**SAR', 'Halo', false],
+        ['parsial trailing "Halo\\nSUGG" hanya menahan ekor', 'Halo\nSUGG', 'Halo', false],
+        ['parsial trailing "Halo SARAN" hanya menahan ekor', 'Halo SARAN', 'Halo', false],
+        ['prosa berisi kata "Saran" kecil lolos utuh', 'Saran saya adalah pesan lebih awal.', 'Saran saya adalah pesan lebih awal.', false],
+        ['prosa berisi kata "Suggestions" lolos utuh', 'Suggestions are welcome.', 'Suggestions are welcome.', false],
+      ];
+      for (const [label7, raw7, expectedSafe7, expectedStopped7] of prefixCases) {
+        const r7 = computeSafeStreamPrefix(raw7);
+        check(`safePrefix ${label7}: stopped=${expectedStopped7} & safe persis tanpa SARAN`, r7.stopped === expectedStopped7 && r7.safe === expectedSafe7 && !r7.safe.includes('SARAN'), JSON.stringify(r7));
+      }
+    }
+
+    section('7b. generateGroundedTurnStream (fetchFn mock)');
+    {
+      const enc7 = new TextEncoder();
+      const deltaFrame7 = (content) => `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`;
+      const sseFetch7 = (frames, capture) => async (url, init) => {
+        if (capture) {
+          capture.url = url;
+          try { capture.body = JSON.parse(init.body); } catch { capture.body = null; }
+        }
+        return new Response(new ReadableStream({
+          start(controller) {
+            for (const f of frames) controller.enqueue(enc7.encode(f));
+            controller.close();
+          },
+        }), { headers: { 'Content-Type': 'text/event-stream; charset=utf-8' } });
+      };
+      const grounding7 = {
+        userText: 'Cek jadwal Rani Sabtu 11.00',
+        lang: 'id',
+        deterministicText: 'Jadwal Rani Sabtu 11.00 kosong.',
+        trace: [{ tool: 'cek_kalender', summary: 'Rani Sabtu 11.00 kosong' }],
+        sandboxSummary: { catalogCount: 15 },
+      };
+
+      // SARAN terbelah antar token, disela keepalive dan [DONE]
+      const capture7 = {};
+      const deltas7 = [];
+      const result7 = await generateGroundedTurnStream({
+        env: { KUON_API_URL: 'http://kuon.test' },
+        grounding: grounding7,
+        fetchFn: sseFetch7([
+          deltaFrame7('Jadwal Rani Sabtu 11.00 kosong.'),
+          ': keepalive\n\n',
+          deltaFrame7('\n'),
+          deltaFrame7('SA'),
+          ': keepalive\n\n',
+          deltaFrame7('RAN:'),
+          deltaFrame7(' Cek Dewi | Cek Sinta'),
+          'data: [DONE]\n\n',
+        ], capture7),
+        onToken: (d) => deltas7.push(d),
+      });
+      check('stream SARAN terbelah: result text utuh tanpa SARAN', result7?.text === 'Jadwal Rani Sabtu 11.00 kosong.', JSON.stringify(result7));
+      check('stream SARAN terbelah: suggestions Cek Dewi | Cek Sinta', JSON.stringify(result7?.suggestions ?? []) === JSON.stringify(['Cek Dewi', 'Cek Sinta']), JSON.stringify(result7?.suggestions));
+      check('stream SARAN terbelah: gabungan onToken nol SARAN & sama result.text', deltas7.join('') === result7?.text && !deltas7.join('').includes('SARAN') && deltas7.every((d) => !d.includes('SARAN')), JSON.stringify(deltas7));
+      check('stream SARAN terbelah: request /v1/chat/completions stream:true', typeof capture7.url === 'string' && capture7.url.endsWith('/v1/chat/completions') && capture7.body?.stream === true, JSON.stringify({ url: capture7.url, stream: capture7.body?.stream }));
+
+      const halluc7 = await generateGroundedTurnStream({
+        env: { KUON_API_URL: 'http://kuon.test' },
+        grounding: grounding7,
+        fetchFn: sseFetch7([deltaFrame7('Jadwal Rani Sabtu 11.00 kosong, ada 99 slot tersedia.'), 'data: [DONE]\n\n']),
+      });
+      check('stream angka karangan 99: null oleh numericGuardOk', halluc7 === null, JSON.stringify(halluc7));
+
+      const upstreamErr7 = await generateGroundedTurnStream({
+        env: { KUON_API_URL: 'http://kuon.test' },
+        grounding: grounding7,
+        fetchFn: sseFetch7([`data: ${JSON.stringify({ error: { code: 'upstream_error' } })}\n\n`, 'data: [DONE]\n\n']),
+      });
+      check('stream frame error upstream_error: null', upstreamErr7 === null, JSON.stringify(upstreamErr7));
+
+      const sentinel7 = await generateGroundedTurnStream({
+        env: { KUON_API_URL: 'http://kuon.test' },
+        grounding: grounding7,
+        fetchFn: sseFetch7([deltaFrame7('Kuon 1 could not complete the request.'), 'data: [DONE]\n\n']),
+      });
+      check('stream teks sentinel "Kuon 1 could not complete...": null', sentinel7 === null, JSON.stringify(sentinel7));
+
+      const deltasJson7 = [];
+      const jsonResult7 = await generateGroundedTurnStream({
+        env: { KUON_API_URL: 'http://kuon.test' },
+        grounding: grounding7,
+        fetchFn: async () => new Response(JSON.stringify({ choices: [{ message: { content: 'Jadwal Rani Sabtu 11.00 kosong.\nSARAN: Cek Dewi | Cek Sinta' } }] }), { headers: { 'Content-Type': 'application/json' } }),
+        onToken: (d) => deltasJson7.push(d),
+      });
+      check('stream fallback JSON: {text, suggestions} benar', jsonResult7?.text === 'Jadwal Rani Sabtu 11.00 kosong.' && JSON.stringify(jsonResult7?.suggestions ?? []) === JSON.stringify(['Cek Dewi', 'Cek Sinta']), JSON.stringify(jsonResult7));
+      check('stream fallback JSON: onToken terpanggil tanpa SARAN:', deltasJson7.length >= 1 && deltasJson7.join('') === jsonResult7?.text && !deltasJson7.join('').includes('SARAN:'), JSON.stringify(deltasJson7));
+    }
+
+    section('7c. handleDemoRequest & CaseByCaseDemo SSE end-to-end');
+    {
+      const parseSse7 = (text) => text.split('\n\n').filter(Boolean).map((block) => {
+        let event = '';
+        let data = '';
+        for (const line of block.split('\n')) {
+          if (line.startsWith('event:')) event = line.slice(6).trim();
+          else if (line.startsWith('data:')) data += line.slice(5).trim();
+        }
+        let parsed = null;
+        try { parsed = JSON.parse(data); } catch { /* data teks biasa */ }
+        return { event, data: parsed, raw: data };
+      });
+      const lastAssistant7 = (view) => [...(view?.messages ?? [])].reverse().find((m) => m.role === 'assistant');
+      const eventsOf7 = (events, name) => events.filter((e) => e.event === name);
+
+      // Urutan persist() SEBELUM event done, lewat handleDemoRequest langsung
+      mockMode = 'sse_with_saran';
+      const shimStream = new NodeSqlShim();
+      const stateStream = createDemoState(new SandboxDB(shimStream), { KUON_API_URL: kuonBase });
+      const createStreamRes = await handleDemoRequest(stateStream, new Request('http://localhost/api/demo/chat/sessions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lang: 'id' }),
+      }));
+      const createStreamJson = await createStreamRes.json();
+      check('sse setup: sesi dibuat via handleDemoRequest (201 + sessionId)', createStreamRes.status === 201 && Boolean(createStreamJson.sessionId), JSON.stringify(createStreamJson.sessionId));
+      const sidStream = createStreamJson.sessionId;
+      await handleDemoRequest(stateStream, new Request(`http://localhost/api/demo/chat/sessions/${sidStream}/context`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ context: 'reservasi-salon', lang: 'id' }),
+      }));
+
+      const order7 = [];
+      let doneSeen7 = false;
+      const resStream = await handleDemoRequest(stateStream, new Request(`http://localhost/api/demo/chat/sessions/${sidStream}/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: 'jadwal hari ini apa aja?', lang: 'id', stream: true }),
+      }), {
+        persist: async () => {
+          order7.push('persist:start');
+          await sleep(30);
+          order7.push('persist:end');
+        },
+      });
+      check('sse stream:true: HTTP 200 text/event-stream; charset=utf-8', resStream.status === 200 && resStream.headers.get('content-type') === 'text/event-stream; charset=utf-8', `${resStream.status} ${resStream.headers.get('content-type')}`);
+      let sseText7 = '';
+      if (resStream.body) {
+        const reader7 = resStream.body.getReader();
+        const decoder7 = new TextDecoder();
+        while (true) {
+          const { done, value } = await reader7.read();
+          if (done) break;
+          const chunk = decoder7.decode(value, { stream: true });
+          sseText7 += chunk;
+          if (!doneSeen7 && chunk.includes('event: done')) {
+            doneSeen7 = true;
+            order7.push('client:done');
+          }
+        }
+        sseText7 += decoder7.decode();
+      }
+      const events7 = parseSse7(sseText7);
+      const stage7 = eventsOf7(events7, 'stage')[0]?.data;
+      const tokenText7 = eventsOf7(events7, 'token').map((e) => e.data?.delta ?? '').join('');
+      const done7 = eventsOf7(events7, 'done')[0]?.data;
+      const doneMsg7 = lastAssistant7(done7);
+      const idxStage7 = events7.findIndex((e) => e.event === 'stage');
+      const idxToken7 = events7.findIndex((e) => e.event === 'token');
+      const idxDone7 = events7.findIndex((e) => e.event === 'done');
+      check('sse: event stage db_done traceCount>=1 engine kuon-1', stage7?.stage === 'db_done' && stage7?.traceCount >= 1 && stage7?.engine === 'kuon-1', JSON.stringify(stage7));
+      check('sse: urutan event stage < token < done', idxStage7 >= 0 && idxToken7 > idxStage7 && idxDone7 > idxToken7, events7.map((e) => e.event).join(','));
+      check('sse: token tanpa SARAN & gabungannya sama teks asisten done', tokenText7.length > 0 && !tokenText7.includes('SARAN') && tokenText7 === doneMsg7?.text, JSON.stringify({ tokenText7, doneText: doneMsg7?.text }));
+      check('sse done: ok:true + aiReply:true + suggestions AI diterapkan', done7?.ok === true && doneMsg7?.aiReply === true && (done7?.suggestions ?? []).includes('Cek Dewi') && (done7?.suggestions ?? []).includes('Cek Sinta'), JSON.stringify({ ok: done7?.ok, ai: doneMsg7?.aiReply, suggestions: done7?.suggestions, text: doneMsg7?.text }));
+      check('sse persist: persist() selesai SEBELUM event done diterima klien', order7.indexOf('persist:end') >= 0 && order7.indexOf('client:done') >= 0 && order7.indexOf('persist:end') < order7.indexOf('client:done') && order7.filter((x) => x === 'persist:end').length === 1, order7.join('>'));
+
+      // Accept: text/event-stream saja (tanpa body.stream) juga membuka SSE
+      mockMode = 'sse_with_saran';
+      const sidAccept = (await k.req('POST', '/api/demo/chat/sessions', { lang: 'id' })).json.sessionId;
+      await k.req('POST', `/api/demo/chat/sessions/${sidAccept}/context`, { context: 'reservasi-salon' });
+      const resAccept = await demoK.fetch(new Request(`http://localhost/api/demo/chat/sessions/${sidAccept}/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+        body: JSON.stringify({ text: 'jadwal hari ini apa aja?', lang: 'id' }),
+      }));
+      const acceptEvents7 = parseSse7(await resAccept.text());
+      const acceptTokenText7 = eventsOf7(acceptEvents7, 'token').map((e) => e.data?.delta ?? '').join('');
+      check('sse Accept saja: 200 event-stream + stage/token/done bersih tanpa SARAN', resAccept.status === 200 && (resAccept.headers.get('content-type') ?? '').includes('text/event-stream') && acceptEvents7.some((e) => e.event === 'stage') && acceptEvents7.some((e) => e.event === 'token') && acceptEvents7.some((e) => e.event === 'done') && !acceptTokenText7.includes('SARAN'), JSON.stringify({ status: resAccept.status, ct: resAccept.headers.get('content-type'), events: acceptEvents7.map((e) => e.event) }));
+
+      // Pesan kosong dengan stream:true -> JSON 400 sebelum SSE dibuka
+      const sidInvalid = (await k.req('POST', '/api/demo/chat/sessions', { lang: 'id' })).json.sessionId;
+      const resInvalid = await demoK.fetch(new Request(`http://localhost/api/demo/chat/sessions/${sidInvalid}/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: '   ', lang: 'id', stream: true }),
+      }));
+      const invalidText7 = await resInvalid.text();
+      let invalidJson7 = null;
+      try { invalidJson7 = JSON.parse(invalidText7); } catch { /* bukan JSON */ }
+      check('sse pesan kosong stream:true: HTTP 400 application/json ok:false sebelum SSE', resInvalid.status === 400 && (resInvalid.headers.get('content-type') ?? '').includes('application/json') && !(resInvalid.headers.get('content-type') ?? '').includes('text/event-stream') && invalidJson7?.ok === false, `${resInvalid.status} ${resInvalid.headers.get('content-type')} ${invalidText7.slice(0, 160)}`);
+
+      // Non-streaming JSON tetap backward compatible 100%
+      mockMode = 'with_saran';
+      const sidJson = (await k.req('POST', '/api/demo/chat/sessions', { lang: 'id' })).json.sessionId;
+      await k.req('POST', `/api/demo/chat/sessions/${sidJson}/context`, { context: 'reservasi-salon' });
+      const resJson = await demoK.fetch(new Request(`http://localhost/api/demo/chat/sessions/${sidJson}/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: 'jadwal hari ini apa aja?', lang: 'id' }),
+      }));
+      const jsonText7 = await resJson.text();
+      let jsonParsed7 = null;
+      try { jsonParsed7 = JSON.parse(jsonText7); } catch { /* bukan JSON */ }
+      check('non-stream: tetap application/json backward compatible (bukan SSE)', resJson.status === 200 && (resJson.headers.get('content-type') ?? '').includes('application/json') && jsonParsed7?.ok === true && !jsonText7.includes('event: done'), `${resJson.status} ${resJson.headers.get('content-type')} ${jsonText7.slice(0, 160)}`);
+      mockMode = 'ok';
+
+      // Rule-based mode (tanpa KUON_API_URL) dengan stream:true
+      const sidRbStream = (await api.req('POST', '/api/demo/chat/sessions', { lang: 'id' })).json.sessionId;
+      const resRbStream = await demoHttp.fetch(new Request(`http://localhost/api/demo/chat/sessions/${sidRbStream}/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: 'Ada menu rendang apa saja di katalog?', lang: 'id', stream: true }),
+      }));
+      const rbEvents7 = parseSse7(await resRbStream.text());
+      const rbStage7 = rbEvents7.find((e) => e.event === 'stage')?.data;
+      const rbDone7 = rbEvents7.find((e) => e.event === 'done')?.data;
+      const rbMsg7 = lastAssistant7(rbDone7);
+      check('sse rule-based: stage engine rule-based + done bersih tanpa aiReply', resRbStream.status === 200 && (resRbStream.headers.get('content-type') ?? '').includes('text/event-stream') && rbStage7?.stage === 'db_done' && rbStage7?.engine === 'rule-based' && rbDone7?.ok === true && /rendang/i.test(rbMsg7?.text ?? '') && rbMsg7?.aiReply !== true, JSON.stringify({ stage: rbStage7, text: rbMsg7?.text }));
+
+      // CaseByCaseDemo.fetch + mock KV: snapshot terapersist setelah SSE selesai
+      mockMode = 'sse_with_saran';
+      const storageStream = makeStorage(new NodeSqlShim());
+      const demoPersist = new CaseByCaseDemo({ storage: storageStream }, { KUON_API_URL: kuonBase });
+      const p7 = makeClient(demoPersist);
+      const sidPersist = (await p7.req('POST', '/api/demo/chat/sessions', { lang: 'id' })).json.sessionId;
+      await p7.req('POST', `/api/demo/chat/sessions/${sidPersist}/context`, { context: 'reservasi-salon' });
+      const resPersist = await demoPersist.fetch(new Request(`http://localhost/api/demo/chat/sessions/${sidPersist}/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: 'jadwal hari ini apa aja?', lang: 'id', stream: true }),
+      }));
+      const persistEvents7 = parseSse7(await resPersist.text());
+      const persistDoneMsg7 = lastAssistant7(persistEvents7.find((e) => e.event === 'done')?.data);
+      const snap7 = await storageStream.get('snapshot');
+      const snapSession7 = (snap7?.chatSessions ?? []).find((s) => s.id === sidPersist);
+      const snapMsg7 = [...(snapSession7?.messages ?? [])].reverse().find((m) => m.role === 'assistant');
+      check('demo persist: snapshot ctx.storage memuat asisten final aiReply:true dari SSE', Boolean(snapSession7) && snapMsg7?.aiReply === true && snapMsg7?.text === persistDoneMsg7?.text && snapMsg7?.text === 'Jadwal Rani Sabtu 11.00 kosong.', JSON.stringify({ hasSession: Boolean(snapSession7), ai: snapMsg7?.aiReply, text: snapMsg7?.text }));
+      mockMode = 'ok';
+    }
+
+    section('7d. Routing deterministik 5 prompt panel sisi (ID & EN)');
+    {
+      const helpRe7 = /Saya belum paham|I did not catch that|I could not catch that/i;
+      const sidePanelCases7 = [
+        {
+          key: 'salon free slot', ctx: 'reservasi-salon', tool: 'cek_kalender', sqlRe: /sandbox_bookings/, pending: 'salon-booking',
+          id: { text: 'Cek jadwal Rani Sabtu 11.00', re: /Sabtu|11\.00/ },
+          en: { text: 'Check schedule Rani Saturday 11.00', re: /Saturday|11\.00/ },
+        },
+        {
+          key: 'pengadaan quick action', ctx: 'pengadaan-restoran', tool: 'cocokkan_dokumen', sqlRe: /sandbox_procurement/, pending: 'pengadaan-klarifikasi',
+          id: { text: 'Cocokkan PO, surat jalan, dan tagihan pemasok lalu siapkan draf klarifikasi', re: /PO-2026-0148|2\.925\.000/ },
+          en: { text: 'Match PO, delivery proof, and supplier invoice and draft a clarification', re: /PO-2026-0148|2\.925\.000/ },
+        },
+        {
+          key: 'ulasan branch sentence', ctx: 'ulasan-kedai-kopi', tool: 'ringkas_ulasan', sqlRe: /sandbox_reviews/, pending: 'ulasan-response',
+          id: { text: 'Ringkas ulasan cabang Tebet', re: /Tebet/ },
+          en: { text: 'Summarize reviews for Tebet branch', re: /Tebet/ },
+        },
+        {
+          key: 'sdm chapter query', ctx: 'tanya-sdm', tool: 'cari_panduan', sqlRe: /sandbox_hr_docs/, pending: 'sdm-answer',
+          id: { text: 'Jelaskan aturan di Bab 1 — Cuti tahunan', re: /Bab 1/ },
+          en: { text: 'Explain the rules in Bab 1 — Cuti tahunan', re: /Bab 1/ },
+        },
+        {
+          key: 'katering production capacity day', ctx: 'chat-katering', tool: 'cek_kapasitas_produksi', sqlRe: /sandbox_production/, pending: null,
+          id: { text: 'Cek kapasitas dapur hari Jumat', re: /Jumat/ },
+          en: { text: 'Check kitchen capacity for Friday', re: /Friday/ },
+        },
+      ];
+      for (const tc7 of sidePanelCases7) {
+        for (const lang7 of ['id', 'en']) {
+          const spec7 = tc7[lang7];
+          const sid7 = (await api.req('POST', '/api/demo/chat/sessions', { lang: lang7 })).json.sessionId;
+          await api.req('POST', `/api/demo/chat/sessions/${sid7}/context`, { context: tc7.ctx, lang: lang7 });
+          const r7 = await api.req('POST', `/api/demo/chat/sessions/${sid7}/messages`, { text: spec7.text, lang: lang7 });
+          const m7 = api.lastAssistant(r7.json);
+          const traceOk7 = (m7?.trace ?? []).some((t) => t.tool === tc7.tool && tc7.sqlRe.test(t.sql ?? ''));
+          const pendingOk7 = tc7.pending ? r7.json?.pendingApproval?.kind === tc7.pending : !r7.json?.pendingApproval;
+          check(`panel ${tc7.key} [${lang7}] "${spec7.text}": konteks+trace SQL+pending benar`, r7.json?.activeContext === tc7.ctx && traceOk7 && pendingOk7, JSON.stringify({ ctx: r7.json?.activeContext, trace: m7?.trace, pending: r7.json?.pendingApproval?.kind }));
+          check(`panel ${tc7.key} [${lang7}]: balasan relevan bukan helpText`, spec7.re.test(m7?.text ?? '') && !helpRe7.test(m7?.text ?? ''), m7?.text);
+        }
+      }
     }
   } finally {
     mockServer.closeAllConnections?.();

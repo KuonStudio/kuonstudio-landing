@@ -1,17 +1,18 @@
 import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   AlertTriangle, ArrowUp, BookOpen, Bot, Check, ChevronDown, ClipboardCheck, Copy, Download, Loader2, MessageCircle,
-  RotateCcw, Scissors, Search, ChefHat, ShoppingBag, Sparkles, Star, X,
+  RotateCcw, Scissors, ChefHat, ShoppingBag, Sparkles, Star, X,
   type LucideIcon,
 } from 'lucide-react';
 import { useCopy, useLang } from '@/lib/i18n';
 import {
   approveChatQuote, cancelChatDraft, cancelChatQuote, chatArtifactUrl, ChatServerUnavailableError, ChatSessionExpiredError,
-  createChatSession, decideChatApproval, fetchChatSession, formatRupiah, postChatAction, postChatMessage, quoteDownloadUrl, quoteWaLink,
+  createChatSession, decideChatApproval, fetchChatSession, formatRupiah, postChatAction, postChatMessageStream, quoteDownloadUrl, quoteWaLink,
   resetChatSession, reviseChatDraft, reviseChatQuote, saveChatDraft, setChatContext,
-  type CaseId, type ChatContext, type ChatStateView, type DraftFieldsPayload,
+  type CaseId, type ChatContext, type ChatStateView, type ChatStreamStageEvent, type DraftFieldsPayload,
 } from '@/lib/agenticChat';
-import FoodArt from '@/components/FoodArt';
+import { AgenticMessageText } from '@/components/AgenticMessageText';
+import { AgenticDetailPanel, AgenticKateringPanel, enUnit, locDayText } from '@/components/AgenticSidePanels';
 
 const COPY = {
   id: {
@@ -187,21 +188,6 @@ const CASE_ICONS: Record<CaseId, LucideIcon> = {
   'tanya-sdm': BookOpen,
 };
 
-function enUnit(u: string): string {
-  const map: Record<string, string> = { kotak: 'boxes', box: 'boxes', porsi: 'portions', paket: 'packages', pax: 'pax', cup: 'cups', orang: 'people' };
-  return map[u] ?? u;
-}
-
-const DAY_EN_FE: Record<string, string> = {
-  Senin: 'Monday', Selasa: 'Tuesday', Rabu: 'Wednesday', Kamis: 'Thursday',
-  Jumat: 'Friday', Sabtu: 'Saturday', Minggu: 'Sunday',
-};
-/** Betulkan nama hari ID → EN hanya untuk tampilan; nilai data tetap ID. */
-function locDayText(lang: string, text: string): string {
-  if (lang === 'id') return text;
-  return text.replace(/\b(Senin|Selasa|Rabu|Kamis|Jumat|Sabtu|Minggu)\b/g, (m) => DAY_EN_FE[m] ?? m);
-}
-
 function formatIdNumber(value: string): string {
   const digits = value.replace(/[^\d]/g, '');
   if (!digits) return '';
@@ -224,6 +210,11 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
   const [draftForm, setDraftForm] = useState<DraftFieldsPayload>({ nama: '', harga: '', minOrder: '', satuan: 'kotak', kategori: '', deskripsi: '' });
   const [quoteQty, setQuoteQty] = useState('');
   const [quoteDay, setQuoteDay] = useState('');
+  const [pendingUserText, setPendingUserText] = useState<string | null>(null);
+  const [streamingText, setStreamingText] = useState('');
+  const [streamStage, setStreamStage] = useState<ChatStreamStageEvent | null>(null);
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const streamAbortRef = useRef<AbortController | null>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLInputElement>(null);
   const draftCardRef = useRef<HTMLElement>(null);
@@ -270,6 +261,19 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    if (!busy) {
+      setElapsedSec(0);
+      return;
+    }
+    const id = setInterval(() => setElapsedSec((s) => s + 1), 1000);
+    return () => clearInterval(id);
+  }, [busy]);
+
+  useEffect(() => () => {
+    streamAbortRef.current?.abort();
+  }, []);
+
   const context: ChatContext = state?.activeContext ?? 'all';
   const messages = state?.messages.filter(m => context === 'all' || !m.context || m.context === context) ?? [];
   const draft = state?.draftProduct ?? null;
@@ -301,8 +305,13 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
   const lastMessageId = messages.at(-1)?.id;
   useEffect(() => {
     const el = messagesRef.current;
-    if (el && !busy) el.scrollTop = messages.length === 1 ? 0 : el.scrollHeight;
-  }, [lastMessageId, messages.length, context, mobileTab, busy, draftKey, quoteKey]);
+    if (!el) return;
+    if (pendingUserText !== null || streamingText !== '' || streamStage) {
+      el.scrollTop = el.scrollHeight;
+      return;
+    }
+    if (!busy) el.scrollTop = messages.length === 1 ? 0 : el.scrollHeight;
+  }, [lastMessageId, messages.length, context, mobileTab, busy, draftKey, quoteKey, pendingUserText, streamingText, streamStage]);
 
   // Gulir HANYA kontainer dalam (halaman luar tidak ikut meloncat):
   // draf siap/penawaran siap → tombolnya terlihat; draf masih dilengkapi → kolom isonya terlihat.
@@ -337,7 +346,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
     catalogPanelRef.current?.scrollTo({ top: 0 });
   }, [state?.catalog.length, query]);
 
-  const runChat = async (fn: () => Promise<ChatStateView>, opts?: { after?: (s: ChatStateView) => void }) => {
+  const runChat = async (fn: () => Promise<ChatStateView>, opts?: { after?: (s: ChatStateView) => void; onError?: (err: unknown) => void }) => {
     if (busy || !state) return;
     setBusy(true);
     setNotice(null);
@@ -346,6 +355,8 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
       applyState(next, { focusComposer: true });
       opts?.after?.(next);
     } catch (err) {
+      opts?.onError?.(err);
+      if (err instanceof DOMException && err.name === 'AbortError') return;
       if (err instanceof ChatSessionExpiredError) {
         try {
           const created = await createChatSession(lang);
@@ -367,9 +378,36 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
   const sendText = (raw: string) => {
     const text = raw.trim();
     if (!text || !state || busy) return;
+    const fromComposer = raw === input;
     setMobileTab('chat');
-    void runChat(() => postChatMessage(state.sessionId, text, lang), {
-      after: next => { if (next.ok && raw === input) setInput(''); },
+    setPendingUserText(text);
+    setStreamingText('');
+    setStreamStage(null);
+    if (fromComposer) setInput('');
+    const controller = new AbortController();
+    streamAbortRef.current = controller;
+    void runChat(
+      () => postChatMessageStream(state.sessionId, text, lang, {
+        signal: controller.signal,
+        onStage: setStreamStage,
+        onToken: (delta) => setStreamingText((prev) => prev + delta),
+      }),
+      {
+        after: () => {
+          setPendingUserText(null);
+          setStreamingText('');
+          setStreamStage(null);
+          streamAbortRef.current = null;
+        },
+        onError: () => {
+          if (!controller.signal.aborted && fromComposer) setInput(raw);
+        },
+      },
+    ).finally(() => {
+      setPendingUserText(null);
+      setStreamingText('');
+      setStreamStage(null);
+      streamAbortRef.current = null;
     });
   };
 
@@ -523,19 +561,33 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
       : (lang === 'id' ? 'Panduan' : 'Guide');
 
   const welcome = state?.welcome?.[lang];
-  const engine = state?.engine as string | undefined;
-  const engineLabel = engine === 'kuon-1'
-    ? (state?.dbEngine === 'sqlite' ? 'Kuon 1 · SQLite Sandbox' : 'Kuon 1 · Live')
-    : state?.dbEngine === 'sqlite'
-      ? (lang === 'id' ? 'SQLite Sandbox · Mode aturan' : 'SQLite Sandbox · Rule mode')
-      : null;
+  const busyStatusText = (() => {
+    let text: string;
+    if (streamingText !== '') {
+      text = lang === 'id' ? 'Kuon 1 sedang menulis…' : 'Kuon 1 is writing…';
+    } else if (streamStage?.stage === 'db_done') {
+      if (streamStage.engine === 'kuon-1') {
+        text = streamStage.traceCount > 0
+          ? (lang === 'id' ? `Data dicek (${streamStage.traceCount} langkah) · Kuon 1 menyusun jawaban…` : `Data checked (${streamStage.traceCount} steps) · Kuon 1 is composing…`)
+          : (lang === 'id' ? 'Kuon 1 menyusun jawaban…' : 'Kuon 1 is composing…');
+      } else {
+        text = lang === 'id' ? 'Menyiapkan jawaban…' : 'Preparing reply…';
+      }
+    } else if (pendingUserText !== null) {
+      text = lang === 'id' ? 'Mengecek data…' : 'Checking data…';
+    } else {
+      text = lang === 'id' ? 'Kuon memeriksa…' : 'Kuon is checking…';
+    }
+    if (elapsedSec >= 2) text += lang === 'id' ? ` (${elapsedSec} dtk)` : ` (${elapsedSec}s)`;
+    return text;
+  })();
   const suggestions = state?.suggestions ?? [];
   const newCount = catalog.filter((i) => i.isNew).length;
   const q = query.trim().toLowerCase();
   const visibleCatalog = [...catalog.filter(i => i.isNew).reverse(), ...catalog.filter(i => !i.isNew)]
     .filter(i => `${i.nama} ${i.kategori}`.toLowerCase().includes(q));
 
-  const renderMessage = (msg: ChatStateView['messages'][number]) => {
+  const renderMessage = (msg: ChatStateView['messages'][number], idx: number) => {
     if (msg.role === 'user') {
       return (
         <div key={msg.id} className="flex justify-end">
@@ -545,13 +597,19 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
         </div>
       );
     }
+    const isWelcomeMsg = idx === 0 && !msg.context;
+    const displayText = isWelcomeMsg
+      ? (context !== 'all'
+          ? (state?.contextMeta?.greeting[lang] ?? msg.text)
+          : (welcome?.text ?? msg.text))
+      : msg.text;
     return (
       <div key={msg.id} className="flex items-start gap-2.5">
         <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0f766e] text-white" aria-hidden="true">
           <Bot size={16} />
         </span>
         <div className="min-w-0 max-w-[92%] flex-1 rounded-2xl rounded-tl-md border border-[#e7e2d9] bg-white px-3.5 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.05)]">
-          <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed text-[#0f172a] [@media(max-height:700px)]:text-[13.5px] [@media(max-height:700px)]:leading-snug">{!msg.context && context !== 'all' ? state?.contextMeta?.greeting[lang] : welcome?.text ?? msg.text}</p>
+          <AgenticMessageText text={displayText} />
           {msg.aiReply && (
             <p className="mt-2">
               <span className="inline-flex items-center rounded-full bg-[#0f172a] px-2 py-0.5 text-[10px] font-bold leading-none text-white">Kuon 1</span>
@@ -943,248 +1001,45 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
     );
   };
 
-  const renderDetailPanel = () => {
-    const p = state?.panels;
-    const head = (
-      <div className="border-b border-[#e7e2d9] px-3.5 py-3 sm:px-5 sm:py-3.5">
-        <h2 className="break-words text-base font-bold text-[#0f172a] sm:text-lg">{state?.contextMeta?.title[lang] ?? c.assistantName}</h2>
-        <p className="mt-0.5 break-words text-[13px] text-[#0f172a]/65">{state?.contextMeta?.greeting[lang]}</p>
-      </div>
-    );
-    const scrollCls = 'min-h-0 min-w-0 flex-1 overflow-y-auto px-3.5 py-3 sm:px-5 sm:py-4';
-    if (context === 'keluhan-toko-online' && p?.toko) {
-      const t = p.toko;
-      return (<>
-        {head}
-        <div className={scrollCls} data-testid="panel-toko">
-          <div className="flex flex-wrap gap-1.5" data-testid="toko-metrics">
-            <span className="rounded-full bg-[#f4f1ea] px-2.5 py-1 text-xs font-bold text-[#0f172a]/80">{t.total} order</span>
-            <span className="rounded-full bg-red-50 px-2.5 py-1 text-xs font-bold text-red-800">{t.lateCount} {lang === 'id' ? 'terlambat' : 'late'}</span>
-            <span className="rounded-full bg-teal-50 px-2.5 py-1 text-xs font-bold text-[#0f766e]">{t.deliveredCount} {lang === 'id' ? 'terkirim' : 'delivered'}</span>
-            <span className="rounded-full bg-[#f4f1ea] px-2.5 py-1 text-xs font-bold text-[#0f172a]/80">{lang === 'id' ? 'per' : 'as of'} {t.asOf}</span>
-          </div>
-          <h3 className="mt-4 text-sm font-bold text-[#0f172a]">{lang === 'id' ? 'Pilih pesanan yang terlambat' : 'Select a late order'}</h3>
-          <ul className="mt-2 space-y-2">
-            {t.lateOrders.map((o) => (
-              <li key={o.orderId} data-testid="toko-late-row">
-                <button type="button" disabled={busy} onClick={() => sendText(`${lang === 'id' ? 'Cek pesanan' : 'Check order'} #${o.orderId}`)} className="min-h-[44px] w-full min-w-0 rounded-xl border border-[#e7e2d9] bg-white px-3 py-2.5 text-left hover:border-teal-700 hover:bg-teal-50">
-                <p className="text-sm font-bold text-[#0f172a]">#{o.orderId} · {o.pelanggan} {o.checked && <span className="ml-1 rounded-full bg-teal-100 px-1.5 py-0.5 text-[10px] font-bold text-[#0f766e]">{lang === 'id' ? 'SUDAH DICEK' : 'CHECKED'}</span>}</p>
-                <p className="mt-0.5 text-[13px] text-[#0f172a]/65">{o.barang} · {o.kurir} · {o.kota} · {o.lateDays} {lang === 'id' ? 'hari lewat janji' : 'day(s) past promise'}</p>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </>);
-    }
-    if (context === 'reservasi-salon' && p?.salon) {
-      const s2 = p.salon;
-      return (<>
-        {head}
-        <div className={scrollCls} data-testid="panel-salon">
-          <div className="flex flex-wrap gap-1.5">
-            <span className="rounded-full bg-[#f4f1ea] px-2.5 py-1 text-xs font-bold text-[#0f172a]/80">{s2.requests} {lang === 'id' ? 'permintaan' : 'requests'}</span>
-            <span className="rounded-full bg-red-50 px-2.5 py-1 text-xs font-bold text-red-800">{s2.conflicts} {lang === 'id' ? 'bentrok' : 'conflicts'}</span>
-          </div>
-          {s2.bookings.length > 0 && (<>
-            <h3 className="mt-4 text-sm font-bold text-[#0f172a]">{lang === 'id' ? 'Janji sesi ini' : 'This session’s appointments'}</h3>
-            <ul className="mt-2 space-y-2">
-              {s2.bookings.map((b) => (
-                <li key={b.bookingId} className="rounded-xl border border-teal-200 bg-teal-50 px-3 py-2.5" data-testid="salon-booking-row">
-                  <p className="text-sm font-bold text-teal-950">{locDayText(lang, b.slotLabel)} · {b.staff}</p>
-                  <p className="mt-0.5 text-[13px] text-teal-950/75">{b.bookingId} · {b.customer} · {b.service}</p>
-                </li>
-              ))}
-            </ul>
-          </>)}
-          <h3 className="mt-4 text-sm font-bold text-[#0f172a]">{lang === 'id' ? 'Permintaan yang jamnya sudah terisi' : 'Requests for filled times'}</h3>
-          <ul className="mt-2 space-y-2">
-            {s2.conflictRequests.map((r2, i) => (
-              <li key={i}>
-                <button type="button" disabled={busy} onClick={() => sendText(`${lang === 'id' ? 'Cek jadwal' : 'Check schedule'} ${r2.staf} ${r2.hari} ${r2.jam}`)} className="min-h-[44px] w-full min-w-0 rounded-xl border border-[#e7e2d9] bg-white px-3 py-2.5 text-left hover:border-teal-700 hover:bg-teal-50">
-                <p className="text-sm font-bold text-[#0f172a]">{r2.nama} · {r2.layanan}</p>
-                <p className="mt-0.5 text-[13px] text-[#0f172a]/65">{r2.staf} · {locDayText(lang, r2.hari)} {r2.jam}</p>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <h3 className="mt-4 text-sm font-bold text-[#0f172a]">{s2.focusStaff} · {locDayText(lang, s2.focusDay)}</h3>
-          <p className="mt-1 text-[13px] text-[#0f172a]/65">{lang === 'id' ? 'Jam kosong:' : 'Free times:'} {s2.freeSlots.map((f) => locDayText(lang, f.label)).join(', ') || '—'}</p>
-        </div>
-      </>);
-    }
-    if (context === 'pengadaan-restoran' && p?.pengadaan) {
-      const g = p.pengadaan;
-      return (<>
-        {head}
-        <div className={scrollCls} data-testid="panel-pengadaan">
-          <dl className="space-y-2 text-sm">
-            <div className="flex min-w-0 justify-between gap-3"><dt className="min-w-0 text-[#0f172a]/65">{lang === 'id' ? 'Pesanan (PO)' : 'Order (PO)'}</dt><dd className="min-w-0 break-words font-bold [overflow-wrap:anywhere]">{g.poId}</dd></div>
-            <div className="flex min-w-0 justify-between gap-3"><dt className="min-w-0 text-[#0f172a]/65">{lang === 'id' ? 'Bukti terima barang' : 'Delivery proof'}</dt><dd className="min-w-0 break-words font-bold [overflow-wrap:anywhere]">{g.sjId}</dd></div>
-            <div className="flex min-w-0 justify-between gap-3"><dt className="min-w-0 text-[#0f172a]/65">{lang === 'id' ? 'Tagihan pemasok' : 'Supplier invoice'}</dt><dd className="min-w-0 break-words font-bold [overflow-wrap:anywhere]">{g.invoiceId}</dd></div>
-            <div className="flex min-w-0 justify-between gap-3"><dt className="min-w-0 text-[#0f172a]/65">{lang === 'id' ? 'Diterima dari pesanan' : 'Received of ordered'}</dt><dd className="shrink-0 font-bold">{g.receivedQty} / {g.orderedQty}</dd></div>
-            <div className="flex min-w-0 justify-between gap-3"><dt className="min-w-0 text-[#0f172a]/65">{lang === 'id' ? 'Seharusnya dibayar' : 'Amount that should be paid'}</dt><dd className="shrink-0 font-bold">{g.correctLabel}</dd></div>
-            <div className="flex min-w-0 justify-between gap-3"><dt className="min-w-0 text-[#0f172a]/65">{lang === 'id' ? 'Tertagih' : 'Billed'}</dt><dd className="shrink-0 font-bold">{g.billedLabel}</dd></div>
-          </dl>
-          {g.hasGap ? (
-            <p className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm font-semibold text-amber-950" data-testid="pengadaan-gap">
-              {lang === 'id' ? `Tagihan lebih ${g.gapLabel} dari seharusnya (harga naik ${g.priceVariancePct}% dari PO, batas 2%). Periksa sebelum dibayar.` : `The invoice is ${g.gapLabel} over the correct amount (price up ${g.priceVariancePct}% from the PO, limit 2%). Check before paying.`}
-            </p>
-          ) : (
-            <p className="mt-3 rounded-xl border border-teal-200 bg-teal-50 px-3 py-2.5 text-sm font-semibold text-teal-950">{lang === 'id' ? 'Pesanan, bukti terima, dan tagihan cocok.' : 'Order, delivery proof, and invoice match.'}</p>
-          )}
-          <p className="mt-2 text-[13px] text-[#0f172a]/65">{g.item} · {g.supplier}</p>
-        </div>
-      </>);
-    }
-    if (context === 'ulasan-kedai-kopi' && p?.ulasan) {
-      const u = p.ulasan;
-      const maxCount = Math.max(1, ...u.branches.map((b) => b.count));
-      return (<>
-        {head}
-        <div className={scrollCls} data-testid="panel-ulasan">
-          <p className="text-sm font-bold text-[#0f172a]">
-            {u.branch ? `${u.branch} · ` : ''}{u.total} {lang === 'id' ? 'ulasan' : 'reviews'} · {lang === 'id' ? 'rata-rata' : 'average'} {u.avg.toFixed(1)} · {u.lowCount} {lang === 'id' ? 'bintang 1–2' : 'rated 1–2'}
-          </p>
-          {u.topThemeLabel && <p className="mt-1 text-[13px] text-[#0f172a]/65">{lang === 'id' ? 'Keluhan yang paling sering disebut' : 'Most-mentioned complaint'}: {u.topThemeLabel}</p>}
-          <ul className="mt-3 space-y-2.5">
-            {u.branches.map((b) => (
-              <li key={b.name} data-testid="ulasan-branch-row">
-                <button type="button" disabled={busy} onClick={() => sendText(b.name)} className="w-full text-left hover:text-teal-700">
-                <div className="flex min-w-0 justify-between gap-2 text-[13px]"><span className="min-w-0 truncate font-bold text-[#0f172a]">{b.name}</span><span className="shrink-0 text-[#0f172a]/65">{b.count} · {b.low} {lang === 'id' ? 'rendah' : 'low'} · ★{b.avg.toFixed(1)}</span></div>
-                <div className="mt-1 h-2 overflow-hidden rounded-full bg-[#f0ece3]"><div className="h-full rounded-full bg-[#b45309]" style={{ width: `${Math.round((b.count / maxCount) * 100)}%` }} /></div>
-                </button>
-              </li>
-            ))}
-          </ul>
-          {u.samples.length > 0 && (<>
-            <h3 className="mt-4 text-sm font-bold text-[#0f172a]">{lang === 'id' ? 'Contoh keluhan bintang 1–2' : 'Sample 1–2 star complaints'}</h3>
-            <ul className="mt-2 space-y-2">
-              {u.samples.map((sm, i) => (
-                <li key={i} className="rounded-xl border border-[#e7e2d9] bg-white px-3 py-2.5 text-[13px] leading-relaxed text-[#0f172a]/80">★{sm.rating} · “{sm.teks}” <span className="text-[#0f172a]/50">({sm.cabang})</span></li>
-              ))}
-            </ul>
-          </>)}
-        </div>
-      </>);
-    }
-    if (context === 'tanya-sdm' && p?.sdm) {
-      const d = p.sdm;
-      return (<>
-        {head}
-        <div className={scrollCls} data-testid="panel-sdm">
-          <h3 className="text-sm font-bold text-[#0f172a]">{lang === 'id' ? 'Bab panduan' : 'Guide chapters'}</h3>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {d.sections.map((sec) => <span key={sec.id} className="rounded-full bg-[#f4f1ea] px-2.5 py-1 text-xs font-bold text-[#0f172a]/80">{sec.title}</span>)}
-          </div>
-          <h3 className="mt-4 text-sm font-bold text-[#0f172a]">{lang === 'id' ? 'Pertanyaan staf' : 'Staff questions'}</h3>
-          <ul className="mt-2 space-y-2">
-            {d.questions.map((qq) => (
-              <li key={qq.index}>
-                <button type="button" disabled={busy} onClick={() => sendText(qq.text)} className="min-h-[44px] w-full min-w-0 rounded-xl border border-[#e7e2d9] bg-white px-3 py-2.5 text-left hover:border-teal-700 hover:bg-teal-50">
-                <p className="text-[13px] leading-relaxed text-[#0f172a]/85">{qq.text}</p>
-                <p className="mt-1 text-xs font-semibold">{qq.answered
-                  ? <span className="text-[#0f766e]">{qq.sectionTitle}</span>
-                  : <span className="text-amber-800">{lang === 'id' ? 'Belum diatur di panduan' : 'Not covered in the guide'}</span>}</p>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </>);
-    }
-    return (<>{head}<div className={scrollCls}><p className="text-sm text-[#0f172a]/65">{lang === 'id' ? 'Data contoh belum terbaca.' : 'Sample data is not loaded yet.'}</p></div></>);
-  };
-
   const renderPanel = () => {
     if (context === 'all') return renderCaseCards();
-    if (context === 'chat-katering') return renderKateringPanel();
-    return renderDetailPanel();
+    if (context === 'chat-katering') {
+      return (
+        <AgenticKateringPanel
+          state={state}
+          catalog={catalog}
+          visibleCatalog={visibleCatalog}
+          newCount={newCount}
+          lang={lang}
+          busy={busy}
+          query={query}
+          onQueryChange={(value) => setQuery(value)}
+          catalogPanelRef={catalogPanelRef}
+          onShowOtherCases={onShowOtherCases}
+          copy={{
+            demoLabel: c.demoLabel,
+            itemsCount: c.itemsCount,
+            newInSession: c.newInSession,
+            searchLabel: c.searchLabel,
+            catalogSearch: c.catalogSearch,
+            newBadge: c.newBadge,
+            minLabel: c.minLabel,
+          }}
+          onSendText={sendText}
+        />
+      );
+    }
+    return (
+      <AgenticDetailPanel
+        state={state}
+        context={context}
+        lang={lang}
+        busy={busy}
+        assistantName={c.assistantName}
+        onSendText={sendText}
+      />
+    );
   };
-
-
-  const renderKateringPanel = () => (
-    <>
-          <div className="border-b border-[#e7e2d9] px-3.5 py-3 sm:px-5 sm:py-3.5">
-            <div className="flex flex-wrap items-start justify-between gap-2.5 sm:gap-3">
-              <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
-                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#fdf3e3] font-display text-lg font-bold text-[#b45309] sm:h-11 sm:w-11" aria-hidden="true">
-                  <ChefHat size={24} />
-                </span>
-                <div className="min-w-0">
-                  <h2 className="truncate text-base font-bold text-[#0f172a] sm:text-lg">
-                    {state?.shop.name ?? 'Dapur Nusantara'}
-                    <span className="ml-2 hidden rounded-full bg-amber-100 px-2 py-0.5 align-middle text-[11px] font-bold text-amber-900 sm:inline">{c.demoLabel}</span>
-                  </h2>
-                  <p className="truncate text-[13px] text-[#0f172a]/65">{state ? state.shop.tagline[lang] : ''}</p>
-                  <p className="text-xs font-semibold text-[#0f766e]" data-testid="catalog-count">
-                    {c.itemsCount(catalog.length)}{newCount > 0 ? ` · ${c.newInSession(newCount)}` : ''}
-                  </p>
-                </div>
-              </div>
-              <div className="relative w-full min-w-0 sm:max-w-[240px]">
-                <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#0f172a]/45" aria-hidden="true" />
-                <label htmlFor="catalog-search" className="sr-only">{c.searchLabel}</label>
-                <input id="catalog-search" data-testid="catalog-search" type="search" value={query} placeholder={c.catalogSearch}
-                  onChange={(e) => setQuery(e.target.value)}
-                  className="min-h-[44px] w-full min-w-0 rounded-full border border-[#d8dee9] bg-[#fbfaf7] py-2 pl-9 pr-3 text-base text-[#0f172a] placeholder:text-[#64748b] sm:text-sm" />
-              </div>
-            </div>
-          </div>
-
-          <div ref={catalogPanelRef} className="min-h-0 min-w-0 flex-1 overflow-y-auto px-3.5 py-3 sm:px-5 sm:py-4" data-testid="catalog-panel">
-            {visibleCatalog.length === 0 ? (
-              <p className="py-10 text-center text-sm text-[#0f172a]/65">
-                {lang === 'id' ? 'Tidak ada menu yang cocok dengan pencarianmu.' : 'No item matches your search.'}
-              </p>
-            ) : (
-              <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {visibleCatalog.map((item) => (
-                  <li
-                    key={item.id}
-                    id={`catalog-item-${item.id}`}
-                    data-testid="catalog-item"
-                    data-item-id={item.id}
-                    className={`flex min-w-0 overflow-hidden rounded-2xl border bg-white transition-shadow sm:flex-col ${item.isNew ? 'border-[#0f766e] shadow-[0_0_0_2px_#0f766e33,0_10px_28px_rgba(15,118,110,0.14)]' : 'border-[#e7e2d9] hover:shadow-[0_8px_24px_rgba(15,23,42,0.07)]'}`}
-                  >
-                    <div className="h-auto w-24 shrink-0 sm:h-36 sm:w-full">
-                      <FoodArt nama={item.nama} kategori={item.kategori} isNew={item.isNew} />
-                    </div>
-                    <div className="flex min-w-0 flex-1 flex-col px-3.5 py-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <h3 className="min-w-0 break-words text-[15px] font-bold leading-snug text-[#0f172a]">{item.nama}</h3>
-                        {item.isNew && (
-                          <span className="shrink-0 rounded-full bg-[#0f766e] px-2 py-0.5 text-[10px] font-bold text-white">{c.newBadge}</span>
-                        )}
-                      </div>
-                      <p className="mt-0.5 text-xs font-semibold text-[#0f172a]/55">
-                        {item.kategori || '—'} · {c.minLabel(item.minOrder, lang === 'id' ? item.satuan : enUnit(item.satuan))}
-                      </p>
-                      {item.deskripsi && <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-[#0f172a]/70">{item.deskripsi}</p>}
-                      <div className="mt-auto flex flex-wrap items-center justify-between gap-1 pt-2">
-                        <p className="text-[15px] font-bold text-[#0f766e]" data-testid="catalog-price">{formatRupiah(item.harga)}</p>
-                        <button type="button" disabled={busy} className="inline-flex min-h-[40px] items-center rounded-full bg-teal-50 px-2.5 py-1.5 text-xs font-bold text-teal-800 hover:bg-teal-100"
-                          onClick={() => sendText(`${lang === 'id' ? 'Buat penawaran' : 'Quote'} “${item.nama}”`)}>
-                          {lang === 'id' ? 'Hitung rincian harga' : 'Price breakdown'}
-                        </button>
-                      </div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <p className="mt-4 text-center text-xs text-[#0f172a]/50">
-              {lang === 'id'
-                ? 'Menu baru hasil simpan hanya tampil di sesi browser ini sampai direset atau server restart.'
-                : 'Newly saved items appear only in this browser session until reset or server restart.'}
-            </p>
-            <button type="button" onClick={onShowOtherCases}
-              className="mx-auto mt-2 flex min-h-[44px] items-center text-sm font-semibold text-[#0f766e] underline underline-offset-2">
-              {lang === 'id' ? 'Pakai data sendiri & kasus lanjutan ↓' : 'Use your own data & advanced cases ↓'}
-            </button>
-          </div>
-    </>
-  );
 
   const renderRecommendations = (inline: boolean) => {
     const recs = state?.recommendations ?? [];
@@ -1276,11 +1131,8 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
               </span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-bold leading-tight text-[#0f172a] sm:text-[15px]">{state?.contextMeta?.title[lang] ?? c.assistantName}</p>
-                <p className="flex min-w-0 items-center gap-1.5 text-[11px] leading-tight text-[#0f172a]/70 sm:text-xs">
-                  <span className="min-w-0 flex-1 truncate">{context === 'all' ? state?.contextMeta?.greeting[lang] : state?.cases?.find(cs => cs.id === context)?.fact[lang]}</span>
-                  {engineLabel && (
-                    <span className="inline-flex max-w-[46vw] shrink-0 items-center truncate rounded-full bg-teal-50 px-1.5 py-0.5 text-[9px] font-bold leading-none text-[#0f766e] sm:max-w-none sm:px-2 sm:text-[10px]">{engineLabel}</span>
-                  )}
+                <p className="truncate text-[11px] leading-tight text-[#0f172a]/70 sm:text-xs">
+                  {context === 'all' ? state?.contextMeta?.greeting[lang] : state?.cases?.find(cs => cs.id === context)?.fact[lang]}
                 </p>
               </div>
             </div>
@@ -1316,9 +1168,9 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
           </div>
 
           <div ref={messagesRef} className="min-h-0 min-w-0 flex-1 space-y-2.5 overflow-y-auto px-3 py-3 sm:space-y-3 sm:px-4 sm:py-4 [@media(max-height:700px)]:space-y-2 [@media(max-height:700px)]:py-2.5" data-testid="chat-messages" aria-live="polite">
-            {messages.map(msg => (
+            {messages.map((msg, idx) => (
               <Fragment key={msg.id}>
-                {renderMessage(msg)}
+                {renderMessage(msg, idx)}
                 {context === 'chat-katering' && quote?.messageId === msg.id && renderQuoteCard()}
               </Fragment>
             ))}
@@ -1327,9 +1179,26 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
             {context === 'chat-katering' && quote && !messages.some(msg => msg.id === quote.messageId) && renderQuoteCard()}
             {state?.lastArtifact && !state.pendingApproval && renderArtifactStrip()}
             {messages.length <= 1 && renderRecommendations(true)}
+            {pendingUserText !== null && (
+              <div className="flex justify-end" data-testid="optimistic-user-message">
+                <p className="min-w-0 max-w-[86%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-[#0f766e] px-3.5 py-2.5 text-[15px] leading-relaxed text-white shadow-sm [@media(max-height:700px)]:py-2 [@media(max-height:700px)]:text-[13.5px] [@media(max-height:700px)]:leading-snug">
+                  {pendingUserText}
+                </p>
+              </div>
+            )}
+            {streamingText !== '' && (
+              <div className="flex items-start gap-2.5" data-testid="streaming-assistant-message">
+                <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0f766e] text-white" aria-hidden="true">
+                  <Bot size={16} />
+                </span>
+                <div className="min-w-0 max-w-[92%] flex-1 rounded-2xl rounded-tl-md border border-[#e7e2d9] bg-white px-3.5 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.05)]">
+                  <AgenticMessageText text={streamingText} streaming />
+                </div>
+              </div>
+            )}
             {busy && (
               <p className="inline-flex items-center gap-2 text-sm font-semibold text-[#0f172a]/60" role="status">
-                <Loader2 size={15} className="animate-spin" aria-hidden="true" /> {lang === 'id' ? 'Kuon memeriksa…' : 'Kuon is checking…'}
+                <Loader2 size={15} className="animate-spin" aria-hidden="true" /> {busyStatusText}
               </p>
             )}
           </div>

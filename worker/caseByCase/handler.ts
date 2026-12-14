@@ -27,6 +27,7 @@ import {
   reviseQuote,
   saveDraftFromButton,
   setChatContext,
+  validateChatMessageText,
   type DraftFieldsInput,
 } from './chat';
 import { attachSandboxDb, type SandboxDB } from './db';
@@ -177,7 +178,11 @@ async function readRunRequest(req: Request): Promise<RunRequestInput> {
   };
 }
 
-export async function handleDemoRequest(state: DemoState, req: Request): Promise<Response> {
+export async function handleDemoRequest(
+  state: DemoState,
+  req: Request,
+  opts?: { persist?: () => Promise<void> },
+): Promise<Response> {
   const { store, runs, calendars, chatSessions } = state;
   const newCalendar = (): Store => ({ ...store, slotHolders: Object.create(store.slotHolders) as Store['slotHolders'] });
   const url = new URL(req.url);
@@ -301,8 +306,61 @@ export async function handleDemoRequest(state: DemoState, req: Request): Promise
       try {
         const body = await readJsonBody(req);
         const lang = body.lang === 'en' ? 'en' : body.lang === 'id' ? 'id' : undefined;
-        await processChatTurn(chatSessions, store, session, body.text, lang, { db: state.db, kuonEnv: state.kuonEnv });
-        return jsonResponse(200, { ok: true, ...view() });
+        const wantsStream = body.stream === true || (req.headers.get('accept') ?? '').includes('text/event-stream');
+        if (!wantsStream) {
+          await processChatTurn(chatSessions, store, session, body.text, lang, { db: state.db, kuonEnv: state.kuonEnv });
+          return jsonResponse(200, { ok: true, ...view() });
+        }
+
+        try {
+          validateChatMessageText(body.text);
+        } catch (err) {
+          return jsonResponse(400, { ok: false, message: err instanceof Error ? err.message : String(err), ...view() });
+        }
+
+        const encoder = new TextEncoder();
+        const stream = new ReadableStream({
+          async start(controller) {
+            const send = (event: string, data: unknown): void => {
+              try {
+                controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+              } catch { /* klien sudah putus */ }
+            };
+            const close = (): void => {
+              try {
+                controller.close();
+              } catch { /* stream sudah tertutup */ }
+            };
+            try {
+              await processChatTurn(chatSessions, store, session, body.text, lang, {
+                db: state.db,
+                kuonEnv: state.kuonEnv,
+                stream: true,
+                onStage: (info) => send('stage', info),
+                onToken: (delta) => send('token', { delta }),
+              });
+              await opts?.persist?.();
+              send('done', { ok: true, ...view() });
+              close();
+            } catch (err) {
+              const e = errStatus(err);
+              try {
+                await opts?.persist?.();
+              } catch { /* persist gagal tidak boleh menahan event error */ }
+              send('error', { ok: false, status: e.status, code: e.code, message: e.message, ...view() });
+              close();
+            }
+          },
+        });
+        return new Response(stream, {
+          status: 200,
+          headers: {
+            ...CORS_HEADERS,
+            'Content-Type': 'text/event-stream; charset=utf-8',
+            'Cache-Control': 'no-cache, no-transform',
+            'X-Accel-Buffering': 'no',
+          },
+        });
       } catch (err) {
         const e = errStatus(err);
         if (e.status === 400) {

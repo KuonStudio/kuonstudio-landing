@@ -11,7 +11,7 @@ import {
   sdmCheck, slotLabel, ulasanCheck,
 } from './checks';
 import { attachSandboxDb, sandboxDbFor, SQL, type SandboxDB, type SandboxSeed } from './db';
-import { generateGroundedTurn, isKuonConfigured, type KuonResponderEnv } from './kuonResponder';
+import { generateGroundedTurn, generateGroundedTurnStream, isKuonConfigured, type KuonResponderEnv } from './kuonResponder';
 
 /**
  * Percakapan chat sesi untuk ruang kerja utama /demo-agentic.
@@ -3459,6 +3459,9 @@ export interface ProcessChatTurnOpts {
   kuonEnv?: KuonResponderEnv | null;
   fetchFn?: typeof fetch;
   kuonTimeoutMs?: number;
+  stream?: boolean;
+  onStage?: (info: { stage: 'db_done'; traceCount: number; tools: string[]; engine: 'kuon-1' | 'rule-based' }) => void;
+  onToken?: (delta: string) => void;
 }
 
 /**
@@ -3552,12 +3555,27 @@ export async function processChatTurn(
   processChatTurnDeterministic(reg, store, session, text, lang);
   session.engine = 'rule-based';
   const kuonEnv = opts?.kuonEnv ?? reg.kuonEnv;
-  if (!isKuonConfigured(kuonEnv)) return session;
+  const kuonConfigured = isKuonConfigured(kuonEnv);
   let msgIdx = -1;
   for (let i = session.messages.length - 1; i >= before; i -= 1) {
     if (session.messages[i].role === 'assistant') { msgIdx = i; break; }
   }
-  if (msgIdx < 0) return session;
+  const emitDbDone = (trace: ChatTraceStep[] | undefined): void => {
+    opts?.onStage?.({
+      stage: 'db_done',
+      traceCount: (trace ?? []).length,
+      tools: (trace ?? []).map((t) => t.tool),
+      engine: kuonConfigured ? 'kuon-1' : 'rule-based',
+    });
+  };
+  if (!kuonConfigured) {
+    emitDbDone(msgIdx >= 0 ? session.messages[msgIdx].trace : undefined);
+    return session;
+  }
+  if (msgIdx < 0) {
+    emitDbDone(undefined);
+    return session;
+  }
   const msg = session.messages[msgIdx];
   const deterministicText = msg.text;
   const unmatched = deterministicText === helpText(session.lang);
@@ -3627,27 +3645,38 @@ export async function processChatTurn(
       Boolean(session.waitingForStaffDay)
     ));
 
-  const aiResult = await generateGroundedTurn({
-    env: kuonEnv,
-    timeoutMs: opts?.kuonTimeoutMs,
-    fetchFn: opts?.fetchFn,
-    grounding: {
-      mode,
-      activeContext: session.activeContext,
-      userText: text,
-      lang: session.lang,
-      deterministicText: unmatched ? '' : deterministicText,
-      trace: msg.trace ?? [],
-      contextData,
-      sandboxSummary,
-      approvalState,
-      recentTurns,
-      requestSuggestions: allowAiSuggestions,
-      computed: (session.activeContext === 'chat-katering' || session.activeContext === 'all')
-        ? { catalogCount: session.catalog.length, production: session.production, activeContext: session.activeContext }
-        : { activeContext: session.activeContext },
-    },
-  });
+  emitDbDone(msg.trace);
+
+  const grounding = {
+    mode,
+    activeContext: session.activeContext,
+    userText: text,
+    lang: session.lang,
+    deterministicText: unmatched ? '' : deterministicText,
+    trace: msg.trace ?? [],
+    contextData,
+    sandboxSummary,
+    approvalState,
+    recentTurns,
+    requestSuggestions: allowAiSuggestions,
+    computed: (session.activeContext === 'chat-katering' || session.activeContext === 'all')
+      ? { catalogCount: session.catalog.length, production: session.production, activeContext: session.activeContext }
+      : { activeContext: session.activeContext },
+  };
+  const aiResult = (opts?.stream || opts?.onToken)
+    ? await generateGroundedTurnStream({
+      env: kuonEnv,
+      timeoutMs: opts?.kuonTimeoutMs,
+      fetchFn: opts?.fetchFn,
+      grounding,
+      onToken: opts?.onToken,
+    })
+    : await generateGroundedTurn({
+      env: kuonEnv,
+      timeoutMs: opts?.kuonTimeoutMs,
+      fetchFn: opts?.fetchFn,
+      grounding,
+    });
   if (aiResult) {
     msg.text = aiResult.text;
     msg.aiReply = true;

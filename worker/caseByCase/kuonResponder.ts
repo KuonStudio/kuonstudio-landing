@@ -256,6 +256,56 @@ const SARAN_INLINE_RE =
   /\s+(?:\*{1,2}|_{1,2})?\s*(?:SARAN|SUGGESTIONS?)\s*(?:\*{1,2}|_{1,2})?\s*:(?:\*{1,2}|_{1,2})?[ \t]*([^|\r\n]+(?:\|[^|\r\n]+)+)\s*$/i;
 const SUGGESTION_META_RE = /^(saran|suggestions?|fakta|konteks|status)\b/i;
 
+/**
+ * Ekor baris yang masih bisa menjadi awal penanda SARAN/SUGGESTION bila token
+ * berikutnya datang: spasi, bullet, markup, dan awalan kata yang belum lengkap
+ * (SARAN/SUGGESTION), atau kata lengkap yang belum diikuti titik dua. Baris
+ * prosa biasa seperti "Saran saya adalah ..." tidak cocok karena kata selesai
+ * lalu diikuti teks lain, bukan markup/spasi/titik dua.
+ */
+const POTENTIAL_LINE_TAIL_RE =
+  /^[ \t]*(?:[-*•#>]+\s*)?(?:\*{1,3}|_{1,3})?\s*(?:(?:SUGGESTIO|SUGGESTI|SUGGEST|SUGGES|SUGGE|SUGG|SUG|SU|SARA|SAR|SA|S)|(?:SARAN|SUGGESTIONS?)(?:\*{1,3}|_{1,3})?\s*)?$/i;
+/**
+ * Suffix inline (diawali whitespace) yang masih bisa menjadi penanda
+ * SARAN:/SUGGESTION: inline: awalan kata, kata lengkap yang menunggu titik
+ * dua, markup saja, atau titik dua yang sudah datang tetapi baris SARAN
+ * inline-nya belum cocok (belum ada opsi berpipa) sehingga belum berhenti.
+ */
+const POTENTIAL_INLINE_SUFFIX_RE =
+  /^\s+(?:(?:\*{1,3}|_{1,3})?\s*(?:(?:SUGGESTIO|SUGGESTI|SUGGEST|SUGGES|SUGGE|SUGG|SUG|SU|SARA|SAR|SA|S)|(?:SARAN|SUGGESTIONS?)(?:\*{1,3}|_{1,3})?\s*(?::[\s\S]*)?)|(?:\*{1,3}|_{1,3})\s*)$/i;
+
+/**
+ * Prefix aman untuk streaming: bagian `raw` yang tidak akan menjadi awal
+ * penanda SARAN/SUGGESTIONS. Bila penanda lengkap sudah cocok, berhenti di
+ * awal penanda; bila ekornya masih bisa menjadi awalan penanda, tahan ekor
+ * itu saja. Prosa normal yang jelas bukan penanda selalu lolos utuh.
+ */
+export function computeSafeStreamPrefix(raw: string): { safe: string; stopped: boolean } {
+  const stoppedMatch = SARAN_LINE_RE.exec(raw) ?? SARAN_INLINE_RE.exec(raw);
+  if (stoppedMatch) {
+    return { safe: raw.slice(0, stoppedMatch.index).trimEnd(), stopped: true };
+  }
+
+  let holdFrom = raw.length;
+  const lastNl = raw.lastIndexOf('\n');
+  const lineStart = lastNl >= 0 ? lastNl + 1 : 0;
+  const lineHoldFrom = lastNl > 0 && raw[lastNl - 1] === '\r' ? lastNl - 1 : lastNl;
+  if (POTENTIAL_LINE_TAIL_RE.test(raw.slice(lineStart))) {
+    holdFrom = Math.min(holdFrom, lastNl >= 0 ? lineHoldFrom : 0);
+  }
+
+  const scanFrom = lastNl >= 0 ? lineHoldFrom : 0;
+  for (let i = scanFrom; i < raw.length; i += 1) {
+    if (!/\s/.test(raw[i])) continue;
+    if (POTENTIAL_INLINE_SUFFIX_RE.test(raw.slice(i))) {
+      holdFrom = Math.min(holdFrom, i);
+      break;
+    }
+  }
+
+  return { safe: raw.slice(0, holdFrom), stopped: false };
+}
+
 function stripSurroundingQuotes(s: string): string {
   const pairs: Array<[string, string]> = [
     ['**', '**'],
@@ -385,6 +435,181 @@ export async function generateGroundedTurn(args: {
     text: parsed.text,
     suggestions: args.grounding.requestSuggestions === false ? [] : parsed.suggestions,
   };
+}
+
+/**
+ * Sama seperti generateGroundedTurn, tetapi meminta stream token dari Kuon 1
+ * dan meneruskan delta yang aman lewat onToken selagi dibaca. Token hanya
+ * pernah berisi prefix aman (computeSafeStreamPrefix), sehingga SARAN tidak
+ * pernah bocor; validasi akhir persis sama dan hasil null tetap jatuh ke
+ * balasan deterministik pemanggil.
+ */
+export async function generateGroundedTurnStream(args: {
+  env?: KuonResponderEnv | null;
+  grounding: KuonGrounding;
+  timeoutMs?: number;
+  fetchFn?: typeof fetch;
+  onToken?: (delta: string) => void;
+}): Promise<KuonTurnResult | null> {
+  if (!isKuonConfigured(args.env)) return null;
+  const env = args.env as KuonResponderEnv;
+  const base = (env.KUON_API_URL ?? '').replace(/\/+$/, '');
+  const fetchFn = args.fetchFn ?? fetch;
+  const requestedMs = args.timeoutMs ?? KUON_TIMEOUT_MS;
+  const startedAt = Date.now();
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined = setTimeout(() => controller.abort(), requestedMs);
+  let raw = '';
+  let emittedText = '';
+  let saranStopped = false;
+  let jsonFallback = false;
+
+  const emitSafePrefix = (): void => {
+    if (saranStopped) return;
+    const { safe, stopped } = computeSafeStreamPrefix(raw);
+    if (safe.length > emittedText.length) {
+      const delta = safe.slice(emittedText.length);
+      emittedText = safe;
+      args.onToken?.(delta);
+    }
+    if (stopped) saranStopped = true;
+  };
+
+  try {
+    let res: Response;
+    try {
+      res = await fetchFn(`${base}/v1/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(env.KUON_API_KEY ? { Authorization: `Bearer ${env.KUON_API_KEY}` } : {}),
+        },
+        body: JSON.stringify({ ...buildKuonPayload(args.grounding), stream: true }),
+        signal: controller.signal,
+      });
+    } catch {
+      return null;
+    }
+    if (!res.ok) return null;
+
+    const contentType = res.headers.get('content-type') ?? '';
+    if (contentType.includes('text/event-stream') && res.body) {
+      // Header sudah datang: naikkan plafon total dari awal request, bukan
+      // dari sekarang, supaya stream lambat tidak terpotong timeout header.
+      if (timer !== undefined) clearTimeout(timer);
+      const ceilingMs = Math.max(requestedMs, 32000);
+      timer = setTimeout(() => controller.abort(), Math.max(ceilingMs - (Date.now() - startedAt), 0));
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let upstreamFailed = false;
+
+      const handleBlock = (block: string): void => {
+        if (upstreamFailed) return;
+        const dataLines: string[] = [];
+        for (const line of block.split('\n')) {
+          if (line.startsWith(':')) continue;
+          if (line.startsWith('data:')) dataLines.push(line.slice(5).trim());
+        }
+        if (dataLines.length === 0) return;
+        const payload = dataLines.join('\n').trim();
+        if (!payload || payload === '[DONE]') return;
+        let frame: unknown;
+        try {
+          frame = JSON.parse(payload);
+        } catch {
+          return;
+        }
+        if (!frame || typeof frame !== 'object') return;
+        const rec = frame as { error?: unknown; choices?: Array<{ delta?: { content?: unknown } }> };
+        if (rec.error && typeof rec.error === 'object') {
+          upstreamFailed = true;
+          controller.abort();
+          return;
+        }
+        const delta = rec.choices?.[0]?.delta?.content;
+        if (typeof delta === 'string' && delta !== '') {
+          raw += delta;
+          emitSafePrefix();
+        }
+      };
+
+      const drainBlocks = (final: boolean): void => {
+        buffer = buffer.replace(/\r\n/g, '\n');
+        let sepIndex = buffer.indexOf('\n\n');
+        while (sepIndex !== -1) {
+          const block = buffer.slice(0, sepIndex);
+          buffer = buffer.slice(sepIndex + 2);
+          handleBlock(block);
+          if (upstreamFailed) return;
+          sepIndex = buffer.indexOf('\n\n');
+        }
+        if (final && buffer.trim() !== '') {
+          const block = buffer;
+          buffer = '';
+          handleBlock(block);
+        }
+      };
+
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value) buffer += decoder.decode(value, { stream: true });
+          drainBlocks(false);
+          if (upstreamFailed) break;
+        }
+        if (!upstreamFailed) {
+          buffer += decoder.decode();
+          drainBlocks(true);
+        }
+      } catch {
+        return null;
+      } finally {
+        try {
+          reader.releaseLock();
+        } catch { /* reader sudah terlepas */ }
+      }
+      if (upstreamFailed) return null;
+    } else {
+      jsonFallback = true;
+      let data: unknown;
+      try {
+        data = await res.json();
+      } catch {
+        return null;
+      }
+      if (!data || typeof data !== 'object') return null;
+      const err = (data as { error?: { code?: unknown } }).error;
+      if (err && (err.code === 'waking_up' || typeof err.code === 'string')) return null;
+      const content = (data as { choices?: Array<{ message?: { content?: unknown } }> }).choices?.[0]?.message?.content;
+      if (typeof content !== 'string' || content.trim() === '') return null;
+      raw = content;
+    }
+
+    const trimmedRaw = raw.trim();
+    if (!trimmedRaw) return null;
+    if (trimmedRaw.length > 4000) return null;
+    if (/kuon 1 could not complete/i.test(trimmedRaw) || /exceeds the token budget/i.test(trimmedRaw)) return null;
+    const allowed = allowedNumbersText(args.grounding);
+    const parsed = parseKuonReplyAndSuggestions(trimmedRaw, allowed);
+    if (!parsed.text) return null;
+    if (!numericGuardOk(parsed.text, allowed)) return null;
+    if (ACTION_CLAIM_RE.test(parsed.text) && !ACTION_CLAIM_RE.test(args.grounding.deterministicText)) return null;
+
+    if (jsonFallback) {
+      if (parsed.text) args.onToken?.(parsed.text);
+    }
+    return {
+      text: parsed.text,
+      suggestions: args.grounding.requestSuggestions === false ? [] : parsed.suggestions,
+    };
+  } catch {
+    return null;
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
 }
 
 /**

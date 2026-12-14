@@ -49,8 +49,8 @@ export class CaseByCaseDemo {
 
   async fetch(request: Request): Promise<Response> {
     await this.ensureLoaded();
-    const res = await handleDemoRequest(this.state, request);
-    if (request.method !== 'GET') {
+    const res = await handleDemoRequest(this.state, request, { persist: () => this.persist() });
+    if (request.method !== 'GET' && !(res.headers.get('content-type') ?? '').includes('text/event-stream')) {
       await this.persist();
     }
     return res;
