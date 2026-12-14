@@ -1064,10 +1064,6 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
         <p className="mt-3 text-sm leading-relaxed text-[#0f172a]/80">
           {lang === 'id' ? 'Setiap kartu membuka contoh pesan pelanggan atau staf. Kuon mengecek data contoh dan menyiapkan usulan jawaban; admin yang memeriksa, menyetujui, dan mengirim.' : 'Each card opens a sample customer or staff message. Kuon checks the sample data and prepares a proposed reply; the admin reviews, approves, and sends.'}
         </p>
-        <button type="button" onClick={onShowOtherCases}
-          className="mx-auto mt-2 inline-flex min-h-[44px] items-center text-sm font-semibold text-[#0f766e] underline underline-offset-2">
-          {lang === 'id' ? 'Pakai file sendiri & kasus lain ↓' : 'Use your own file & other cases ↓'}
-        </button>
       </div>
     );
   };
@@ -1272,7 +1268,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
         </div>
 
         <div className="relative">
-          <div className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto px-3 py-1.5 sm:px-4 lg:flex-wrap lg:overflow-x-visible" data-testid="context-chips" aria-label={lang === 'id' ? 'Pilih kasus bisnis' : 'Choose a business case'}>
+          <div className="max-lg:[mask-image:linear-gradient(to_right,black_88%,transparent)] no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto px-3 py-1.5 sm:px-4 lg:flex-wrap lg:overflow-x-visible" data-testid="context-chips" aria-label={lang === 'id' ? 'Pilih kasus bisnis' : 'Choose a business case'}>
             {visibleModeCases.map((cs) => {
               const Icon = CASE_ICONS[cs.id];
               const shortLabel = CASE_SHORT_LABELS[cs.id]?.[lang] ?? cs.title[lang];

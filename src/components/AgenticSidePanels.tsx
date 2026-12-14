@@ -75,7 +75,7 @@ export function AgenticDetailPanel({ state, context, lang, busy, assistantName, 
       <div className={scrollCls} data-testid="panel-salon">
         <div className="flex flex-wrap gap-1.5">
           <span className="rounded-full bg-[#f4f1ea] px-2.5 py-1 text-sm font-bold text-[#0f172a]/80">{s2.requests} {lang === 'id' ? 'permintaan' : 'requests'}</span>
-          <span className="rounded-full bg-red-50 px-2.5 py-1 text-sm font-bold text-red-800">{s2.conflicts} {lang === 'id' ? 'bentrok' : 'conflicts'}</span>
+          <span className="rounded-full bg-red-50 px-2.5 py-1 text-sm font-bold text-red-800">{s2.conflicts} {lang === 'id' ? 'jam sudah terisi' : 'taken slots'}</span>
         </div>
         {s2.bookings.length > 0 && (<>
           <h3 className="mt-4 text-sm font-bold text-[#0f172a]">{lang === 'id' ? 'Janji yang sudah dicatat' : 'Appointments already noted'}</h3>
@@ -88,7 +88,7 @@ export function AgenticDetailPanel({ state, context, lang, busy, assistantName, 
             ))}
           </ul>
         </>)}
-        <h3 className="mt-4 text-sm font-bold text-[#0f172a]">{lang === 'id' ? 'Permintaan yang bentrok' : 'Clashing requests'}</h3>
+        <h3 className="mt-4 text-sm font-bold text-[#0f172a]">{lang === 'id' ? 'Permintaan yang jamnya sudah terisi' : 'Requests whose time is already taken'}</h3>
         <ul className="mt-2 space-y-2">
           {s2.conflictRequests.map((r2, i) => (
             <li key={i}>

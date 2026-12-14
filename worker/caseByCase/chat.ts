@@ -618,7 +618,7 @@ export const CONTEXT_META: Record<ChatContext, { title: Record<Lang, string>; gr
   'reservasi-salon': {
     title: { id: 'Kuon · Salon', en: 'Kuon · Salon' },
     greeting: {
-      id: 'Pelanggan minta jadwal. Kuon cek jam yang kosong dan yang bentrok.',
+      id: 'Pelanggan minta jadwal. Kuon cek jam yang kosong dan yang sudah terisi.',
       en: 'A customer asks for an appointment. Kuon checks which times are free and which clash.',
     },
   },
