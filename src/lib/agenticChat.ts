@@ -88,8 +88,107 @@ export interface ProductionDayView {
 
 export type CaseId =
   | 'chat-katering' | 'keluhan-toko-online' | 'reservasi-salon'
-  | 'pengadaan-restoran' | 'ulasan-kedai-kopi' | 'tanya-sdm';
+  | 'pengadaan-restoran' | 'tutup-buku-gl' | 'food-cost-fnb' | 'evaluasi-rfq'
+  | 'ulasan-kedai-kopi' | 'tanya-sdm';
 export type ChatContext = CaseId | 'all';
+
+export interface GlJournalRowView {
+  journalId: string;
+  postingDate: string;
+  postingTime: string;
+  outlet: string;
+  accountCode: string;
+  accountName: string;
+  counterpartCode: string;
+  amount: number;
+  amountLabel: string;
+  status: 'anomaly' | 'missing_evidence' | 'clean';
+  flagReason: string;
+  memo: string;
+  reviewed: boolean;
+}
+
+export interface GlPanelView {
+  periodLabel: string;
+  hppCompareLabel: string;
+  total: number;
+  anomalyCount: number;
+  missingEvidenceCount: number;
+  cleanCount: number;
+  reviewedCount: number;
+  rows: GlJournalRowView[];
+}
+
+export interface FoodCostRowView {
+  rowId: string;
+  outlet: string;
+  ingredient: string;
+  unit: string;
+  portionsSold: number;
+  theoreticalQty: number;
+  actualQty: number;
+  varianceQty: number;
+  variancePct: number;
+  unitCost: number;
+  varianceIdr: number;
+  varianceIdrLabel: string;
+  recordedWaste: number;
+  status: 'over' | 'ok';
+  reviewed: boolean;
+}
+
+export interface FoodCostPanelView {
+  periodLabel: string;
+  tolerancePct: number;
+  totalVarianceLabel: string;
+  overCount: number;
+  topOutlet: string;
+  outlets: string[];
+  rows: FoodCostRowView[];
+}
+
+export interface RfqQuoteRowView {
+  quoteId: string;
+  vendor: string;
+  item: string;
+  qty: number;
+  unitPrice: number;
+  unitPriceLabel: string;
+  taxIncluded: boolean;
+  shippingIdr: number;
+  shippingLabel: string;
+  landedTotal: number;
+  landedLabel: string;
+  leadTimeDays: number;
+  paymentTerms: string;
+  certCompliant: boolean;
+  complianceNote: string;
+  recommended: boolean;
+  selected: boolean;
+}
+
+export interface RfqPanelView {
+  rfqId: string;
+  itemLabel: string;
+  qtyLabel: string;
+  recommendedQuoteId: string;
+  recommendedVendor: string;
+  selectedQuoteId: string | null;
+  savingsLabel: string;
+  compliantCount: number;
+  nonCompliantCount: number;
+  rows: RfqQuoteRowView[];
+}
+
+export interface ChatAuditEntryView {
+  id: number;
+  context: string;
+  tool: string;
+  sql: string;
+  summary: string;
+  actor: string;
+  createdAt: string;
+}
 
 export interface RecommendationView {
   id: string;
@@ -141,6 +240,9 @@ export interface ChatPanelsView {
     sections: Array<{ id: string; title: string }>;
     questions: Array<{ index: number; text: string; answered: boolean; sectionTitle: string | null }>;
   };
+  gl?: GlPanelView;
+  foodCost?: FoodCostPanelView;
+  rfq?: RfqPanelView;
 }
 
 export interface ChatStateView {
@@ -166,6 +268,7 @@ export interface ChatStateView {
   pendingApproval?: PendingApprovalView | null;
   lastArtifact?: { kind: string; label: string; text?: string } | null;
   artifacts?: string[];
+  auditLog?: ChatAuditEntryView[];
   expiresAt: string;
 }
 

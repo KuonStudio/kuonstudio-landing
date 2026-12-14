@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
-  AlertTriangle, ArrowUp, BookOpen, Bot, Check, ChevronDown, ClipboardCheck, Copy, Download, Loader2, MessageCircle,
-  RotateCcw, Scissors, ChefHat, ShoppingBag, Sparkles, Star, X,
+  AlertTriangle, ArrowUp, BarChart3, BookOpen, Bot, Building2, Calculator, Check, ChevronDown, ClipboardCheck, Copy,
+  Download, History, Loader2, MessageCircle, MessageSquare, RotateCcw, Scissors, ChefHat, ShoppingBag, Sparkles, Star, Upload, X,
   type LucideIcon,
 } from 'lucide-react';
 import { useCopy, useLang } from '@/lib/i18n';
@@ -13,6 +13,10 @@ import {
 } from '@/lib/agenticChat';
 import { AgenticMessageText } from '@/components/AgenticMessageText';
 import { AgenticDetailPanel, AgenticKateringPanel, enUnit, locDayText } from '@/components/AgenticSidePanels';
+import {
+  ADMIN_CHAT_CASES, AgenticAuditLogPanel, AgenticBackOfficeCanvas, BACK_OFFICE_CASES, modeForContext,
+  type WorkspaceMode,
+} from '@/components/AgenticBackOfficePanels';
 
 const COPY = {
   id: {
@@ -184,9 +188,32 @@ const CASE_ICONS: Record<CaseId, LucideIcon> = {
   'keluhan-toko-online': ShoppingBag,
   'reservasi-salon': Scissors,
   'pengadaan-restoran': ClipboardCheck,
+  'tutup-buku-gl': Calculator,
+  'food-cost-fnb': BarChart3,
+  'evaluasi-rfq': Building2,
   'ulasan-kedai-kopi': Star,
   'tanya-sdm': BookOpen,
 };
+
+const ALL_VALID_CASES: readonly CaseId[] = [...BACK_OFFICE_CASES, ...ADMIN_CHAT_CASES];
+
+const CASE_SHORT_LABELS: Record<CaseId, { id: string; en: string }> = {
+  'pengadaan-restoran': { id: '3-Way Match AP', en: 'AP 3-Way Match' },
+  'tutup-buku-gl': { id: 'Tutup Buku GL', en: 'GL Close' },
+  'food-cost-fnb': { id: 'Food Cost F&B', en: 'Food Cost' },
+  'evaluasi-rfq': { id: 'Evaluasi RFQ', en: 'RFQ Matrix' },
+  'ulasan-kedai-kopi': { id: 'Ulasan Cabang', en: 'Reviews' },
+  'tanya-sdm': { id: 'SOP & SDM', en: 'SOP & HR' },
+  'chat-katering': { id: 'Katering', en: 'Catering' },
+  'keluhan-toko-online': { id: 'Toko Online', en: 'Online Store' },
+  'reservasi-salon': { id: 'Salon', en: 'Salon' },
+};
+
+function urlRequestedCase(): CaseId | null {
+  if (typeof window === 'undefined') return null;
+  const raw = new URLSearchParams(window.location.search).get('case');
+  return raw && ALL_VALID_CASES.includes(raw as CaseId) ? (raw as CaseId) : null;
+}
 
 function formatIdNumber(value: string): string {
   const digits = value.replace(/[^\d]/g, '');
@@ -204,7 +231,13 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
   const [input, setInput] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [query, setQuery] = useState('');
-  const [mobileTab, setMobileTab] = useState<'chat' | 'catalog'>('chat');
+  const [mobileTab, setMobileTab] = useState<'chat' | 'catalog'>('catalog');
+  const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>('back-office');
+  const [canvasTab, setCanvasTab] = useState<'data' | 'audit'>('data');
+  const lastContextByModeRef = useRef<Record<WorkspaceMode, CaseId>>({
+    'back-office': 'pengadaan-restoran',
+    'admin-chat': 'chat-katering',
+  });
   const [confirmReset, setConfirmReset] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [draftForm, setDraftForm] = useState<DraftFieldsPayload>({ nama: '', harga: '', minOrder: '', satuan: 'kotak', kategori: '', deskripsi: '' });
@@ -233,20 +266,32 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
     setLoading(true);
     setServerOff(false);
     try {
+      const requestedCase = urlRequestedCase();
+      let sessionState: ChatStateView | null = null;
       const stored = !forceNew ? (() => { try { return sessionStorage.getItem(SESSION_KEY); } catch { return null; } })() : null;
       if (stored) {
         try {
-          const restored = await fetchChatSession(stored);
-          applyState(restored);
-          setLoading(false);
-          return;
+          sessionState = await fetchChatSession(stored);
         } catch (err) {
           if (!(err instanceof ChatSessionExpiredError)) throw err;
           // expired: fall through to a fresh session
         }
       }
-      const created = await createChatSession(lang);
-      applyState(created);
+      if (!sessionState) {
+        sessionState = await createChatSession(lang);
+      }
+      const targetContext: CaseId = requestedCase
+        ?? (sessionState.activeContext && sessionState.activeContext !== 'all'
+          ? (sessionState.activeContext as CaseId)
+          : 'pengadaan-restoran');
+      const nextMode = modeForContext(targetContext);
+      lastContextByModeRef.current[nextMode] = targetContext;
+      setWorkspaceMode(nextMode);
+      setMobileTab(nextMode === 'back-office' ? 'catalog' : 'chat');
+      if (sessionState.activeContext !== targetContext) {
+        sessionState = await setChatContext(sessionState.sessionId, targetContext, lang);
+      }
+      applyState(sessionState);
     } catch (err) {
       if (err instanceof ChatServerUnavailableError) setServerOff(true);
       else setNotice(err instanceof Error ? err.message : null);
@@ -474,8 +519,19 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
 
   const onReset = () => {
     if (!state || busy) return;
-    void runChat(() => resetChatSession(state.sessionId, lang), {
-      after: () => { setConfirmReset(false); setQuery(''); setInput(''); setMobileTab('chat'); },
+    const defaultCtx: CaseId = workspaceMode === 'back-office' ? 'pengadaan-restoran' : 'chat-katering';
+    lastContextByModeRef.current[workspaceMode] = defaultCtx;
+    void runChat(async () => {
+      const resetted = await resetChatSession(state.sessionId, lang);
+      return setChatContext(resetted.sessionId, defaultCtx, lang);
+    }, {
+      after: () => {
+        setConfirmReset(false);
+        setQuery('');
+        setInput('');
+        setCanvasTab('data');
+        setMobileTab(workspaceMode === 'back-office' ? 'catalog' : 'chat');
+      },
     });
   };
 
@@ -488,8 +544,25 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
 
   const selectContext = (ctx: ChatContext) => {
     if (!state || busy || ctx === context) return;
-    setMobileTab('chat');
+    const nextMode = ctx === 'all' ? workspaceMode : modeForContext(ctx);
+    if (ctx !== 'all') lastContextByModeRef.current[nextMode] = ctx;
+    setWorkspaceMode(nextMode);
+    setCanvasTab('data');
+    setMobileTab(nextMode === 'back-office' ? 'catalog' : 'chat');
     void runChat(() => setChatContext(state.sessionId, ctx, lang));
+  };
+
+  const switchMode = (nextMode: WorkspaceMode) => {
+    if (!state || busy || nextMode === workspaceMode) return;
+    if (context !== 'all') lastContextByModeRef.current[workspaceMode] = context;
+    const nextCtx = lastContextByModeRef.current[nextMode]
+      ?? (nextMode === 'back-office' ? 'pengadaan-restoran' : 'chat-katering');
+    setWorkspaceMode(nextMode);
+    setCanvasTab('data');
+    setMobileTab(nextMode === 'back-office' ? 'catalog' : 'chat');
+    if (nextCtx !== context) {
+      void runChat(() => setChatContext(state.sessionId, nextCtx, lang));
+    }
   };
 
   const onRecommendation = (actionId: string) => {
@@ -556,7 +629,10 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
       ? `${c.catalogTab} (${catalog.length})`
       : context === 'keluhan-toko-online' ? (lang === 'id' ? 'Pesanan' : 'Orders')
       : context === 'reservasi-salon' ? (lang === 'id' ? 'Jadwal' : 'Schedule')
-      : context === 'pengadaan-restoran' ? (lang === 'id' ? 'Dokumen' : 'Documents')
+      : context === 'pengadaan-restoran' ? (lang === 'id' ? '3-Way Match' : '3-Way Match')
+      : context === 'tutup-buku-gl' ? (lang === 'id' ? 'Buku Besar GL' : 'GL Ledger')
+      : context === 'food-cost-fnb' ? (lang === 'id' ? 'Varians Stok' : 'Food Cost')
+      : context === 'evaluasi-rfq' ? (lang === 'id' ? 'Matriks RFQ' : 'RFQ Matrix')
       : context === 'ulasan-kedai-kopi' ? (lang === 'id' ? 'Ulasan' : 'Reviews')
       : (lang === 'id' ? 'Panduan' : 'Guide');
 
@@ -1030,7 +1106,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
       );
     }
     return (
-      <AgenticDetailPanel
+      <AgenticBackOfficeCanvas
         state={state}
         context={context}
         lang={lang}
@@ -1105,66 +1181,144 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
     );
   }
 
+  const visibleModeCases = (workspaceMode === 'back-office' ? BACK_OFFICE_CASES : ADMIN_CHAT_CASES)
+    .map((id) => state?.cases?.find((cs) => cs.id === id))
+    .filter((cs): cs is NonNullable<typeof cs> => Boolean(cs));
+  const auditCount = state?.auditLog?.length ?? 0;
+
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-none border-x-0 border-t-0 border-b border-[#e7e2d9] bg-white shadow-none sm:rounded-3xl sm:border sm:shadow-[0_16px_48px_rgba(15,23,42,0.08)]" data-testid="chat-workspace">
-      {/* Tab mobile: chat dulu, katalog jelas */}
-      <div className="grid grid-cols-2 border-b border-[#e7e2d9] bg-[#fbfaf7] lg:hidden" role="tablist" aria-label={`${c.chatTab} / ${c.catalogTab}`}>
-        <button type="button" role="tab" aria-selected={mobileTab === 'chat'} data-testid="mobile-tab-chat"
-          onClick={() => setMobileTab('chat')}
-          className={`inline-flex min-h-[44px] items-center justify-center px-4 py-2 text-sm font-bold ${mobileTab === 'chat' ? 'bg-white text-[#0f766e] shadow-[inset_0_-2px_0_#0f766e]' : 'text-[#0f172a]/65'}`}>
-          {c.chatTab}
-        </button>
-        <button type="button" role="tab" aria-selected={mobileTab === 'catalog'} data-testid="mobile-tab-catalog"
-          onClick={() => setMobileTab('catalog')}
-          className={`inline-flex min-h-[44px] items-center justify-center px-4 py-2 text-sm font-bold ${mobileTab === 'catalog' ? 'bg-white text-[#0f766e] shadow-[inset_0_-2px_0_#0f766e]' : 'text-[#0f172a]/65'}`}>
-          {panelTabLabel}
-        </button>
-      </div>
-
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] lg:grid-cols-[430px_minmax(0,1fr)] xl:grid-cols-[470px_minmax(0,1fr)]">
-        {/* Kolom chat */}
-        <section aria-label={c.assistantName} className={`min-h-0 min-w-0 flex-col border-[#e7e2d9] bg-[#fbfaf7] lg:flex lg:border-r ${mobileTab === 'chat' ? 'flex' : 'hidden'}`}>
-          <div className="flex items-center justify-between gap-2 border-b border-[#e7e2d9] bg-white px-3 py-2 sm:px-4 sm:py-3">
-            <div className="flex min-w-0 flex-1 items-center gap-2.5">
-              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0f766e] text-white sm:h-9 sm:w-9" aria-hidden="true">
-                <Bot size={17} />
+      {/* Toolbar Dual-Mode Workspace (Back-Office & Dokumen vs Admin Chat & CS) */}
+      <div className="border-b border-[#e7e2d9] bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#eef2f7] px-3 py-2 sm:px-4">
+          <div className="inline-flex min-w-0 rounded-full border border-[#e7e2d9] bg-[#fbfaf7] p-0.5" role="tablist" aria-label={lang === 'id' ? 'Mode ruang kerja' : 'Workspace mode'}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={workspaceMode === 'back-office'}
+              data-testid="mode-back-office"
+              disabled={busy}
+              onClick={() => switchMode('back-office')}
+              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition-colors disabled:opacity-50 ${workspaceMode === 'back-office' ? 'bg-[#0f172a] text-white shadow-sm' : 'text-[#0f172a]/70 hover:text-[#0f766e]'}`}
+            >
+              <Building2 size={13} aria-hidden="true" />
+              <span>{lang === 'id' ? 'Back-Office & Dokumen' : 'Back-Office & Docs'}</span>
+              <span className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none ${workspaceMode === 'back-office' ? 'bg-white/20 text-white' : 'bg-[#e7e2d9] text-[#0f172a]/75'}`}>
+                {BACK_OFFICE_CASES.length}
               </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-bold leading-tight text-[#0f172a] sm:text-[15px]">{state?.contextMeta?.title[lang] ?? c.assistantName}</p>
-                <p className="truncate text-[11px] leading-tight text-[#0f172a]/70 sm:text-xs">
-                  {context === 'all' ? state?.contextMeta?.greeting[lang] : state?.cases?.find(cs => cs.id === context)?.fact[lang]}
-                </p>
-              </div>
-            </div>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={workspaceMode === 'admin-chat'}
+              data-testid="mode-admin-chat"
+              disabled={busy}
+              onClick={() => switchMode('admin-chat')}
+              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition-colors disabled:opacity-50 ${workspaceMode === 'admin-chat' ? 'bg-[#0f172a] text-white shadow-sm' : 'text-[#0f172a]/70 hover:text-[#0f766e]'}`}
+            >
+              <MessageSquare size={13} aria-hidden="true" />
+              <span>{lang === 'id' ? 'Admin Chat & CS' : 'Customer Chat & CS'}</span>
+              <span className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none ${workspaceMode === 'admin-chat' ? 'bg-white/20 text-white' : 'bg-[#e7e2d9] text-[#0f172a]/75'}`}>
+                {ADMIN_CHAT_CASES.length}
+              </span>
+            </button>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              data-testid="toolbar-upload-csv"
+              onClick={onShowOtherCases}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#d8dee9] bg-white px-3 py-1 text-xs font-bold text-[#0f766e] transition-colors hover:border-[#0f766e] hover:bg-teal-50"
+            >
+              <Upload size={13} aria-hidden="true" />
+              <span className="hidden sm:inline">{lang === 'id' ? 'Pakai CSV sendiri' : 'Use own CSV'}</span>
+              <span className="sm:hidden">CSV</span>
+            </button>
             {confirmReset ? (
-              <span className="flex shrink-0 items-center gap-1.5 text-xs font-bold">
-                <span className="hidden max-w-[150px] text-[#0f172a]/70 sm:block">{c.resetConfirm}</span>
-                <button type="button" data-testid="reset-confirm-button" onClick={onReset} disabled={busy} className="inline-flex min-h-[40px] items-center rounded-full bg-red-700 px-2.5 py-1.5 text-white disabled:opacity-50">{c.yes}</button>
-                <button type="button" onClick={() => setConfirmReset(false)} className="inline-flex min-h-[40px] items-center rounded-full border border-[#cbd5e1] bg-white px-2.5 py-1.5 text-[#0f172a]">{c.no}</button>
+              <span className="flex shrink-0 items-center gap-1 text-xs font-bold">
+                <button type="button" data-testid="reset-confirm-button" onClick={onReset} disabled={busy} className="inline-flex min-h-[36px] items-center rounded-full bg-red-700 px-2.5 py-1 text-white disabled:opacity-50">{c.yes}</button>
+                <button type="button" onClick={() => setConfirmReset(false)} className="inline-flex min-h-[36px] items-center rounded-full border border-[#cbd5e1] bg-white px-2.5 py-1 text-[#0f172a]">{c.no}</button>
               </span>
             ) : (
               <button type="button" aria-label={c.reset} data-testid="chat-reset-button" onClick={() => setConfirmReset(true)} disabled={busy}
-                className="inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-[#d8dee9] bg-white px-2.5 py-1.5 text-xs font-bold text-[#0f172a]/75 transition-colors hover:border-[#0f766e] hover:text-[#0f766e] disabled:opacity-50 sm:px-3">
+                className="inline-flex min-h-[36px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-[#d8dee9] bg-white px-2.5 py-1 text-xs font-bold text-[#0f172a]/75 transition-colors hover:border-[#0f766e] hover:text-[#0f766e] disabled:opacity-50 sm:px-3">
                 <RotateCcw size={13} aria-hidden="true" /> <span className="hidden sm:inline">{c.reset}</span>
               </button>
             )}
           </div>
+        </div>
 
-          <div className="relative border-b border-[#e7e2d9] bg-white">
-            <div className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto px-3 py-1.5 sm:px-4 lg:flex-wrap lg:overflow-x-visible" data-testid="context-chips" aria-label={lang === 'id' ? 'Pilih pekerjaan' : 'Choose a job'}>
-              <button type="button" data-testid="context-chip-all" aria-pressed={context === 'all'} onClick={() => selectContext('all')} disabled={busy}
-                className={`inline-flex min-h-[40px] shrink-0 items-center whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold transition-colors disabled:opacity-50 ${context === 'all' ? 'bg-[#0f766e] text-white' : 'border border-teal-700/30 bg-white text-teal-800 hover:bg-teal-50'}`}>
-                {lang === 'id' ? 'Semua' : 'All'}
-              </button>
-              {(state?.cases ?? []).map((cs) => (
+        <div className="relative">
+          <div className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto px-3 py-1.5 sm:px-4 lg:flex-wrap lg:overflow-x-visible" data-testid="context-chips" aria-label={lang === 'id' ? 'Pilih kasus bisnis' : 'Choose a business case'}>
+            {visibleModeCases.map((cs) => {
+              const Icon = CASE_ICONS[cs.id];
+              const shortLabel = CASE_SHORT_LABELS[cs.id]?.[lang] ?? cs.title[lang];
+              return (
                 <button key={cs.id} type="button" data-testid={`context-chip-${cs.id}`} aria-pressed={context === cs.id} onClick={() => selectContext(cs.id)} disabled={busy}
                   aria-label={cs.title[lang]}
-                  className={`inline-flex min-h-[40px] shrink-0 items-center whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold transition-colors disabled:opacity-50 ${context === cs.id ? 'bg-[#0f766e] text-white' : 'border border-teal-700/30 bg-white text-teal-800 hover:bg-teal-50'}`}>
-                  {cs.id === 'pengadaan-restoran' ? (lang === 'id' ? 'Pengadaan' : 'Procurement') : cs.id === 'ulasan-kedai-kopi' ? (lang === 'id' ? 'Ulasan' : 'Reviews') : cs.title[lang]}
+                  className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold transition-colors disabled:opacity-50 ${context === cs.id ? 'bg-[#0f766e] text-white' : 'border border-[#e7e2d9] bg-[#fbfaf7] text-[#0f172a]/80 hover:border-[#0f766e] hover:bg-teal-50 hover:text-[#0f766e]'}`}>
+                  <Icon size={13} aria-hidden="true" />
+                  <span>{shortLabel}</span>
                 </button>
-              ))}
+              );
+            })}
+          </div>
+          <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-white to-transparent lg:hidden" />
+        </div>
+      </div>
+
+      {/* Tab mobile: menyesuaikan mode aktif */}
+      <div className="grid grid-cols-2 border-b border-[#e7e2d9] bg-[#fbfaf7] lg:hidden" role="tablist" aria-label={`${c.chatTab} / ${panelTabLabel}`}>
+        {workspaceMode === 'back-office' ? (
+          <>
+            <button type="button" role="tab" aria-selected={mobileTab === 'catalog'} data-testid="mobile-tab-catalog"
+              onClick={() => setMobileTab('catalog')}
+              className={`inline-flex min-h-[44px] items-center justify-center px-4 py-2 text-sm font-bold ${mobileTab === 'catalog' ? 'bg-white text-[#0f766e] shadow-[inset_0_-2px_0_#0f766e]' : 'text-[#0f172a]/65'}`}>
+              {lang === 'id' ? 'Data & Audit' : 'Data & Audit'}
+            </button>
+            <button type="button" role="tab" aria-selected={mobileTab === 'chat'} data-testid="mobile-tab-chat"
+              onClick={() => setMobileTab('chat')}
+              className={`inline-flex min-h-[44px] items-center justify-center px-4 py-2 text-sm font-bold ${mobileTab === 'chat' ? 'bg-white text-[#0f766e] shadow-[inset_0_-2px_0_#0f766e]' : 'text-[#0f172a]/65'}`}>
+              Kuon Copilot
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" role="tab" aria-selected={mobileTab === 'chat'} data-testid="mobile-tab-chat"
+              onClick={() => setMobileTab('chat')}
+              className={`inline-flex min-h-[44px] items-center justify-center px-4 py-2 text-sm font-bold ${mobileTab === 'chat' ? 'bg-white text-[#0f766e] shadow-[inset_0_-2px_0_#0f766e]' : 'text-[#0f172a]/65'}`}>
+              {c.chatTab}
+            </button>
+            <button type="button" role="tab" aria-selected={mobileTab === 'catalog'} data-testid="mobile-tab-catalog"
+              onClick={() => setMobileTab('catalog')}
+              className={`inline-flex min-h-[44px] items-center justify-center px-4 py-2 text-sm font-bold ${mobileTab === 'catalog' ? 'bg-white text-[#0f766e] shadow-[inset_0_-2px_0_#0f766e]' : 'text-[#0f172a]/65'}`}>
+              {panelTabLabel}
+            </button>
+          </>
+        )}
+      </div>
+
+      <div className={`grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] ${workspaceMode === 'back-office' ? 'lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_430px]' : 'lg:grid-cols-[430px_minmax(0,1fr)] xl:grid-cols-[470px_minmax(0,1fr)]'}`}>
+        {/* Kolom asisten: di KANAN pada mode Back-Office, di KIRI pada mode Admin Chat */}
+        <section
+          aria-label={workspaceMode === 'back-office' ? 'Kuon Copilot' : c.assistantName}
+          className={`min-h-0 min-w-0 flex-col border-[#e7e2d9] bg-[#fbfaf7] lg:flex ${workspaceMode === 'back-office' ? 'lg:order-2 lg:border-l' : 'lg:order-1 lg:border-r'} ${mobileTab === 'chat' ? 'flex' : 'hidden'}`}
+        >
+          <div className="flex items-center justify-between gap-2 border-b border-[#e7e2d9] bg-white px-3 py-2 sm:px-4 sm:py-2.5">
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0f766e] text-white" aria-hidden="true">
+                <Bot size={16} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-bold leading-tight text-[#0f172a]">
+                  {workspaceMode === 'back-office' ? 'Kuon Copilot' : (state?.contextMeta?.title[lang] ?? c.assistantName)}
+                </p>
+                <p className="truncate text-[11px] leading-tight text-[#0f172a]/65">
+                  {context === 'all' ? state?.contextMeta?.greeting[lang] : state?.cases?.find(cs => cs.id === context)?.fact[lang]}
+                </p>
+              </div>
             </div>
-            <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-white to-transparent lg:hidden" />
           </div>
 
           <div ref={messagesRef} className="min-h-0 min-w-0 flex-1 space-y-2.5 overflow-y-auto px-3 py-3 sm:space-y-3 sm:px-4 sm:py-4 [@media(max-height:700px)]:space-y-2 [@media(max-height:700px)]:py-2.5" data-testid="chat-messages" aria-live="polite">
@@ -1244,9 +1398,51 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
           </form>
         </section>
 
-        {/* Kolom katalog */}
-        <section aria-label={panelTabLabel} className={`min-h-0 min-w-0 flex-col bg-white lg:flex ${mobileTab === 'catalog' ? 'flex' : 'hidden'}`} data-testid="side-panel">
-          {renderPanel()}
+        {/* Kanvas Bisnis / Panel Live + Tab Audit Log */}
+        <section
+          aria-label={panelTabLabel}
+          className={`min-h-0 min-w-0 flex-col bg-white lg:flex ${workspaceMode === 'back-office' ? 'lg:order-1' : 'lg:order-2'} ${mobileTab === 'catalog' ? 'flex' : 'hidden'}`}
+          data-testid="side-panel"
+        >
+          <div className="flex items-center justify-between gap-2 border-b border-[#e7e2d9] bg-[#fbfaf7] px-3 py-1.5 sm:px-5" role="tablist" aria-label={lang === 'id' ? 'Tampilan kanvas' : 'Canvas view'}>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={canvasTab === 'data'}
+                data-testid="canvas-tab-data"
+                onClick={() => setCanvasTab('data')}
+                className={`inline-flex min-h-[34px] items-center rounded-full px-3 py-1 text-xs font-bold transition-colors ${canvasTab === 'data' ? 'bg-white text-[#0f766e] shadow-sm ring-1 ring-[#e7e2d9]' : 'text-[#0f172a]/65 hover:text-[#0f172a]'}`}
+              >
+                {workspaceMode === 'back-office'
+                  ? (lang === 'id' ? 'Data & Temuan' : 'Data & Findings')
+                  : (lang === 'id' ? 'Data Live' : 'Live Data')}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={canvasTab === 'audit'}
+                data-testid="canvas-tab-audit"
+                onClick={() => setCanvasTab('audit')}
+                className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition-colors ${canvasTab === 'audit' ? 'bg-white text-[#0f766e] shadow-sm ring-1 ring-[#e7e2d9]' : 'text-[#0f172a]/65 hover:text-[#0f172a]'}`}
+              >
+                <History size={12} aria-hidden="true" />
+                <span>Audit Log</span>
+                <span className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none ${auditCount > 0 ? 'bg-teal-100 text-[#0f766e]' : 'bg-[#e7e2d9] text-[#0f172a]/70'}`}>
+                  {auditCount}
+                </span>
+              </button>
+            </div>
+            <span className="hidden text-[11px] font-medium text-[#0f172a]/50 sm:inline">
+              {workspaceMode === 'back-office'
+                ? (lang === 'id' ? 'Klik baris untuk mengaudit lewat Kuon' : 'Click a row to audit with Kuon')
+                : (lang === 'id' ? 'Data langsung sesi ini' : 'Live session data')}
+            </span>
+          </div>
+
+          {canvasTab === 'audit'
+            ? <AgenticAuditLogPanel auditLog={state?.auditLog ?? []} lang={lang} />
+            : renderPanel()}
         </section>
       </div>
     </div>

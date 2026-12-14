@@ -426,7 +426,7 @@ export async function handleDemoRequest(
 
     if (method === 'GET' && action === 'artifact') {
       const kind = url.searchParams.get('kind') ?? '';
-      if (!['toko', 'toko-reply', 'salon', 'pengadaan', 'ulasan', 'sdm', 'katering'].includes(kind) || !session.artifacts.includes(kind)) {
+      if (!['toko', 'toko-reply', 'salon', 'pengadaan', 'ulasan', 'sdm', 'katering', 'gl', 'food-cost', 'rfq'].includes(kind) || !session.artifacts.includes(kind)) {
         return errorResponse(403, 'approval_required', 'Berkas hasil baru tersedia setelah kartunya disetujui.');
       }
       return new Response(buildChatArtifact(session, kind), {

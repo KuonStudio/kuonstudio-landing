@@ -26,6 +26,7 @@ const COPY = {
     integration: 'Integrasi',
     compliance: 'Kepatuhan',
     tryLabel: 'Contoh prompt untuk dicoba',
+    liveSandboxBtn: 'Buka di Live Sandbox →',
     tryBtn: 'Uji skenario di Kuon 1 →',
     discussBtn: 'Diskusikan kasus ini',
     prev: 'Kasus sebelumnya',
@@ -51,12 +52,24 @@ const COPY = {
     integration: 'Integration',
     compliance: 'Compliance',
     tryLabel: 'Sample prompt to try',
+    liveSandboxBtn: 'Open in Live Sandbox →',
     tryBtn: 'Test this scenario in Kuon 1 →',
     discussBtn: 'Discuss this case',
     prev: 'Previous case',
     next: 'Next case',
     pageTitleSuffix: 'Case Dossiers',
   },
+};
+
+const LIVE_SANDBOX_BY_SLUG: Record<string, string> = {
+  'rekonsiliasi-invoice-ap': 'pengadaan-restoran',
+  'tutup-buku-anomali-jurnal': 'tutup-buku-gl',
+  'kontrol-food-cost-stok-fnb': 'food-cost-fnb',
+  'perbandingan-penawaran-vendor-rfq': 'evaluasi-rfq',
+  'analisis-ulasan-retensi-ritel': 'ulasan-kedai-kopi',
+  'asisten-sop-audit-internal': 'tanya-sdm',
+  'onboarding-pengetahuan-turnover-hr': 'tanya-sdm',
+  'triase-komplain-whatsapp-order': 'keluhan-toko-online',
 };
 
 function SectionHeading({ number, children }: { number: string; children: ReactNode }) {
@@ -104,6 +117,7 @@ const CaseDetail = () => {
     ) ?? copy.summaryStats[3];
 
   const tryLink = `/?prompt=${encodeURIComponent(copy.tryPrompt.prompt)}&mode=${copy.tryPrompt.mode}#produk`;
+  const sandboxCaseId = slug ? LIVE_SANDBOX_BY_SLUG[slug] : undefined;
 
   const cardRows = [
     { label: c.engine, value: c.engineValue },
@@ -308,7 +322,12 @@ const CaseDetail = () => {
                   </p>
                 </div>
 
-                <Link to={tryLink} className="btn-primary mt-5 w-full">
+                {sandboxCaseId && (
+                  <Link to={`/agentic-flow?case=${sandboxCaseId}`} className="btn-primary mt-5 w-full">
+                    {c.liveSandboxBtn}
+                  </Link>
+                )}
+                <Link to={tryLink} className={`${sandboxCaseId ? 'btn-secondary mt-3' : 'btn-primary mt-5'} w-full`}>
                   {c.tryBtn}
                 </Link>
                 <Link to="/#contact" className="btn-secondary mt-3 w-full">

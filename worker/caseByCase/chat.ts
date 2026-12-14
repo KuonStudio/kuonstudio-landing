@@ -12,6 +12,20 @@ import {
 } from './checks';
 import { attachSandboxDb, sandboxDbFor, SQL, type SandboxDB, type SandboxSeed } from './db';
 import { generateGroundedTurn, generateGroundedTurnStream, isKuonConfigured, type KuonResponderEnv } from './kuonResponder';
+import {
+  buildFoodCostPanel,
+  buildGlPanel,
+  buildRfqPanel,
+  evaluateFoodCostQuery,
+  evaluateGlQuery,
+  evaluateRfqQuery,
+  seedFoodCost,
+  seedGlJournals,
+  seedRfqQuotes,
+  type FoodCostPanelView,
+  type GlPanelView,
+  type RfqPanelView,
+} from './backOfficeData';
 
 /**
  * Percakapan chat sesi untuk ruang kerja utama /demo-agentic.
@@ -112,10 +126,21 @@ export interface ProductionDayView {
 
 export const CASE_IDS = [
   'chat-katering', 'keluhan-toko-online', 'reservasi-salon',
-  'pengadaan-restoran', 'ulasan-kedai-kopi', 'tanya-sdm',
+  'pengadaan-restoran', 'tutup-buku-gl', 'food-cost-fnb', 'evaluasi-rfq',
+  'ulasan-kedai-kopi', 'tanya-sdm',
 ] as const;
 export type CaseId = (typeof CASE_IDS)[number];
 export type ChatContext = CaseId | 'all';
+
+export interface ChatAuditEntryView {
+  id: number;
+  context: string;
+  tool: string;
+  sql: string;
+  summary: string;
+  actor: string;
+  createdAt: string;
+}
 
 export interface RecommendationView {
   id: string;
@@ -167,6 +192,9 @@ export interface ChatPanelsView {
     sections: Array<{ id: string; title: string }>;
     questions: Array<{ index: number; text: string; answered: boolean; sectionTitle: string | null }>;
   };
+  gl?: GlPanelView;
+  foodCost?: FoodCostPanelView;
+  rfq?: RfqPanelView;
 }
 
 export interface ChatSessionView {
@@ -190,6 +218,7 @@ export interface ChatSessionView {
   pendingApproval: PendingApprovalView | null;
   lastArtifact: { kind: string; label: string; text?: string } | null;
   artifacts: string[];
+  auditLog: ChatAuditEntryView[];
   expiresAt: string;
 }
 
@@ -200,7 +229,7 @@ export interface SalonBookingRec {
 
 export interface PendingApprovalState {
   id: string;
-  kind: 'toko-tiket' | 'salon-booking' | 'pengadaan-klarifikasi' | 'ulasan-response' | 'sdm-answer' | 'sdm-hr' | 'katering-tanya';
+  kind: 'toko-tiket' | 'salon-booking' | 'pengadaan-klarifikasi' | 'ulasan-response' | 'sdm-answer' | 'sdm-hr' | 'katering-tanya' | 'gl-checklist' | 'food-cost-action' | 'rfq-award';
   scenarioId: CaseId;
   title: Record<Lang, string>;
   text: string;
@@ -213,6 +242,7 @@ export interface PendingApprovalState {
   service?: string;
   branch?: string;
   question?: string;
+  targetIds?: string[];
 }
 
 export interface ChatSession {
@@ -257,6 +287,10 @@ export interface ChatSession {
   ulasanRespondedBranches: string[];
   sdmLastIndex: number | null;
   sdmHandledIndexes: number[];
+  glReviewedIds: string[];
+  foodCostReviewedIds: string[];
+  rfqSelectedQuoteId: string | null;
+  auditTrail: ChatAuditEntryView[];
   lastIntentKind: string | null;
   /** Engine balasan terakhir sesi ini; kosong = rule-based. */
   engine?: 'kuon-1' | 'rule-based';
@@ -533,12 +567,23 @@ export function buildSandboxSeed(session: ChatSession): SandboxSeed {
   };
 }
 
-/** Catat aksi yang sudah disetujui manusia ke sandbox_audit_log. Kegagalan DB tidak menggagalkan balasan. */
+/** Catat aksi yang sudah disetujui manusia ke memori sesi & sandbox_audit_log. */
 function logApprovalAudit(session: ChatSession, store: Store | null, context: string, toolName: string, summary: string): void {
+  const createdAt = nowIso();
   const db = resolveSandboxDb(session, store);
+  session.auditTrail = session.auditTrail ?? [];
+  session.auditTrail.push({
+    id: session.auditTrail.length + 1,
+    context,
+    tool: toolName,
+    sql: db ? SQL.auditInsert : '',
+    summary,
+    actor: 'manusia',
+    createdAt,
+  });
   if (!db) return;
   try {
-    db.insertAudit(session.id, { context, toolName, sqlPreview: SQL.auditInsert, summary, actor: 'manusia', createdAt: nowIso() });
+    db.insertAudit(session.id, { context, toolName, sqlPreview: SQL.auditInsert, summary, actor: 'manusia', createdAt });
   } catch { /* audit adalah jejak tambahan; balasan demo tetap jalan */ }
 }
 
@@ -578,10 +623,31 @@ export const CONTEXT_META: Record<ChatContext, { title: Record<Lang, string>; gr
     },
   },
   'pengadaan-restoran': {
-    title: { id: 'Kuon · Pengadaan', en: 'Kuon · Procurement' },
+    title: { id: 'Kuon · 3-Way Match AP', en: 'Kuon · AP 3-Way Match' },
     greeting: {
       id: 'Tagihan beras pemasok tidak sama dengan pesanan dan bukti terima.',
       en: 'A rice supplier invoice that differs from the order and delivery proof.',
+    },
+  },
+  'tutup-buku-gl': {
+    title: { id: 'Kuon · Tutup Buku GL', en: 'Kuon · GL Month-End Close' },
+    greeting: {
+      id: 'Anomali HPP Outlet A +21%, jurnal malam J-5519, akun menggantung 9-9999, dan bukti kurang J-5521.',
+      en: 'Outlet A COGS spike +21%, night journal J-5519, hanging account 9-9999, and missing approval J-5521.',
+    },
+  },
+  'food-cost-fnb': {
+    title: { id: 'Kuon · Food Cost F&B', en: 'Kuon · F&B Food Cost' },
+    greeting: {
+      id: 'Bandingkan pemakaian teoretis resep POS dengan kartu stok aktual di 3 outlet.',
+      en: 'Compare theoretical POS recipe usage against actual stock cards across 3 outlets.',
+    },
+  },
+  'evaluasi-rfq': {
+    title: { id: 'Kuon · Evaluasi RFQ Vendor', en: 'Kuon · Vendor RFQ Evaluation' },
+    greeting: {
+      id: 'Normalisasi PPN, ongkir, lead time, dan kepatuhan sertifikat 4 penawaran vendor.',
+      en: 'Normalize VAT, shipping, lead time, and certificate compliance across 4 vendor quotes.',
     },
   },
   'ulasan-kedai-kopi': {
@@ -691,6 +757,10 @@ export class ChatSessions {
       ulasanRespondedBranches: [],
       sdmLastIndex: null,
       sdmHandledIndexes: [],
+      glReviewedIds: [],
+      foodCostReviewedIds: [],
+      rfqSelectedQuoteId: null,
+      auditTrail: [],
       lastIntentKind: null,
     };
     session.messages.push({
@@ -751,6 +821,10 @@ export class ChatSessions {
     s.ulasanRespondedBranches = [];
     s.sdmLastIndex = null;
     s.sdmHandledIndexes = [];
+    s.glReviewedIds = [];
+    s.foodCostReviewedIds = [];
+    s.rfqSelectedQuoteId = null;
+    s.auditTrail = [];
     s.lastIntentKind = null;
     s.engine = undefined;
     finalizeRecommendations(s);
@@ -793,6 +867,10 @@ export class ChatSessions {
       const s = raw as ChatSession & { offeredActions: Array<[string, string]>; paused: Array<[string, ChatSession['paused'] extends Map<string, infer V> ? V : never]> };
       this.sessions.set(s.id, {
         ...s,
+        glReviewedIds: Array.isArray(s.glReviewedIds) ? s.glReviewedIds : [],
+        foodCostReviewedIds: Array.isArray(s.foodCostReviewedIds) ? s.foodCostReviewedIds : [],
+        rfqSelectedQuoteId: s.rfqSelectedQuoteId ?? null,
+        auditTrail: Array.isArray(s.auditTrail) ? s.auditTrail : [],
         offeredActions: new Map(s.offeredActions ?? []),
         paused: new Map(s.paused ?? []) as ChatSession['paused'],
       });
@@ -851,6 +929,23 @@ export class ChatSessions {
       } : null,
       lastArtifact: session.lastArtifact ? { ...session.lastArtifact, text: session.artifactTexts[session.lastArtifact.kind] ?? '' } : null,
       artifacts: [...session.artifacts],
+      auditLog: (() => {
+        const db = this.sandboxDb || sandboxDbFor(session);
+        if (db) {
+          try {
+            return db.listAuditLog(session.id).reverse().map((a) => ({
+              id: a.id,
+              context: a.context,
+              tool: a.tool_name,
+              sql: a.sql_preview,
+              summary: a.summary,
+              actor: a.actor,
+              createdAt: a.created_at,
+            }));
+          } catch { /* fallback ke memori sesi */ }
+        }
+        return [...(session.auditTrail ?? [])].reverse();
+      })(),
       expiresAt: new Date(session.expiresAt).toISOString(),
     };
   }
@@ -1008,11 +1103,35 @@ export function computeCases(session: ChatSession): CaseFactView[] {
     },
     {
       id: 'pengadaan-restoran',
-      title: { id: 'Pengadaan restoran', en: 'Restaurant procurement' },
+      title: { id: '3-Way Match AP', en: 'AP 3-Way Match' },
       fact: penCalc ? {
         id: penCalc.hasGap ? `Tagihan beras selisih ${formatRupiah(penCalc.gap)} — cek sebelum dibayar` : 'Pesanan, bukti terima, dan tagihan cocok',
         en: penCalc.hasGap ? `Rice invoice is ${formatRupiah(penCalc.gap)} over — check before paying` : 'Order, delivery proof, and invoice match',
       } : { id: 'Data contoh belum terbaca', en: 'Sample data unavailable' },
+    },
+    {
+      id: 'tutup-buku-gl',
+      title: { id: 'Tutup Buku GL', en: 'GL Month-End Close' },
+      fact: {
+        id: 'Outlet A HPP +21% vs POS +4% · J-5519 (Rp18,5jt) & 9-9999 menggantung',
+        en: 'Outlet A COGS +21% vs POS +4% · J-5519 (Rp18.5M) & hanging 9-9999',
+      },
+    },
+    {
+      id: 'food-cost-fnb',
+      title: { id: 'Food Cost & Stok F&B', en: 'F&B Food Cost & Stock' },
+      fact: {
+        id: 'Varians total Rp762.000 · 4 bahan lewat batas 2% (terbesar Sudirman)',
+        en: 'Total variance Rp762,000 · 4 items over 2% limit (highest at Sudirman)',
+      },
+    },
+    {
+      id: 'evaluasi-rfq',
+      title: { id: 'Evaluasi RFQ Vendor', en: 'Vendor RFQ Evaluation' },
+      fact: {
+        id: '4 penawaran vendor · PT Mitra Box Nusantara termurah yang patuh (Rp1.290.000)',
+        en: '4 vendor quotes · PT Mitra Box Nusantara lowest compliant (Rp1,290,000)',
+      },
     },
     {
       id: 'ulasan-kedai-kopi',
@@ -1112,6 +1231,13 @@ export function computePanels(session: ChatSession): ChatPanelsView {
       }),
     };
   }
+  const db = resolveSandboxDb(session, null);
+  const glRows = db ? db.listGlJournals(session.id) : seedGlJournals();
+  const fcRows = db ? db.listFoodCost(session.id) : seedFoodCost();
+  const rfqRows = db ? db.listRfqQuotes(session.id) : seedRfqQuotes();
+  panels.gl = buildGlPanel(glRows, session.glReviewedIds ?? []);
+  panels.foodCost = buildFoodCostPanel(fcRows, session.foodCostReviewedIds ?? []);
+  panels.rfq = buildRfqPanel(rfqRows, session.rfqSelectedQuoteId ?? null);
   return panels;
 }
 
@@ -1190,6 +1316,36 @@ export function computeRecommendations(session: ChatSession, lang: Lang): Recomm
       return [rec('pengadaan-match', caseId, 'pengadaan:match',
         ll(`Tagihan beras selisih ${formatRupiah(c.gap)} — cek sebelum dibayar`, `Rice invoice is ${formatRupiah(c.gap)} over — check before paying`),
         ll(`${pen.po.supplier}: pesan ${pen.po.qty}, diterima ${pen.sj.qtyDiterima}; harga di tagihan naik ${c.priceVariancePct}% dari PO.`, `${pen.po.supplier}: ordered ${pen.po.qty}, received ${pen.sj.qtyDiterima}; the billed price is ${c.priceVariancePct}% above the PO.`))];
+    }
+    if (caseId === 'tutup-buku-gl') {
+      return [
+        rec('gl-audit', caseId, 'gl:audit',
+          ll('Audit anomali jurnal & HPP tutup buku Mei', 'Audit May month-end journals & COGS anomalies'),
+          ll('Periksa J-5519 (posting 23:47 tanpa memo), akun 9-9999 menggantung, dan J-5521 abstain bukti kurang.', 'Check J-5519 (23:47 un-memoed posting), hanging 9-9999, and J-5521 missing approval.')),
+        rec('gl-check-5519', caseId, 'gl:check:J-5519',
+          ll('Periksa jurnal malam J-5519 (Outlet A Rp18,5jt)', 'Inspect night journal J-5519 (Outlet A Rp18.5M)'),
+          ll('Terposting 23:47 ke lawan akun tidak lazim 7-1100.', 'Posted 23:47 to unusual counterpart 7-1100.')),
+      ];
+    }
+    if (caseId === 'food-cost-fnb') {
+      return [
+        rec('fc-audit', caseId, 'food-cost:audit',
+          ll('Audit varians food cost 3 outlet', 'Audit 3-outlet food cost variances'),
+          ll('Bandingkan pemakaian teoretis resep POS dengan kartu stok aktual (batas 2%).', 'Compare theoretical POS recipe usage against actual stock cards (2% tolerance).')),
+        rec('fc-sudirman', caseId, 'food-cost:outlet:Outlet%20Sudirman',
+          ll('Fokus Outlet Sudirman (selisih Rp627.000)', 'Focus Outlet Sudirman (Rp627,000 variance)'),
+          ll('Ayam fillet +11,3%, Beras +10,0%, Cabai +29,0% dengan waste Rp0.', 'Chicken fillet +11.3%, Rice +10.0%, Chili +29.0% with Rp0 waste logged.')),
+      ];
+    }
+    if (caseId === 'evaluasi-rfq') {
+      return [
+        rec('rfq-compare', caseId, 'rfq:compare',
+          ll('Bandingkan landed cost 4 penawaran RFQ', 'Compare landed cost across 4 RFQ quotes'),
+          ll('Normalisasi harga satuan + PPN 11% + ongkir + status sertifikat food-grade.', 'Normalize unit price + 11% VAT + shipping + food-grade certificate compliance.')),
+        rec('rfq-check-04', caseId, 'rfq:check:RFQ-04',
+          ll('Cek kenapa UD Sentosa Pack (harga satuan termurah) ditolak', 'Check why UD Sentosa Pack (lowest unit price) fails'),
+          ll('Sertifikat kedaluwarsa & PPN+ongkir membuat landed cost kalah dari Mitra Box.', 'Expired certificate & VAT+shipping raise landed cost above Mitra Box.')),
+      ];
     }
     if (caseId === 'ulasan-kedai-kopi') {
       const ula = ulasanDataset();
@@ -1522,6 +1678,27 @@ function computeContextualSuggestions(session: ChatSession): string[] {
   }
   if (ctx === 'ulasan-kedai-kopi') return ulasanContextualChips(session, 'summary');
   if (ctx === 'tanya-sdm') return sdmUnhandledChips(session);
+  if (ctx === 'tutup-buku-gl') {
+    return [
+      L(session.lang, 'Audit jurnal J-5519', 'Audit journal J-5519'),
+      L(session.lang, 'Cek J-5521 bukti kurang', 'Check J-5521 missing evidence'),
+      L(session.lang, 'Ringkas semua anomali tutup buku', 'Summarize all close anomalies'),
+    ];
+  }
+  if (ctx === 'food-cost-fnb') {
+    return [
+      L(session.lang, 'Cek varians Outlet Sudirman', 'Check Outlet Sudirman variance'),
+      L(session.lang, 'Cek varians Outlet Bintaro', 'Check Outlet Bintaro variance'),
+      L(session.lang, 'Bandingkan dengan Outlet Kemang', 'Compare with Outlet Kemang'),
+    ];
+  }
+  if (ctx === 'evaluasi-rfq') {
+    return [
+      L(session.lang, 'Bandingkan semua 4 penawaran RFQ', 'Compare all 4 RFQ quotes'),
+      L(session.lang, 'Evaluasi PT Mitra Box Nusantara', 'Evaluate PT Mitra Box Nusantara'),
+      L(session.lang, 'Kenapa UD Sentosa Pack ditolak?', 'Why is UD Sentosa Pack rejected?'),
+    ];
+  }
   // Global exploratory ('all'): 3 fresh session-aware chips across cases.
   const out: string[] = [];
   const tokoChip = tokoLateChips(session)[0];
@@ -2046,6 +2223,97 @@ function doPengadaan(session: ChatSession, store: Store): void {
   else chips(session, computeContextualSuggestions(session));
 }
 
+function doGlQuery(session: ChatSession, store: Store, queryText: string): void {
+  focusCase(session, 'tutup-buku-gl');
+  session.lastIntentKind = 'gl';
+  const db = resolveSandboxDb(session, store);
+  const rows = db ? db.listGlJournals(session.id) : seedGlJournals();
+  const res = evaluateGlQuery(rows, queryText, session.lang);
+  if (res.draftText && res.draftTitle && res.approveLabel) {
+    newPending(session, {
+      kind: 'gl-checklist',
+      scenarioId: 'tutup-buku-gl',
+      title: { id: res.draftTitle, en: res.draftTitle },
+      text: res.draftText,
+      approveLabel: { id: res.approveLabel, en: res.approveLabel },
+      targetIds: res.targetIds,
+    });
+  }
+  pushAssistant(session, res.text, [{
+    tool: 'audit_jurnal_gl',
+    sql: db ? (res.sqlKind === 'one' ? SQL.glById : SQL.glBySession) : undefined,
+    summary: L(
+      session.lang,
+      res.focusId ? `Membaca jurnal ${res.focusId} dari GL Mei 2026.` : `Membaca ${rows.length} baris jurnal GL Mei 2026 (${rows.filter((r) => r.status !== 'clean').length} perlu tindak lanjut).`,
+      res.focusId ? `Read journal ${res.focusId} from May 2026 GL.` : `Read ${rows.length} May 2026 GL journal rows (${rows.filter((r) => r.status !== 'clean').length} flagged).`,
+    ),
+    detail: res.detail,
+  }]);
+  if (session.pendingApproval) session.suggestionsManual = false;
+  else chips(session, res.suggestions);
+}
+
+function doFoodCostQuery(session: ChatSession, store: Store, queryText: string): void {
+  focusCase(session, 'food-cost-fnb');
+  session.lastIntentKind = 'food-cost';
+  const db = resolveSandboxDb(session, store);
+  const allRows = db ? db.listFoodCost(session.id) : seedFoodCost();
+  const res = evaluateFoodCostQuery(allRows, queryText, session.lang);
+  if (db && res.focusOutlet) db.listFoodCost(session.id, res.focusOutlet);
+  if (res.draftText && res.draftTitle && res.approveLabel) {
+    newPending(session, {
+      kind: 'food-cost-action',
+      scenarioId: 'food-cost-fnb',
+      title: { id: res.draftTitle, en: res.draftTitle },
+      text: res.draftText,
+      approveLabel: { id: res.approveLabel, en: res.approveLabel },
+      targetIds: res.targetIds,
+    });
+  }
+  pushAssistant(session, res.text, [{
+    tool: 'audit_food_cost',
+    sql: db ? (res.sqlKind === 'outlet' ? SQL.foodCostByOutlet : SQL.foodCostBySession) : undefined,
+    summary: L(
+      session.lang,
+      res.focusOutlet ? `Membandingkan resep standar vs kartu stok untuk ${res.focusOutlet}.` : `Membandingkan pemakaian teoretis vs stok aktual di ${new Set(allRows.map((r) => r.outlet)).size} outlet.`,
+      res.focusOutlet ? `Compared standard recipes vs stock cards for ${res.focusOutlet}.` : `Compared theoretical usage vs actual stock across ${new Set(allRows.map((r) => r.outlet)).size} outlets.`,
+    ),
+    detail: res.detail,
+  }]);
+  if (session.pendingApproval) session.suggestionsManual = false;
+  else chips(session, res.suggestions);
+}
+
+function doRfqQuery(session: ChatSession, store: Store, queryText: string): void {
+  focusCase(session, 'evaluasi-rfq');
+  session.lastIntentKind = 'rfq';
+  const db = resolveSandboxDb(session, store);
+  const rows = db ? db.listRfqQuotes(session.id) : seedRfqQuotes();
+  const res = evaluateRfqQuery(rows, queryText, session.lang);
+  if (res.draftText && res.draftTitle && res.approveLabel) {
+    newPending(session, {
+      kind: 'rfq-award',
+      scenarioId: 'evaluasi-rfq',
+      title: { id: res.draftTitle, en: res.draftTitle },
+      text: res.draftText,
+      approveLabel: { id: res.approveLabel, en: res.approveLabel },
+      targetIds: res.targetIds,
+    });
+  }
+  pushAssistant(session, res.text, [{
+    tool: 'evaluasi_rfq',
+    sql: db ? (res.sqlKind === 'one' ? SQL.rfqById : SQL.rfqBySession) : undefined,
+    summary: L(
+      session.lang,
+      res.sqlKind === 'one' ? `Membaca detail penawaran vendor dari RFQ-2026-041.` : `Menormalisasi PPN 11%, ongkir, dan kepatuhan sertifikat ${rows.length} vendor RFQ-2026-041.`,
+      res.sqlKind === 'one' ? `Read vendor quote detail from RFQ-2026-041.` : `Normalized 11% VAT, shipping, and certificate compliance for ${rows.length} RFQ-2026-041 quotes.`,
+    ),
+    detail: res.detail,
+  }]);
+  if (session.pendingApproval) session.suggestionsManual = false;
+  else chips(session, res.suggestions);
+}
+
 function doSdmQuestion(session: ChatSession, store: Store, question: string, index?: number): void {
   const sdm = sdmDataset();
   session.lastIntentKind = 'sdm';
@@ -2177,6 +2445,18 @@ export function executeChatAction(session: ChatSession, store: Store, actionId: 
       chooseSalonSlot(session, store, rest);
     } else if (ns === 'pengadaan' && verb === 'match') {
       doPengadaan(session, store);
+    } else if (ns === 'gl' && verb === 'audit') {
+      doGlQuery(session, store, 'Audit anomali tutup buku');
+    } else if (ns === 'gl' && verb === 'check') {
+      doGlQuery(session, store, `Audit jurnal ${rest}`);
+    } else if (ns === 'food-cost' && verb === 'audit') {
+      doFoodCostQuery(session, store, 'Audit varians food cost');
+    } else if (ns === 'food-cost' && verb === 'outlet') {
+      doFoodCostQuery(session, store, `Cek varians ${rest}`);
+    } else if (ns === 'rfq' && verb === 'compare') {
+      doRfqQuery(session, store, 'Bandingkan semua penawaran RFQ');
+    } else if (ns === 'rfq' && verb === 'check') {
+      doRfqQuery(session, store, `Evaluasi penawaran ${rest}`);
     } else if (ns === 'ulasan' && verb === 'branch') {
       doUlasanBranch(session, store, rest);
     } else if (ns === 'ulasan' && verb === 'respond') {
@@ -2313,6 +2593,44 @@ export function decidePendingApproval(session: ChatSession, approvalId: string, 
     logApprovalAudit(session, null, 'tanya-sdm', p.kind, `Teks ${p.kind === 'sdm-answer' ? 'jawaban panduan' : 'draf tanya HR'} disetujui dan disiapkan dari kartu persetujuan.`);
     pushAssistant(session, L(session.lang, 'Teksnya siap disalin admin dari panel. Belum ada pesan yang terkirim ke staf atau HRD.', 'The text is ready for the admin to copy from the panel. Nothing was sent to staff or HR.'), [
       { tool: p.kind, sql: resolveSandboxDb(session, null) ? SQL.auditInsert : undefined, summary: L(session.lang, 'Teks SDM yang disetujui dicatat di audit log sesi.', 'Approved HR text recorded in the session audit log.') },
+    ]);
+  } else if (p.kind === 'gl-checklist') {
+    const dbGl = resolveSandboxDb(session, null);
+    for (const id of p.targetIds ?? []) {
+      if (!session.glReviewedIds.includes(id)) session.glReviewedIds.push(id);
+      if (dbGl) {
+        try { dbGl.markGlReviewed(session.id, id); } catch { /* memori tetap tercatat */ }
+      }
+    }
+    markArtifact(session, 'gl', L(session.lang, 'Checklist tutup buku GL', 'GL close checklist'), p.text);
+    logApprovalAudit(session, null, 'tutup-buku-gl', 'tutup_buku_checklist', `Checklist tutup buku (${(p.targetIds ?? []).join(', ') || 'GL Mei'}) disetujui staf setelah verifikasi.`);
+    pushAssistant(session, L(session.lang, 'Checklist tutup buku disetujui & dicatat ke audit log sesi. Tidak ada jurnal ERP yang diubah otomatis — berkas siap diunduh.', 'The close checklist was approved & recorded in the session audit log. No ERP journal was changed automatically — the file is ready to download.'), [
+      { tool: 'tutup_buku_checklist', sql: dbGl ? SQL.glMarkReviewed : undefined, summary: L(session.lang, `Ditandai ditinjau: ${(p.targetIds ?? []).join(', ') || 'GL Mei'}.`, `Marked reviewed: ${(p.targetIds ?? []).join(', ') || 'May GL'}.`) },
+    ]);
+  } else if (p.kind === 'food-cost-action') {
+    const dbFc = resolveSandboxDb(session, null);
+    for (const id of p.targetIds ?? []) {
+      if (!session.foodCostReviewedIds.includes(id)) session.foodCostReviewedIds.push(id);
+      if (dbFc) {
+        try { dbFc.markFoodCostReviewed(session.id, id); } catch { /* memori tetap tercatat */ }
+      }
+    }
+    markArtifact(session, 'food-cost', L(session.lang, 'Instruksi takar ulang Food Cost', 'Food Cost recalibration instruction'), p.text);
+    logApprovalAudit(session, null, 'food-cost-fnb', 'food_cost_tindak_lanjut', `Instruksi takar ulang food cost (${(p.targetIds ?? []).length} item) disetujui dan dicatat di audit log.`);
+    pushAssistant(session, L(session.lang, 'Instruksi takar ulang disetujui & dicatat ke audit log sesi. Siap disalin atau diunduh untuk kepala dapur outlet terkait.', 'The recalibration instruction was approved & recorded in the session audit log. Ready to copy or download for the outlet head cook.'), [
+      { tool: 'food_cost_tindak_lanjut', sql: dbFc ? SQL.foodCostMarkReviewed : undefined, summary: L(session.lang, `${(p.targetIds ?? []).length} baris varians ditandai ditindaklanjuti.`, `${(p.targetIds ?? []).length} variance rows marked for action.`) },
+    ]);
+  } else if (p.kind === 'rfq-award') {
+    const dbRfq = resolveSandboxDb(session, null);
+    const chosenId = (p.targetIds ?? [])[0] ?? 'RFQ-03';
+    session.rfqSelectedQuoteId = chosenId;
+    if (dbRfq) {
+      try { dbRfq.markRfqSelected(session.id, chosenId); } catch { /* memori tetap tercatat */ }
+    }
+    markArtifact(session, 'rfq', L(session.lang, `Draf evaluasi RFQ (${chosenId})`, `RFQ evaluation draft (${chosenId})`), p.text);
+    logApprovalAudit(session, null, 'evaluasi-rfq', 'rfq_rekomendasi_award', `Rekomendasi RFQ ${chosenId} disetujui dan dicatat di audit log (belum menerbitkan PO).`);
+    pushAssistant(session, L(session.lang, `Rekomendasi ${chosenId} disetujui & dicatat ke audit log sesi. Berkas siap diunduh — PO belum diterbitkan otomatis.`, `Recommendation ${chosenId} was approved & recorded in the session audit log. The file is ready to download — no PO was issued automatically.`), [
+      { tool: 'rfq_rekomendasi_award', sql: dbRfq ? SQL.rfqMarkSelected : undefined, summary: L(session.lang, `Penawaran ${chosenId} ditandai dipilih di tabel evaluasi.`, `Quote ${chosenId} marked selected in the evaluation table.`) },
     ]);
   }
   finalizeRecommendations(session);
@@ -3358,6 +3676,33 @@ export function processChatTurnDeterministic(reg: ChatSessions, store: Store, se
     }
   }
 
+  const glExplicit = /\b(?:j-55\d\d|tutup\s+buku|month-end|9-9999|5-1100|7-1100)\b|\bjurnal\b/i.test(text);
+  const glScoped = session.activeContext === 'tutup-buku-gl'
+    && /\b(anomali|hpp|bukti|abstain|audit|cek|ringkas|summary|check|status|overview|selisih|akun|posting)\b/.test(lower)
+    && !/\b(food cost|sudirman|bintaro|kemang|rfq|ulasan|review|salon|jadwal|katering|menu|pesanan|order|cuti|panduan)\b/.test(lower);
+  if (glExplicit || glScoped) {
+    doGlQuery(session, store, text);
+    return session;
+  }
+
+  const fcExplicit = /\b(?:food\s*cost|varians|teoretis|theoretical|takaran|outlet\s+sudirman|outlet\s+bintaro|outlet\s+kemang|ayam\s+fillet)\b/i.test(text);
+  const fcScoped = session.activeContext === 'food-cost-fnb'
+    && /\b(sudirman|bintaro|kemang|ayam|beras|nasi|cabai|sambal|minyak|resep|stok|waste|audit|cek|check|ringkas|overview|selisih|toleransi)\b/.test(lower)
+    && !/\b(katalog|catalog|buat\s+menu|penawaran|quote|j-55\d\d|rfq|salon|pesanan|cuti)\b/.test(lower);
+  if (fcExplicit || fcScoped) {
+    doFoodCostQuery(session, store, text);
+    return session;
+  }
+
+  const rfqExplicit = /\b(?:rfq|rfq-0[1-4]|kemasan prima|pack jaya|mitra box|sentosa pack|landed\s*cost|sertifikat\s+food-grade)\b/i.test(text);
+  const rfqScoped = session.activeContext === 'evaluasi-rfq'
+    && /\b(vendor|penawaran|bandingkan|compare|termurah|cheapest|rekomendasi|recommend|award|patuh|compliant|ppn|ongkir|lead\s*time|audit|cek|check|ringkas|overview)\b/.test(lower)
+    && !/\b(po-2026|sj-7781|inv-9920|beras|katering|menu|j-55\d\d|sudirman|salon|pesanan|cuti)\b/.test(lower);
+  if (rfqExplicit || rfqScoped) {
+    doRfqQuery(session, store, text);
+    return session;
+  }
+
   if (/tagihan|pemasok|supplier|invoice|faktur|cocokkan|surat jalan|pengadaan|procurement/.test(lower)
     || /\bpo\b/.test(lower)
     || (/\bselisih\b/.test(lower) && (session.activeContext === 'pengadaan-restoran' || /\b(harga|bayar|beras|qty|terima|dokumen|tagih)\b/.test(lower)))) {
@@ -3517,6 +3862,28 @@ function buildContextGroundingData(
     const res = db.queryContextData(session.id, session.activeContext);
     data = res.data;
     sql = res.sql;
+  }
+  if (session.activeContext === 'tutup-buku-gl' && !db) {
+    const gl = seedGlJournals();
+    data = {
+      period: 'Mei 2026',
+      totalJournals: gl.length,
+      flagged: gl.filter((j) => j.status !== 'clean').map((j) => `${j.journalId} (${j.outlet}, Rp${j.amount}, ${j.status})`),
+    };
+  }
+  if (session.activeContext === 'food-cost-fnb' && !db) {
+    const fc = seedFoodCost();
+    data = {
+      period: 'Minggu 3 Mei 2026',
+      overTolerance: fc.filter((r) => r.status === 'over').map((r) => `${r.outlet} ${r.ingredient}: +${r.variancePct}% (Rp${r.varianceIdr})`),
+    };
+  }
+  if (session.activeContext === 'evaluasi-rfq' && !db) {
+    const rfq = seedRfqQuotes();
+    data = {
+      rfqId: 'RFQ-2026-041',
+      quotes: rfq.map((q) => `${q.quoteId} ${q.vendor}: landed Rp${q.landedTotal}, ${q.certCompliant ? 'patuh' : 'tdk patuh'}`),
+    };
   }
   if (session.activeContext === 'reservasi-salon') {
     const sal = salonDataset();

@@ -371,6 +371,12 @@ async function main() {
       content = 'Dari data pesanan sesi ini: ada pesanan terlambat seperti #842 Sari Wulandari yang sudah melewati janji kirim.';
     } else if (userPrompt.includes('Konteks aktif: pengadaan-restoran')) {
       content = 'Dari pencocokan dokumen pengadaan: ada selisih tagihan Rp2.925.000 pada PO-2026-0148.';
+    } else if (userPrompt.includes('Konteks aktif: tutup-buku-gl')) {
+      content = 'Dari GL Mei 2026: J-5519 (Rp18.500.000) terposting 23:47 dan akun 9-9999 menggantung Rp12.000.000.';
+    } else if (userPrompt.includes('Konteks aktif: food-cost-fnb')) {
+      content = 'Varians food cost terbesar ada di Outlet Sudirman (total Rp762.000, Ayam +11,3% dan Beras +10,0%).';
+    } else if (userPrompt.includes('Konteks aktif: evaluasi-rfq')) {
+      content = 'Dari normalisasi 4 penawaran RFQ-2026-041: PT Mitra Box Nusantara (RFQ-03) terendah yang patuh Rp1.290.000.';
     } else if (userPrompt.includes('Konteks aktif: ulasan-kedai-kopi')) {
       content = 'Dari ringkasan ulasan kedai kopi: cabang Tebet memiliki 24 ulasan dan perlu ditindaklanjuti lebih dulu.';
     } else if (userPrompt.includes('Konteks aktif: tanya-sdm')) {
@@ -1074,6 +1080,130 @@ async function main() {
           check(`panel ${tc7.key} [${lang7}]: balasan relevan bukan helpText`, spec7.re.test(m7?.text ?? '') && !helpRe7.test(m7?.text ?? ''), m7?.text);
         }
       }
+    }
+
+    section('8. Dual-Mode Back-Office live SQLite cases (GL, Food Cost, RFQ) + Audit Log');
+    {
+      // 8a. Schema & seed isolation di SandboxDB
+      const shim8 = new NodeSqlShim();
+      const db8 = new SandboxDB(shim8);
+      const chats8 = new ChatSessions();
+      chats8.attachSandbox(db8);
+      const sess8A = chats8.create('id');
+      const sess8B = chats8.create('en');
+      check('schema GL/FoodCost/RFQ seeded (6 GL, 6 FC, 4 RFQ)',
+        db8.listGlJournals(sess8A.id).length === 6
+        && db8.listFoodCost(sess8A.id).length === 6
+        && db8.listRfqQuotes(sess8A.id).length === 4,
+        JSON.stringify({ gl: db8.listGlJournals(sess8A.id).length, fc: db8.listFoodCost(sess8A.id).length, rfq: db8.listRfqQuotes(sess8A.id).length }));
+
+      db8.markGlReviewed(sess8A.id, 'J-5519');
+      db8.markRfqSelected(sess8A.id, 'RFQ-03');
+      check('isolasi Back-Office: review GL & pilih RFQ sesi A tidak bocor ke sesi B',
+        db8.getGlJournal(sess8A.id, 'J-5519')?.reviewed === true
+        && db8.getGlJournal(sess8B.id, 'J-5519')?.reviewed === false
+        && db8.getRfqQuote(sess8A.id, 'RFQ-03')?.selected === true
+        && db8.getRfqQuote(sess8B.id, 'RFQ-03')?.selected === false);
+
+      chats8.reset(sess8A.id);
+      check('reset Back-Office: review GL & pilih RFQ sesi A kembali false',
+        db8.getGlJournal(sess8A.id, 'J-5519')?.reviewed === false
+        && db8.getRfqQuote(sess8A.id, 'RFQ-03')?.selected === false);
+
+      // 8b. End-to-end HTTP + approval + auditLog + artifact untuk 3 kasus Back-Office (ID & EN)
+      const backOfficeE2E = [
+        {
+          ctx: 'tutup-buku-gl',
+          tool: 'audit_jurnal_gl',
+          sqlRe: /sandbox_gl_journals/,
+          pendingKind: 'gl-checklist',
+          artKind: 'gl',
+          id: { text: 'Audit jurnal J-5519', expectRe: /J-5519.*18\.500\.000/s },
+          en: { text: 'Audit journal J-5519', expectRe: /J-5519.*18\.500\.000/s },
+        },
+        {
+          ctx: 'food-cost-fnb',
+          tool: 'audit_food_cost',
+          sqlRe: /sandbox_food_cost/,
+          pendingKind: 'food-cost-action',
+          artKind: 'food-cost',
+          id: { text: 'Cek varians food cost Outlet Sudirman', expectRe: /Outlet Sudirman.*627\.000/s },
+          en: { text: 'Check food cost variance for Outlet Sudirman', expectRe: /Outlet Sudirman.*627\.000/s },
+        },
+        {
+          ctx: 'evaluasi-rfq',
+          tool: 'evaluasi_rfq',
+          sqlRe: /sandbox_rfq_quotes/,
+          pendingKind: 'rfq-award',
+          artKind: 'rfq',
+          id: { text: 'Bandingkan landed cost 4 vendor RFQ & siapkan draf award', expectRe: /PT Mitra Box Nusantara.*1\.290\.000/s },
+          en: { text: 'Compare landed cost across 4 RFQ vendors & draft award', expectRe: /PT Mitra Box Nusantara.*1\.290\.000/s },
+        },
+      ];
+
+      for (const tc8 of backOfficeE2E) {
+        for (const lang8 of ['id', 'en']) {
+          const spec8 = tc8[lang8];
+          const sid8 = (await api.req('POST', '/api/demo/chat/sessions', { lang: lang8 })).json.sessionId;
+          await api.req('POST', `/api/demo/chat/sessions/${sid8}/context`, { context: tc8.ctx, lang: lang8 });
+          const msgRes = await api.req('POST', `/api/demo/chat/sessions/${sid8}/messages`, { text: spec8.text, lang: lang8 });
+          const assistant8 = api.lastAssistant(msgRes.json);
+          const traceOk8 = (assistant8?.trace ?? []).some((t) => t.tool === tc8.tool && tc8.sqlRe.test(t.sql ?? ''));
+          check(`${tc8.ctx} [${lang8}]: trace SQL & pending ${tc8.pendingKind} muncul`,
+            msgRes.json?.activeContext === tc8.ctx
+            && traceOk8
+            && msgRes.json?.pendingApproval?.kind === tc8.pendingKind
+            && spec8.expectRe.test(assistant8?.text ?? ''),
+            JSON.stringify({ ctx: msgRes.json?.activeContext, pending: msgRes.json?.pendingApproval?.kind, trace: assistant8?.trace?.map((t) => t.tool) }));
+
+          const appRes = await api.req('POST', `/api/demo/chat/sessions/${sid8}/approval`, {
+            approvalId: msgRes.json.pendingApproval.id,
+            decision: 'approve',
+          });
+          check(`${tc8.ctx} [${lang8}]: approval menulis auditLog & artifact ${tc8.artKind}`,
+            appRes.status === 200
+            && (appRes.json?.auditLog ?? []).length >= 1
+            && appRes.json.auditLog[0]?.context === tc8.ctx
+            && (appRes.json?.artifacts ?? []).includes(tc8.artKind),
+            JSON.stringify({ status: appRes.status, auditLen: appRes.json?.auditLog?.length, artifacts: appRes.json?.artifacts }));
+
+          const artRes = await demoHttp.fetch(new Request(`http://localhost/api/demo/chat/sessions/${sid8}/artifact?kind=${tc8.artKind}`));
+          const artBody = await artRes.text();
+          check(`${tc8.ctx} [${lang8}]: download /artifact?kind=${tc8.artKind} HTTP 200 berisi teks`,
+            artRes.status === 200 && artBody.trim().length > 20,
+            `${artRes.status} len=${artBody.length}`);
+        }
+      }
+
+      // 8c. Panels terpopulasi & Kuon 1 context-exploratory grounding pada 3 kasus baru
+      mockMode = 'ok';
+      let lastPanels8 = null;
+      for (const ctx8 of ['tutup-buku-gl', 'food-cost-fnb', 'evaluasi-rfq']) {
+        const sidKuon8 = (await k.req('POST', '/api/demo/chat/sessions', { lang: 'id' })).json.sessionId;
+        await k.req('POST', `/api/demo/chat/sessions/${sidKuon8}/context`, { context: ctx8 });
+        const kuonRes = await demoK.fetch(new Request(`http://localhost/api/demo/chat/sessions/${sidKuon8}/messages`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+          body: JSON.stringify({ text: 'halo selamat sore, bisa jelaskan poin penting di sini?', lang: 'id', stream: true }),
+        }));
+        const kuonSse = await kuonRes.text();
+        const doneBlock = kuonSse.split('\n\n').find((b) => b.startsWith('event: done')) ?? '';
+        const doneLine = doneBlock.split('\n').find((l) => l.startsWith('data:')) ?? '';
+        const doneJson = JSON.parse(doneLine.slice(5).trim());
+        lastPanels8 = doneJson?.panels ?? null;
+        const lastMsg = [...(doneJson.messages ?? [])].reverse().find((m) => m.role === 'assistant');
+        check(`kuon SSE Back-Office ${ctx8}: aiReply=true + trace context_db SQLite`,
+          kuonRes.status === 200
+          && lastMsg?.aiReply === true
+          && (lastMsg?.trace ?? []).some((t) => t.tool === 'context_db' && /SELECT /.test(t.sql ?? '')),
+          JSON.stringify({ ai: lastMsg?.aiReply, trace: lastMsg?.trace?.map((t) => t.tool) }));
+      }
+      check('panels gl, foodCost, rfq terpopulasi lengkap di ChatSessionView',
+        lastPanels8?.gl?.rows?.length === 6
+        && lastPanels8?.foodCost?.rows?.length === 6
+        && lastPanels8?.rfq?.rows?.length === 4
+        && lastPanels8?.rfq?.recommendedQuoteId === 'RFQ-03',
+        JSON.stringify({ gl: lastPanels8?.gl?.rows?.length, fc: lastPanels8?.foodCost?.rows?.length, rfq: lastPanels8?.rfq?.rows?.length }));
     }
   } finally {
     mockServer.closeAllConnections?.();

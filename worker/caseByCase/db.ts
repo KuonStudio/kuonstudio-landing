@@ -13,6 +13,15 @@
  * fallback state in-memory dan dbEngine dilaporkan 'memory'.
  */
 
+import {
+  seedFoodCost,
+  seedGlJournals,
+  seedRfqQuotes,
+  type FoodCostSeedRow,
+  type GlJournalSeedRow,
+  type RfqQuoteSeedRow,
+} from './backOfficeData';
+
 export type SqlParam = string | number | null;
 
 export interface SqlStorageLike {
@@ -157,6 +166,15 @@ export const SQL = {
   reviewLowSamples: 'SELECT review_id, branch, rating, theme, text FROM sandbox_reviews WHERE session_id = ? AND rating <= 2 ORDER BY rating ASC LIMIT 5',
   hrDocsSearch: 'SELECT section_id, title, content FROM sandbox_hr_docs WHERE lower(title) LIKE ? OR lower(content) LIKE ?',
   hrDocsList: 'SELECT section_id, title, content FROM sandbox_hr_docs ORDER BY section_id',
+  glBySession: 'SELECT journal_id, posting_date, posting_time, outlet, account_code, account_name, counterpart_code, amount, status, flag_reason, memo, reviewed FROM sandbox_gl_journals WHERE session_id = ? ORDER BY journal_id',
+  glById: 'SELECT journal_id, posting_date, posting_time, outlet, account_code, account_name, counterpart_code, amount, status, flag_reason, memo, reviewed FROM sandbox_gl_journals WHERE session_id = ? AND upper(journal_id) = upper(?)',
+  glMarkReviewed: 'UPDATE sandbox_gl_journals SET reviewed = 1 WHERE session_id = ? AND upper(journal_id) = upper(?)',
+  foodCostBySession: 'SELECT row_id, outlet, ingredient, unit, portions_sold, theoretical_qty, actual_qty, variance_qty, variance_pct, unit_cost, variance_idr, recorded_waste, status, reviewed FROM sandbox_food_cost WHERE session_id = ? ORDER BY row_id',
+  foodCostByOutlet: 'SELECT row_id, outlet, ingredient, unit, portions_sold, theoretical_qty, actual_qty, variance_qty, variance_pct, unit_cost, variance_idr, recorded_waste, status, reviewed FROM sandbox_food_cost WHERE session_id = ? AND lower(outlet) = lower(?) ORDER BY row_id',
+  foodCostMarkReviewed: 'UPDATE sandbox_food_cost SET reviewed = 1 WHERE session_id = ? AND row_id = ?',
+  rfqBySession: 'SELECT quote_id, vendor, item, qty, unit_price, tax_included, shipping_idr, landed_total, lead_time_days, payment_terms, cert_compliant, compliance_note, selected FROM sandbox_rfq_quotes WHERE session_id = ? ORDER BY quote_id',
+  rfqById: 'SELECT quote_id, vendor, item, qty, unit_price, tax_included, shipping_idr, landed_total, lead_time_days, payment_terms, cert_compliant, compliance_note, selected FROM sandbox_rfq_quotes WHERE session_id = ? AND upper(quote_id) = upper(?)',
+  rfqMarkSelected: 'UPDATE sandbox_rfq_quotes SET selected = CASE WHEN upper(quote_id) = upper(?) THEN 1 ELSE 0 END WHERE session_id = ?',
   auditInsert: 'INSERT INTO sandbox_audit_log (session_id, context, tool_name, sql_preview, summary, actor, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
   auditBySession: 'SELECT id, session_id, context, tool_name, sql_preview, summary, actor, created_at FROM sandbox_audit_log WHERE session_id = ? ORDER BY id',
 } as const;
@@ -170,12 +188,17 @@ const SCHEMA: string[] = [
   'CREATE TABLE IF NOT EXISTS sandbox_procurement (po_id TEXT NOT NULL, session_id TEXT NOT NULL, supplier TEXT NOT NULL, item TEXT NOT NULL, ordered_qty REAL NOT NULL, received_qty REAL NOT NULL, po_price REAL NOT NULL, billed_price REAL NOT NULL, sj_id TEXT NOT NULL, invoice_id TEXT NOT NULL, PRIMARY KEY (session_id, po_id))',
   'CREATE TABLE IF NOT EXISTS sandbox_reviews (review_id TEXT NOT NULL, session_id TEXT NOT NULL, branch TEXT NOT NULL, rating REAL NOT NULL, theme TEXT NOT NULL, text TEXT NOT NULL, PRIMARY KEY (session_id, review_id))',
   'CREATE TABLE IF NOT EXISTS sandbox_hr_docs (section_id TEXT PRIMARY KEY, title TEXT NOT NULL, content TEXT NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS sandbox_gl_journals (journal_id TEXT NOT NULL, session_id TEXT NOT NULL, posting_date TEXT NOT NULL, posting_time TEXT NOT NULL, outlet TEXT NOT NULL, account_code TEXT NOT NULL, account_name TEXT NOT NULL, counterpart_code TEXT NOT NULL, amount REAL NOT NULL, status TEXT NOT NULL, flag_reason TEXT NOT NULL, memo TEXT NOT NULL, reviewed INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (session_id, journal_id))',
+  'CREATE TABLE IF NOT EXISTS sandbox_food_cost (row_id TEXT NOT NULL, session_id TEXT NOT NULL, outlet TEXT NOT NULL, ingredient TEXT NOT NULL, unit TEXT NOT NULL, portions_sold REAL NOT NULL, theoretical_qty REAL NOT NULL, actual_qty REAL NOT NULL, variance_qty REAL NOT NULL, variance_pct REAL NOT NULL, unit_cost REAL NOT NULL, variance_idr REAL NOT NULL, recorded_waste REAL NOT NULL, status TEXT NOT NULL, reviewed INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (session_id, row_id))',
+  'CREATE TABLE IF NOT EXISTS sandbox_rfq_quotes (quote_id TEXT NOT NULL, session_id TEXT NOT NULL, vendor TEXT NOT NULL, item TEXT NOT NULL, qty REAL NOT NULL, unit_price REAL NOT NULL, tax_included INTEGER NOT NULL, shipping_idr REAL NOT NULL, landed_total REAL NOT NULL, lead_time_days REAL NOT NULL, payment_terms TEXT NOT NULL, cert_compliant INTEGER NOT NULL, compliance_note TEXT NOT NULL, selected INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (session_id, quote_id))',
   'CREATE TABLE IF NOT EXISTS sandbox_audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT NOT NULL, context TEXT NOT NULL, tool_name TEXT NOT NULL, sql_preview TEXT NOT NULL, summary TEXT NOT NULL, actor TEXT NOT NULL, created_at TEXT NOT NULL)',
 ];
 
 const SESSION_TABLES = [
   'sandbox_catalog', 'sandbox_stock', 'sandbox_production', 'sandbox_orders',
-  'sandbox_bookings', 'sandbox_procurement', 'sandbox_reviews', 'sandbox_audit_log',
+  'sandbox_bookings', 'sandbox_procurement', 'sandbox_reviews',
+  'sandbox_gl_journals', 'sandbox_food_cost', 'sandbox_rfq_quotes',
+  'sandbox_audit_log',
 ] as const;
 
 const num = (v: unknown): number => {
@@ -231,33 +254,58 @@ export class SandboxDB {
     return num(this.queryOne(SQL.catalogCount, sessionId)?.n);
   }
 
-  /** Seed per sesi pada akses pertama; panggilan berikut tidak menulis ulang. */
+  countGlJournals(sessionId: string): number {
+    return num(this.queryOne('SELECT COUNT(*) AS n FROM sandbox_gl_journals WHERE session_id = ?', sessionId)?.n);
+  }
+
+  /** Seed per sesi pada akses pertama; tabel Back-Office di-seed terpisah agar sesi lama aman diupgrade. */
   ensureSession(sessionId: string, seed: SandboxSeed): void {
-    if (this.countCatalog(sessionId) > 0) return;
-    for (const doc of seed.hrDocs) {
-      this.run('INSERT OR IGNORE INTO sandbox_hr_docs (section_id, title, content) VALUES (?, ?, ?)', doc.sectionId, doc.title, doc.content);
+    if (this.countCatalog(sessionId) === 0) {
+      for (const doc of seed.hrDocs) {
+        this.run('INSERT OR IGNORE INTO sandbox_hr_docs (section_id, title, content) VALUES (?, ?, ?)', doc.sectionId, doc.title, doc.content);
+      }
+      for (const c of seed.catalog) {
+        this.run(SQL.catalogInsert, c.id, sessionId, c.nama, c.harga, c.minOrder, c.satuan, c.kategori, c.deskripsi, c.isNew ? 1 : 0);
+      }
+      for (const s of seed.stock) {
+        this.run('INSERT INTO sandbox_stock (stock_id, session_id, label, unit, available, recipe_json) VALUES (?, ?, ?, ?, ?, ?)', s.stockId, sessionId, s.label, s.unit, s.available, s.recipeJson);
+      }
+      for (const p of seed.production) {
+        this.run('INSERT INTO sandbox_production (day, session_id, capacity, booked) VALUES (?, ?, ?, ?)', p.day, sessionId, p.capacity, p.booked);
+      }
+      for (const o of seed.orders) {
+        this.run('INSERT INTO sandbox_orders (order_id, session_id, customer_name, channel, status, promised_date, courier, tracking_no, delayed_days, raw_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', o.orderId, sessionId, o.customerName, o.channel, o.status, o.promisedDate, o.courier, o.trackingNo, o.delayedDays, o.rawJson);
+      }
+      for (const b of seed.bookings) {
+        this.run('INSERT OR IGNORE INTO sandbox_bookings (slot_id, session_id, staff, day, time_label, customer, service, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', b.slotId, sessionId, b.staff, b.day, b.timeLabel, b.customer, b.service, b.status);
+      }
+      for (const p of seed.procurement) {
+        this.run('INSERT INTO sandbox_procurement (po_id, session_id, supplier, item, ordered_qty, received_qty, po_price, billed_price, sj_id, invoice_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', p.poId, sessionId, p.supplier, p.item, p.orderedQty, p.receivedQty, p.poPrice, p.billedPrice, p.sjId, p.invoiceId);
+      }
+      seed.reviews.forEach((r, idx) => {
+        this.run('INSERT INTO sandbox_reviews (review_id, session_id, branch, rating, theme, text) VALUES (?, ?, ?, ?, ?, ?)', r.reviewId || `rev-${idx + 1}`, sessionId, r.branch, r.rating, r.theme, r.text);
+      });
     }
-    for (const c of seed.catalog) {
-      this.run(SQL.catalogInsert, c.id, sessionId, c.nama, c.harga, c.minOrder, c.satuan, c.kategori, c.deskripsi, c.isNew ? 1 : 0);
+    if (this.countGlJournals(sessionId) === 0) {
+      for (const g of seedGlJournals()) {
+        this.run(
+          'INSERT OR IGNORE INTO sandbox_gl_journals (journal_id, session_id, posting_date, posting_time, outlet, account_code, account_name, counterpart_code, amount, status, flag_reason, memo, reviewed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          g.journalId, sessionId, g.postingDate, g.postingTime, g.outlet, g.accountCode, g.accountName, g.counterpartCode, g.amount, g.status, g.flagReason, g.memo, g.reviewed ? 1 : 0,
+        );
+      }
+      for (const f of seedFoodCost()) {
+        this.run(
+          'INSERT OR IGNORE INTO sandbox_food_cost (row_id, session_id, outlet, ingredient, unit, portions_sold, theoretical_qty, actual_qty, variance_qty, variance_pct, unit_cost, variance_idr, recorded_waste, status, reviewed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          f.rowId, sessionId, f.outlet, f.ingredient, f.unit, f.portionsSold, f.theoreticalQty, f.actualQty, f.varianceQty, f.variancePct, f.unitCost, f.varianceIdr, f.recordedWaste, f.status, f.reviewed ? 1 : 0,
+        );
+      }
+      for (const q of seedRfqQuotes()) {
+        this.run(
+          'INSERT OR IGNORE INTO sandbox_rfq_quotes (quote_id, session_id, vendor, item, qty, unit_price, tax_included, shipping_idr, landed_total, lead_time_days, payment_terms, cert_compliant, compliance_note, selected) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          q.quoteId, sessionId, q.vendor, q.item, q.qty, q.unitPrice, q.taxIncluded ? 1 : 0, q.shippingIdr, q.landedTotal, q.leadTimeDays, q.paymentTerms, q.certCompliant ? 1 : 0, q.complianceNote, q.selected ? 1 : 0,
+        );
+      }
     }
-    for (const s of seed.stock) {
-      this.run('INSERT INTO sandbox_stock (stock_id, session_id, label, unit, available, recipe_json) VALUES (?, ?, ?, ?, ?, ?)', s.stockId, sessionId, s.label, s.unit, s.available, s.recipeJson);
-    }
-    for (const p of seed.production) {
-      this.run('INSERT INTO sandbox_production (day, session_id, capacity, booked) VALUES (?, ?, ?, ?)', p.day, sessionId, p.capacity, p.booked);
-    }
-    for (const o of seed.orders) {
-      this.run('INSERT INTO sandbox_orders (order_id, session_id, customer_name, channel, status, promised_date, courier, tracking_no, delayed_days, raw_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', o.orderId, sessionId, o.customerName, o.channel, o.status, o.promisedDate, o.courier, o.trackingNo, o.delayedDays, o.rawJson);
-    }
-    for (const b of seed.bookings) {
-      this.run('INSERT OR IGNORE INTO sandbox_bookings (slot_id, session_id, staff, day, time_label, customer, service, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', b.slotId, sessionId, b.staff, b.day, b.timeLabel, b.customer, b.service, b.status);
-    }
-    for (const p of seed.procurement) {
-      this.run('INSERT INTO sandbox_procurement (po_id, session_id, supplier, item, ordered_qty, received_qty, po_price, billed_price, sj_id, invoice_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', p.poId, sessionId, p.supplier, p.item, p.orderedQty, p.receivedQty, p.poPrice, p.billedPrice, p.sjId, p.invoiceId);
-    }
-    seed.reviews.forEach((r, idx) => {
-      this.run('INSERT INTO sandbox_reviews (review_id, session_id, branch, rating, theme, text) VALUES (?, ?, ?, ?, ?, ?)', r.reviewId || `rev-${idx + 1}`, sessionId, r.branch, r.rating, r.theme, r.text);
-    });
   }
 
   /** Reset hanya sesi ini: baris sesi lain tidak disentuh, tabel global SDM dibiarkan. */
@@ -451,9 +499,140 @@ export class SandboxDB {
     }));
   }
 
+  private mapGl(r: Record<string, unknown>): GlJournalSeedRow {
+    const statusRaw = str(r.status);
+    const status = statusRaw === 'anomaly' || statusRaw === 'missing_evidence' ? statusRaw : 'clean';
+    return {
+      journalId: str(r.journal_id),
+      postingDate: str(r.posting_date),
+      postingTime: str(r.posting_time),
+      outlet: str(r.outlet),
+      accountCode: str(r.account_code),
+      accountName: str(r.account_name),
+      counterpartCode: str(r.counterpart_code),
+      amount: num(r.amount),
+      status,
+      flagReason: str(r.flag_reason),
+      memo: str(r.memo),
+      reviewed: num(r.reviewed) === 1,
+    };
+  }
+
+  listGlJournals(sessionId: string): GlJournalSeedRow[] {
+    return this.queryAll(SQL.glBySession, sessionId).map((r) => this.mapGl(r));
+  }
+
+  getGlJournal(sessionId: string, journalId: string): GlJournalSeedRow | undefined {
+    const r = this.queryOne(SQL.glById, sessionId, journalId);
+    return r ? this.mapGl(r) : undefined;
+  }
+
+  markGlReviewed(sessionId: string, journalId: string): void {
+    this.run(SQL.glMarkReviewed, sessionId, journalId);
+  }
+
+  private mapFoodCost(r: Record<string, unknown>): FoodCostSeedRow {
+    return {
+      rowId: str(r.row_id),
+      outlet: str(r.outlet),
+      ingredient: str(r.ingredient),
+      unit: str(r.unit),
+      portionsSold: num(r.portions_sold),
+      theoreticalQty: num(r.theoretical_qty),
+      actualQty: num(r.actual_qty),
+      varianceQty: num(r.variance_qty),
+      variancePct: num(r.variance_pct),
+      unitCost: num(r.unit_cost),
+      varianceIdr: num(r.variance_idr),
+      recordedWaste: num(r.recorded_waste),
+      status: str(r.status) === 'over' ? 'over' : 'ok',
+      reviewed: num(r.reviewed) === 1,
+    };
+  }
+
+  listFoodCost(sessionId: string, outlet?: string): FoodCostSeedRow[] {
+    const rows = outlet
+      ? this.queryAll(SQL.foodCostByOutlet, sessionId, outlet)
+      : this.queryAll(SQL.foodCostBySession, sessionId);
+    return rows.map((r) => this.mapFoodCost(r));
+  }
+
+  markFoodCostReviewed(sessionId: string, rowId: string): void {
+    this.run(SQL.foodCostMarkReviewed, sessionId, rowId);
+  }
+
+  private mapRfq(r: Record<string, unknown>): RfqQuoteSeedRow {
+    return {
+      quoteId: str(r.quote_id),
+      vendor: str(r.vendor),
+      item: str(r.item),
+      qty: num(r.qty),
+      unitPrice: num(r.unit_price),
+      taxIncluded: num(r.tax_included) === 1,
+      shippingIdr: num(r.shipping_idr),
+      landedTotal: num(r.landed_total),
+      leadTimeDays: num(r.lead_time_days),
+      paymentTerms: str(r.payment_terms),
+      certCompliant: num(r.cert_compliant) === 1,
+      complianceNote: str(r.compliance_note),
+      selected: num(r.selected) === 1,
+    };
+  }
+
+  listRfqQuotes(sessionId: string): RfqQuoteSeedRow[] {
+    return this.queryAll(SQL.rfqBySession, sessionId).map((r) => this.mapRfq(r));
+  }
+
+  getRfqQuote(sessionId: string, quoteId: string): RfqQuoteSeedRow | undefined {
+    const r = this.queryOne(SQL.rfqById, sessionId, quoteId);
+    return r ? this.mapRfq(r) : undefined;
+  }
+
+  markRfqSelected(sessionId: string, quoteId: string): void {
+    this.run(SQL.rfqMarkSelected, quoteId, sessionId);
+  }
+
   /** Data SQLite terlingkup untuk satu konteks bisnis aktif (dipakai grounding & exploratory). */
   queryContextData(sessionId: string, context: string): { data: Record<string, unknown>; sql: string[] } {
     switch (context) {
+      case 'tutup-buku-gl': {
+        const journals = this.listGlJournals(sessionId);
+        return {
+          sql: [SQL.glBySession],
+          data: {
+            period: 'Mei 2026',
+            totalJournals: journals.length,
+            flagged: journals
+              .filter((j) => j.status !== 'clean')
+              .map((j) => `${j.journalId} akun ${j.accountCode} ${j.postingTime} (${j.outlet}, Rp${j.amount}, ${j.status}): ${j.flagReason.slice(0, 65)}`),
+          },
+        };
+      }
+      case 'food-cost-fnb': {
+        const rows = this.listFoodCost(sessionId);
+        const totalVariance = rows.reduce((acc, r) => acc + r.varianceIdr, 0);
+        return {
+          sql: [SQL.foodCostBySession],
+          data: {
+            period: 'Minggu 3 Mei 2026',
+            totalVarianceIdr: totalVariance,
+            overTolerance: rows
+              .filter((r) => r.status === 'over')
+              .map((r) => `${r.outlet} ${r.ingredient}: +${r.variancePct}% (Rp${r.varianceIdr})`),
+          },
+        };
+      }
+      case 'evaluasi-rfq': {
+        const quotes = this.listRfqQuotes(sessionId);
+        return {
+          sql: [SQL.rfqBySession],
+          data: {
+            rfqId: 'RFQ-2026-041',
+            item: '500 unit Kemasan Food-Grade 750ml',
+            quotes: quotes.map((q) => `${q.quoteId} ${q.vendor}: landed Rp${q.landedTotal}, ${q.leadTimeDays}h, ${q.certCompliant ? 'patuh' : 'tdk patuh'}`),
+          },
+        };
+      }
       case 'reservasi-salon': {
         const bookings = this.listBookings(sessionId);
         let bookedSlots = 0;
@@ -553,10 +732,14 @@ export class SandboxDB {
     const pen = this.getProcurement(sessionId);
     const reviewStats = this.reviewStats(sessionId);
     const hr = this.listHrDocs();
+    const gl = this.listGlJournals(sessionId);
+    const fc = this.listFoodCost(sessionId);
+    const rfq = this.listRfqQuotes(sessionId);
+    const bestRfq = rfq.filter((r) => r.certCompliant).sort((a, b) => a.landedTotal - b.landedTotal)[0];
     const correct = pen ? pen.received_qty * pen.po_price : 0;
     const billed = pen ? pen.billed_price * pen.ordered_qty : 0;
     return {
-      sql: [SQL.catalogBySession, SQL.lateOrders, SQL.bookingsBySession, SQL.procurementBySession, SQL.reviewStats, SQL.hrDocsList],
+      sql: [SQL.catalogBySession, SQL.lateOrders, SQL.bookingsBySession, SQL.procurementBySession, SQL.reviewStats, SQL.hrDocsList, SQL.glBySession, SQL.foodCostBySession, SQL.rfqBySession],
       summary: {
         catalogCount: this.countCatalog(sessionId),
         catalogSample: catalog.map((r) => ({ id: str(r.id), nama: str(r.nama), harga: num(r.harga), minOrder: num(r.min_order), satuan: str(r.satuan) })),
@@ -567,6 +750,9 @@ export class SandboxDB {
         salonSeedBookedSlots: bookings.filter((b) => b.status === 'seed_booked' || b.status === 'blocked').length,
         production: this.listProduction(sessionId).map((p) => ({ day: p.day, capacity: p.capacity, booked: p.booked, remaining: p.capacity - p.booked })),
         procurement: pen ? { poId: pen.po_id, supplier: pen.supplier, item: pen.item, orderedQty: pen.ordered_qty, receivedQty: pen.received_qty, correctAmount: correct, billedAmount: billed, gap: billed - correct } : null,
+        glAnomalies: gl.filter((g) => g.status !== 'clean').length,
+        foodCostOverCount: fc.filter((f) => f.status === 'over').length,
+        rfqRecommendedVendor: bestRfq ? `${bestRfq.vendor} (${bestRfq.quoteId}, Rp${bestRfq.landedTotal})` : null,
         reviewsByBranch: reviewStats,
         hrSections: hr.map((h) => ({ id: h.section_id, title: h.title })),
       },

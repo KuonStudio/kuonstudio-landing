@@ -13,34 +13,34 @@ const COPY = {
     title: 'Kurangi kerja manual dengan',
     accent: 'agen AI',
     subline:
-      'Kuon Studio merancang agen AI yang menyiapkan penawaran, mengatur jadwal, dan menangani keluhan di aplikasi tim Anda.',
+      'Kuon Studio merancang agen AI yang mencocokkan faktur, mengaudit data operasional, menyiapkan penawaran, dan menangani keluhan langsung di sistem tim Anda.',
     wa: 'Diskusi di WhatsApp',
     waText: 'Halo Kuon Studio, saya ingin membahas pekerjaan rutin yang bisa dibantu agen AI.',
     example: 'Coba simulasi',
     agentic: 'Agentic Flow',
     diagram: 'Dari permintaan masuk hingga tindakan agen AI',
-    form: 'Formulir',
+    form: 'ERP / Faktur',
     agent: 'Agen AI',
     task: 'Cek data dan siapkan tindakan',
     approval: 'Tim Anda menyetujui',
-    outputs: ['Kirim balasan', 'Atur jadwal', 'Buat laporan'],
+    outputs: ['Audit & Jurnal', 'Klarifikasi', 'Balasan & Jadwal'],
   },
   en: {
     eyebrow: 'Private AI for business',
     title: 'Cut manual work with',
     accent: 'AI agents',
     subline:
-      'Kuon Studio builds AI agents that prepare quotes, book appointments and handle complaints in the apps your team already uses.',
+      'Kuon Studio builds AI agents that reconcile invoices, audit operational data, prepare quotes and handle customer requests inside the systems your team already uses.',
     wa: 'Chat on WhatsApp',
     waText: 'Hi Kuon Studio, I’d like to discuss a routine task an AI agent could help my team with.',
     example: 'Try a simulation',
     agentic: 'Agentic Flow',
     diagram: 'From incoming requests to approved actions',
-    form: 'Forms',
+    form: 'ERP / Invoices',
     agent: 'AI agent',
     task: 'Checks data and prepares an action',
     approval: 'Your team approves',
-    outputs: ['Send a reply', 'Book a slot', 'Write a report'],
+    outputs: ['Audit & Journals', 'Clarifications', 'Replies & Slots'],
   },
 };
 
@@ -66,7 +66,7 @@ function Branches({ outgoing = false }: { outgoing?: boolean }) {
 
 const HeroSection = () => {
   const c = useCopy(COPY);
-  const inputs = ['WhatsApp', 'Email', c.form];
+  const inputs = [c.form, 'Email', 'WhatsApp'];
   return (
     <section className="border-b border-stone pb-12 pt-32 md:pb-16 md:pt-36">
       <div className="wrap grid items-center gap-7 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14">
