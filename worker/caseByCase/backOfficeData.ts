@@ -1138,3 +1138,215 @@ export function evaluateGrQuery(
     targetIds: openPos.map((r) => r.docId),
   };
 }
+
+/* ===== Riset eksternal pendukung ACC: snapshot deterministik Rp 0 (tanpa API berbayar) ===== */
+
+export const HARGA_PASAR_LABEL = 'Simulasi riset pasar · data pembanding';
+export const REPUTASI_VENDOR_LABEL = 'Simulasi riset vendor';
+
+export interface HargaPasarComparator {
+  label: string;
+  price: number;
+  priceLabel: string;
+  note: string;
+}
+
+export interface HargaPasarSnapshotView {
+  label: string;
+  item: string;
+  snapshotKind: 'beras-25kg' | 'generik';
+  agreedUnitPrice: number | null;
+  agreedUnitPriceLabel: string | null;
+  billedUnitPrice: number | null;
+  billedUnitPriceLabel: string | null;
+  comparators: HargaPasarComparator[];
+  minPrice: number;
+  minPriceLabel: string;
+  medianPrice: number;
+  medianPriceLabel: string;
+  maxPrice: number;
+  maxPriceLabel: string;
+  vsMedianPct: number;
+  vsMedianDirection: 'above' | 'below' | 'equal';
+  summary: string;
+  source: 'worker-snapshot';
+  cached: true;
+  externalCalls: 0;
+}
+
+export interface ReputasiVendorSnapshotView {
+  label: string;
+  vendorName: string;
+  snapshotKind: 'sumber-pangan' | 'netral';
+  status: 'Perlu perhatian' | 'Netral';
+  rating: number | null;
+  ratingCount: number;
+  lateDeliveries90d: number;
+  deliveryTotal90d: number;
+  invoiceDiscrepancies90d: number;
+  notes: string[];
+  notesEn: string[];
+  flags: string[];
+  flagsEn: string[];
+  recommendation: string;
+  recommendationEn: string;
+  source: 'worker-snapshot';
+  cached: true;
+  externalCalls: 0;
+}
+
+/** Empat pembanding pasar anonim untuk beras premium/Pandan Wangi 25 kg. */
+const HARGA_BERAS_25KG_COMPARATORS: Array<{ label: string; price: number; note: string }> = [
+  { label: 'Pembanding pasar 1', price: 366_000, note: 'Grosir, kemasan 25 kg (anonim)' },
+  { label: 'Pembanding pasar 2', price: 378_000, note: 'Distributor lokal, kemasan 25 kg (anonim)' },
+  { label: 'Pembanding pasar 3', price: 390_000, note: 'Toko grosir, kemasan 25 kg (anonim)' },
+  { label: 'Pembanding pasar 4', price: 402_000, note: 'Eceran, kemasan 25 kg (anonim)' },
+];
+
+function deterministicHash(text: string): number {
+  let h = 0;
+  for (let i = 0; i < text.length; i += 1) h = (h * 31 + text.charCodeAt(i)) >>> 0;
+  return h;
+}
+
+function roundPrice(n: number, step = 500): number {
+  return Math.max(step, Math.round(n / step) * step);
+}
+
+function cleanUnitPrice(v: number | null | undefined): number | null {
+  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.round(v) : null;
+}
+
+function signedPctLabel(n: number): string {
+  return `${n > 0 ? '+' : ''}${n.toFixed(1).replace('.', ',')}%`;
+}
+
+function pctVsMedian(ref: number, median: number): number {
+  if (!Number.isFinite(median) || median === 0) return 0;
+  return Math.round(((ref - median) / median) * 1000) / 10;
+}
+
+/** Snapshot harga pasar deterministik. Tidak memanggil API eksternal; datanya statis di Worker. */
+export function buildHargaPasarSnapshot(input: {
+  item: string;
+  agreedUnitPrice?: number | null;
+  billedUnitPrice?: number | null;
+}): HargaPasarSnapshotView {
+  const item = input.item.trim();
+  const agreed = cleanUnitPrice(input.agreedUnitPrice);
+  const billed = cleanUnitPrice(input.billedUnitPrice);
+  const normalized = item.toLowerCase().replace(/\s+/g, ' ');
+  const isBeras25 = /beras (premium|pandan wangi) 25 ?kg/.test(normalized);
+  let raw: Array<{ label: string; price: number; note: string }>;
+  if (isBeras25) {
+    raw = HARGA_BERAS_25KG_COMPARATORS;
+  } else {
+    const base = agreed ?? billed ?? roundPrice(80_000 + (deterministicHash(normalized) % 180) * 1_000);
+    raw = [
+      { label: 'Pembanding pasar 1', price: roundPrice(base * 0.94), note: 'Pembanding anonim (snapshot contoh)' },
+      { label: 'Pembanding pasar 2', price: roundPrice(base * 0.98), note: 'Pembanding anonim (snapshot contoh)' },
+      { label: 'Pembanding pasar 3', price: roundPrice(base * 1.04), note: 'Pembanding anonim (snapshot contoh)' },
+      { label: 'Pembanding pasar 4', price: roundPrice(base * 1.09), note: 'Pembanding anonim (snapshot contoh)' },
+    ];
+  }
+  const comparators: HargaPasarComparator[] = raw
+    .map((c) => ({ ...c, priceLabel: rp(c.price) }))
+    .sort((a, b) => a.price - b.price || a.label.localeCompare(b.label, 'id'));
+  const minPrice = comparators[0].price;
+  const maxPrice = comparators[comparators.length - 1].price;
+  const medianPrice = Math.round((comparators[1].price + comparators[2].price) / 2);
+  const reference = billed ?? agreed ?? medianPrice;
+  const vsMedianPct = pctVsMedian(reference, medianPrice);
+  const vsMedianDirection: HargaPasarSnapshotView['vsMedianDirection'] =
+    vsMedianPct > 0 ? 'above' : vsMedianPct < 0 ? 'below' : 'equal';
+  const agreedPct = agreed !== null ? pctVsMedian(agreed, medianPrice) : null;
+  const priceNote = agreed !== null && billed !== null
+    ? `Harga PO ${rp(agreed)} (${signedPctLabel(agreedPct ?? 0)} vs median); harga ditagih ${rp(billed)} (${signedPctLabel(vsMedianPct)} vs median).`
+    : billed !== null
+      ? `Harga ditagih ${rp(billed)} (${signedPctLabel(vsMedianPct)} vs median).`
+      : agreed !== null
+        ? `Harga PO ${rp(agreed)} (${signedPctLabel(vsMedianPct)} vs median).`
+        : 'Belum ada harga PO atau tagihan; median dipakai sebagai acuan awal.';
+  const summary = `${HARGA_PASAR_LABEL}: ${item} — 4 pembanding anonim berkisar ${rp(minPrice)}–${rp(maxPrice)}, median ${rp(medianPrice)}. ${priceNote}`;
+  return {
+    label: HARGA_PASAR_LABEL,
+    item,
+    snapshotKind: isBeras25 ? 'beras-25kg' : 'generik',
+    agreedUnitPrice: agreed,
+    agreedUnitPriceLabel: agreed === null ? null : rp(agreed),
+    billedUnitPrice: billed,
+    billedUnitPriceLabel: billed === null ? null : rp(billed),
+    comparators,
+    minPrice,
+    minPriceLabel: rp(minPrice),
+    medianPrice,
+    medianPriceLabel: rp(medianPrice),
+    maxPrice,
+    maxPriceLabel: rp(maxPrice),
+    vsMedianPct,
+    vsMedianDirection,
+    summary,
+    source: 'worker-snapshot',
+    cached: true,
+    externalCalls: 0,
+  };
+}
+
+/** Snapshot reputasi vendor deterministik. PT Sumber Pangan = perlu perhatian; vendor lain netral. */
+export function buildReputasiVendorSnapshot(vendorName: string): ReputasiVendorSnapshotView {
+  const name = vendorName.trim();
+  if (/\bsumber\s+pangan\b/i.test(name)) {
+    return {
+      label: REPUTASI_VENDOR_LABEL,
+      vendorName: name,
+      snapshotKind: 'sumber-pangan',
+      status: 'Perlu perhatian',
+      rating: 3.1,
+      ratingCount: 24,
+      lateDeliveries90d: 3,
+      deliveryTotal90d: 8,
+      invoiceDiscrepancies90d: 2,
+      notes: [
+        'Keterlambatan: 3 dari 8 pengiriman dalam 90 hari terakhir (rata-rata 2 hari).',
+        'Selisih faktur: 2 laporan harga di atas PO dalam 90 hari terakhir; 1 belum selesai.',
+      ],
+      notesEn: [
+        'Late deliveries: 3 of 8 deliveries in the last 90 days (2 days late on average).',
+        'Invoice discrepancies: 2 reports of prices above the PO in the last 90 days; 1 still open.',
+      ],
+      flags: [
+        'Keterlambatan pengiriman 3× dalam 90 hari terakhir',
+        'Selisih faktur 2× dalam 90 hari terakhir',
+      ],
+      flagsEn: [
+        'Late deliveries 3× in the last 90 days',
+        'Invoice discrepancies 2× in the last 90 days',
+      ],
+      recommendation: 'Cek ulang bukti terima barang dan harga PO sebelum ACC; minta konfirmasi tertulis pemasok atas selisih yang belum selesai.',
+      recommendationEn: 'Recheck delivery proof and PO price before ACC; ask the supplier for written confirmation on the unresolved discrepancy.',
+      source: 'worker-snapshot',
+      cached: true,
+      externalCalls: 0,
+    };
+  }
+  return {
+    label: REPUTASI_VENDOR_LABEL,
+    vendorName: name,
+    snapshotKind: 'netral',
+    status: 'Netral',
+    rating: null,
+    ratingCount: 0,
+    lateDeliveries90d: 0,
+    deliveryTotal90d: 0,
+    invoiceDiscrepancies90d: 0,
+    notes: ['Belum ada catatan keterlambatan atau selisih faktur pada snapshot contoh 90 hari terakhir.'],
+    notesEn: ['No late-delivery or invoice-discrepancy records for this vendor in the sample 90-day snapshot.'],
+    flags: [],
+    flagsEn: [],
+    recommendation: 'Tidak ada bendera risiko khusus di snapshot contoh; tetap cocokkan PO, surat jalan, dan tagihan sebelum ACC.',
+    recommendationEn: 'No special risk flag in the sample snapshot; still match the PO, delivery note, and bill before ACC.',
+    source: 'worker-snapshot',
+    cached: true,
+    externalCalls: 0,
+  };
+}

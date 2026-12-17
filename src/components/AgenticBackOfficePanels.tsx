@@ -199,6 +199,51 @@ export function AgenticBackOfficeCanvas({
               ? (lang === 'id' ? 'Cek tagihan & siapkan pesan ke pemasok' : 'Check the bill & prepare a message to the supplier')
               : (lang === 'id' ? 'Cek ringkasan tagihan' : 'Check the bill summary')}
           </button>
+
+          <section
+            className="mt-3 rounded-[1.32rem] border border-[var(--line)] bg-[var(--soft)] p-3.5"
+            data-testid="pengadaan-research-tools"
+            aria-labelledby="pengadaan-research-title"
+          >
+            <div className="flex items-start gap-2">
+              <Sparkles size={16} className="mt-0.5 shrink-0 text-[var(--burnt)]" aria-hidden="true" />
+              <div className="min-w-0">
+                <h3 id="pengadaan-research-title" className="text-sm font-bold text-[var(--ink)]">
+                  {lang === 'id' ? 'Alat riset eksternal (pendukung ACC)' : 'External research tools (pre-approval)'}
+                </h3>
+                <p className="mt-0.5 text-sm leading-snug text-[var(--muted)]">
+                  {lang === 'id'
+                    ? 'Opsional sebelum ACC — hasilnya masuk ke percakapan, bukan persetujuan otomatis.'
+                    : 'Optional before ACC — results go into the conversation, not an automatic approval.'}
+                </p>
+              </div>
+            </div>
+            <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                data-testid="pengadaan-research-price"
+                disabled={busy}
+                onClick={() => onSendText(lang === 'id' ? 'Bandingkan harga pasar' : 'Compare market price')}
+                className="inline-flex min-h-[44px] w-full min-w-0 items-center justify-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--card)] px-3 py-2.5 text-center text-sm font-bold text-[var(--ink)] transition-colors hover:border-[var(--burnt)] hover:bg-[var(--tint)] disabled:opacity-50"
+              >
+                <span className="min-w-0 break-words">{lang === 'id' ? 'Bandingkan harga pasar' : 'Compare market price'}</span>
+              </button>
+              <button
+                type="button"
+                data-testid="pengadaan-research-reputation"
+                disabled={busy}
+                onClick={() => onSendText(lang === 'id' ? 'Cek reputasi pemasok' : 'Check supplier reputation')}
+                className="inline-flex min-h-[44px] w-full min-w-0 items-center justify-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--card)] px-3 py-2.5 text-center text-sm font-bold text-[var(--ink)] transition-colors hover:border-[var(--burnt)] hover:bg-[var(--tint)] disabled:opacity-50"
+              >
+                <span className="min-w-0 break-words">{lang === 'id' ? 'Cek reputasi pemasok' : 'Check supplier reputation'}</span>
+              </button>
+            </div>
+            <p className="mt-2.5 text-sm leading-snug text-[var(--muted)]" data-testid="pengadaan-research-note">
+              {lang === 'id'
+                ? 'Di produksi Kuon 1, alat pendukung ini terhubung ke data riset eksternal ber-cache dengan batas biaya; di demo ini berjalan pada snapshot contoh (Rp 0).'
+                : 'In production, Kuon 1 connects these supporting tools to cached external research data with cost limits; in this demo they run on a sample snapshot (Rp 0).'}
+            </p>
+          </section>
         </div>
       </>
     );

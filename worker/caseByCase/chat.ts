@@ -40,6 +40,8 @@ import {
   type PrPanelView,
   type PurchaseRequestSeedRow,
   type RfqPanelView,
+  type HargaPasarSnapshotView,
+  type ReputasiVendorSnapshotView,
 } from './backOfficeData';
 import {
   buildBudgetPanel,
@@ -2588,6 +2590,83 @@ function doSdmOverview(session: ChatSession, store: Store): void {
   chips(session, sdmUnhandledChips(session));
 }
 
+function doPengadaanHargaPasar(session: ChatSession, store: Store): void {
+  const pen = pengadaanDataset();
+  session.lastIntentKind = 'pengadaan';
+  focusCase(session, 'pengadaan-restoran');
+  if (!pen) {
+    pushAssistant(session, L(session.lang, 'Data pengadaan contoh belum terbaca di server demo.', 'Procurement sample data is not loaded on the demo server.'));
+    return;
+  }
+  session.pengadaanViewed = true;
+  const snap = callReadTool(store, pen, 'cek_harga_pasar', {
+    item: pen.po.item,
+    agreedUnitPrice: pen.po.hargaSatuan,
+    billedUnitPrice: pen.invoice.hargaSatuan,
+  }, session) as unknown as HargaPasarSnapshotView;
+  const lang = session.lang;
+  const pct = (n: number | null): string => {
+    if (n === null) return '-';
+    const sign = n > 0 ? '+' : '';
+    return `${sign}${n.toFixed(1).replace('.', lang === 'id' ? ',' : '.')}%`;
+  };
+  const agreedPct = snap.agreedUnitPrice === null
+    ? null
+    : Math.round(((snap.agreedUnitPrice - snap.medianPrice) / snap.medianPrice) * 1000) / 10;
+  const comparatorLines = snap.comparators.map((c) => `• ${c.label}: ${c.priceLabel}`).join('\n');
+  const dirId = snap.vsMedianDirection === 'above' ? 'di atas' : snap.vsMedianDirection === 'below' ? 'di bawah' : 'sama dengan';
+  const dirEn = snap.vsMedianDirection === 'above' ? 'above' : snap.vsMedianDirection === 'below' ? 'below' : 'equal to';
+  const text = L(lang,
+    `Simulasi riset pasar · data pembanding untuk ${snap.item} (4 pembanding anonim, snapshot contoh):\n${comparatorLines}\n• Kisaran ${snap.minPriceLabel}–${snap.maxPriceLabel}; median ${snap.medianPriceLabel}.\n• Harga PO ${snap.agreedUnitPriceLabel ?? '-'} (${pct(agreedPct)} vs median); harga yang ditagih ${snap.billedUnitPriceLabel ?? '-'} (${pct(snap.vsMedianPct)} vs median).\nArtinya: harga yang ditagih berada ${dirId} median harga pasar contoh. Ini alat pendukung sebelum ACC, bukan keputusan harga otomatis.\nYang perlu Anda putuskan: minta pemasok mencocokkan harga ke median pasar, atau minta klarifikasi tertulis atas selisihnya?`,
+    `Market research simulation · comparison data for ${snap.item} (4 anonymous comparators, sample snapshot):\n${comparatorLines}\n• Range ${snap.minPriceLabel}–${snap.maxPriceLabel}; median ${snap.medianPriceLabel}.\n• PO price ${snap.agreedUnitPriceLabel ?? '-'} (${pct(agreedPct)} vs median); billed price ${snap.billedUnitPriceLabel ?? '-'} (${pct(snap.vsMedianPct)} vs median).\nWhat it means: the billed price is ${dirEn} the sample market median. This is a pre-approval supporting tool, not an automatic price decision.\nWhat you need to decide: ask the supplier to align the price with the market median, or request a written clarification for the gap?`);
+  pushAssistant(session, text, [{
+    tool: 'cek_harga_pasar',
+    summary: L(lang,
+      `Riset harga pasar ${snap.item}: 4 pembanding anonim ${snap.minPriceLabel}–${snap.maxPriceLabel}, median ${snap.medianPriceLabel}; harga ditagih ${snap.billedUnitPriceLabel ?? '-'} (${pct(snap.vsMedianPct)} vs median). Snapshot contoh Rp 0, tanpa panggilan API eksternal.`,
+      `Market research for ${snap.item}: 4 anonymous comparators ${snap.minPriceLabel}–${snap.maxPriceLabel}, median ${snap.medianPriceLabel}; billed price ${snap.billedUnitPriceLabel ?? '-'} (${pct(snap.vsMedianPct)} vs median). Rp 0 sample snapshot, no external API calls.`),
+    detail: snap,
+  }]);
+  if (session.pendingApproval) session.suggestionsManual = false;
+  else chips(session, computeContextualSuggestions(session));
+}
+
+function doPengadaanReputasi(session: ChatSession, store: Store): void {
+  const pen = pengadaanDataset();
+  session.lastIntentKind = 'pengadaan';
+  focusCase(session, 'pengadaan-restoran');
+  if (!pen) {
+    pushAssistant(session, L(session.lang, 'Data pengadaan contoh belum terbaca di server demo.', 'Procurement sample data is not loaded on the demo server.'));
+    return;
+  }
+  session.pengadaanViewed = true;
+  const snap = callReadTool(store, pen, 'cek_reputasi_vendor', { vendorName: pen.po.supplier }, session) as unknown as ReputasiVendorSnapshotView;
+  const lang = session.lang;
+  const ratingText = snap.rating === null
+    ? L(lang, 'belum ada rating di snapshot contoh', 'no rating in the sample snapshot')
+    : `${snap.rating.toFixed(1).replace('.', lang === 'id' ? ',' : '.')}/5 (${snap.ratingCount} ${lang === 'id' ? 'ulasan contoh' : 'sample reviews'})`;
+  const lateText = snap.deliveryTotal90d > 0
+    ? L(lang, `${snap.lateDeliveries90d} dari ${snap.deliveryTotal90d} pengiriman`, `${snap.lateDeliveries90d} of ${snap.deliveryTotal90d} deliveries`)
+    : L(lang, 'belum ada catatan pengiriman', 'no delivery records yet');
+  const notes = lang === 'en' ? snap.notesEn : snap.notes;
+  const flags = lang === 'en' ? snap.flagsEn : snap.flags;
+  const recommendation = lang === 'en' ? snap.recommendationEn : snap.recommendation;
+  const flagLines = flags.map((f) => `• ${f}`).join('\n');
+  const noteLines = notes.map((n) => `• ${n}`).join('\n');
+  const statusEn = snap.status === 'Perlu perhatian' ? ' (needs attention)' : snap.status === 'Netral' ? ' (neutral)' : '';
+  const text = L(lang,
+    `Simulasi riset vendor untuk ${snap.vendorName} (snapshot contoh):\n• Status: **${snap.status}**\n• Rating direktori: ${ratingText}\n• 90 hari terakhir: ${lateText} · ${snap.invoiceDiscrepancies90d} laporan selisih faktur\n${flagLines ? `Bendera risiko:\n${flagLines}\n` : ''}${noteLines}\nRekomendasi: ${recommendation}\nYang perlu Anda putuskan: cek ulang bukti terima barang dan harga PO sebelum menekan ACC?`,
+    `Vendor research simulation for ${snap.vendorName} (sample snapshot):\n• Status: **${snap.status}**${statusEn}\n• Directory rating: ${ratingText}\n• Last 90 days: ${lateText} · ${snap.invoiceDiscrepancies90d} invoice discrepancy report(s)\n${flagLines ? `Risk flags:\n${flagLines}\n` : ''}${noteLines}\nRecommendation: ${recommendation}\nWhat you need to decide: recheck delivery proof and PO price before pressing ACC?`);
+  pushAssistant(session, text, [{
+    tool: 'cek_reputasi_vendor',
+    summary: L(lang,
+      `Riset reputasi ${snap.vendorName}: status ${snap.status}; rating direktori ${ratingText}; 90 hari terakhir ${lateText}, ${snap.invoiceDiscrepancies90d} laporan selisih faktur. Snapshot contoh Rp 0, tanpa panggilan API eksternal.`,
+      `Vendor reputation research for ${snap.vendorName}: status ${snap.status}${statusEn}; directory rating ${ratingText}; last 90 days ${lateText}, ${snap.invoiceDiscrepancies90d} invoice discrepancy report(s). Rp 0 sample snapshot, no external API calls.`),
+    detail: snap,
+  }]);
+  if (session.pendingApproval) session.suggestionsManual = false;
+  else chips(session, computeContextualSuggestions(session));
+}
+
 function doPengadaan(session: ChatSession, store: Store): void {
   const pen = pengadaanDataset();
   session.lastIntentKind = 'pengadaan';
@@ -4754,6 +4833,20 @@ export function processChatTurnDeterministic(reg: ChatSessions, store: Store, se
     && !/\b(katalog|catalog|buat\s+menu|penawaran|quote|j-55\d\d|rfq|salon|pesanan|cuti)\b/.test(lower);
   if (fcExplicit || fcScoped) {
     doFoodCostQuery(session, store, text);
+    return session;
+  }
+
+  // Alat riset eksternal pendukung ACC (snapshot deterministik Rp 0):
+  // "Bandingkan harga pasar" dan "Cek reputasi pemasok" mendahului catch-all pengadaan.
+  const hargaPasarIntent = /\b(harga\s+pasar|market\s+price|price\s+benchmark)\b/i.test(text);
+  const reputasiVendorIntent = /\b(reputasi|reputation)\b/i.test(text)
+    && (/\b(pemasok|vendor|supplier)\b/i.test(text) || session.activeContext === 'pengadaan-restoran');
+  if (hargaPasarIntent) {
+    doPengadaanHargaPasar(session, store);
+    return session;
+  }
+  if (reputasiVendorIntent) {
+    doPengadaanReputasi(session, store);
     return session;
   }
 

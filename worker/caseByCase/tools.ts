@@ -14,6 +14,7 @@ import {
   slotLabel,
 } from './checks';
 import type { OrderDbRow, SandboxDB } from './db';
+import { buildHargaPasarSnapshot, buildReputasiVendorSnapshot } from './backOfficeData';
 
 /**
  * Registry tool MCP sandbox. Handler yang sama dipakai oleh:
@@ -69,6 +70,13 @@ function str(args: Record<string, unknown>, key: string): string {
 function num(args: Record<string, unknown>, key: string): number {
   const v = args[key];
   if (typeof v !== 'number' || !Number.isFinite(v)) throw new Error(`Argumen "${key}" wajib berupa angka.`);
+  return v;
+}
+
+function optionalNum(args: Record<string, unknown>, key: string): number | undefined {
+  const v = args[key];
+  if (v === undefined || v === null) return undefined;
+  if (typeof v !== 'number' || !Number.isFinite(v)) throw new Error(`Argumen "${key}" wajib berupa angka bila diisi.`);
   return v;
 }
 
@@ -543,6 +551,36 @@ export const TOOLS: ToolDef[] = [
           h.title.toLowerCase().includes(query),
       );
       return { query, sections };
+    },
+  },
+  {
+    name: 'cek_harga_pasar',
+    description:
+      'Membandingkan harga item dengan snapshot harga pasar deterministik (4 pembanding anonim, tanpa API eksternal). Read-only, simulasi Rp 0.',
+    inputShape: {
+      item: z.string().describe('Nama item/bahan, misalnya "Beras premium 25 kg"'),
+      agreedUnitPrice: z.number().optional().describe('Harga satuan di PO, bila ada'),
+      billedUnitPrice: z.number().optional().describe('Harga satuan di tagihan, bila ada'),
+    },
+    write: false,
+    handler: (_ctx, args) => {
+      const item = str(args, 'item');
+      const agreedUnitPrice = optionalNum(args, 'agreedUnitPrice');
+      const billedUnitPrice = optionalNum(args, 'billedUnitPrice');
+      return buildHargaPasarSnapshot({ item, agreedUnitPrice, billedUnitPrice });
+    },
+  },
+  {
+    name: 'cek_reputasi_vendor',
+    description:
+      'Membaca snapshot reputasi pemasok deterministik: status, rating direktori, catatan keterlambatan dan selisih faktur 90 hari terakhir, serta rekomendasi cek ulang sebelum ACC. Read-only, simulasi Rp 0.',
+    inputShape: {
+      vendorName: z.string().describe('Nama pemasok, misalnya "PT Sumber Pangan"'),
+    },
+    write: false,
+    handler: (_ctx, args) => {
+      const vendorName = str(args, 'vendorName');
+      return buildReputasiVendorSnapshot(vendorName);
     },
   },
   {
