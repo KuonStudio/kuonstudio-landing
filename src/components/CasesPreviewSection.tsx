@@ -22,12 +22,12 @@ const CasesPreviewSection = () => {
   const featured = getFeaturedCases();
 
   return (
-    <section id="kasus" className="scroll-mt-24 border-t border-[#e2e8f0] py-16 md:py-20">
+    <section id="kasus" className="scroll-mt-24 border-t border-[var(--line)] py-14 md:py-[4.5rem]">
       <div className="wrap">
-        <h2 className="max-w-2xl font-display text-2xl font-bold leading-tight text-[#0f172a] md:text-[2rem]">
+        <h2 className="max-w-2xl font-display text-[clamp(1.9rem,3vw,2.55rem)] font-[590] leading-[1.1] tracking-[-0.055em] text-[var(--ink)]">
           {c.title}
         </h2>
-        <p className="mt-3 max-w-2xl text-[17px] leading-relaxed text-[#0f172a]/75">{c.intro}</p>
+        <p className="mt-3 max-w-2xl text-[17px] leading-relaxed text-[var(--muted)]">{c.intro}</p>
 
         <div className="mt-8">
           {featured.map((item) => {
@@ -35,27 +35,27 @@ const CasesPreviewSection = () => {
             return (
               <div
                 key={item.slug}
-                className="group relative grid grid-cols-[2.75rem_1fr_auto] items-baseline gap-x-4 border-t border-[#e2e8f0] py-5 last:border-b sm:gap-x-6"
+                className="group relative grid grid-cols-[2.75rem_1fr_auto] items-baseline gap-x-4 border-t border-[var(--line)] py-5 last:border-b sm:gap-x-6"
               >
-                <span className="font-display text-sm font-semibold text-[#0f766e]">{item.code}</span>
+                <span className="font-display text-sm font-semibold text-[var(--burnt)]">{item.code}</span>
                 <div className="min-w-0">
                   <h3>
                     <Link
                       to={`/kasus/${item.slug}`}
-                      className="font-display text-lg font-semibold text-[#0f172a] transition-colors after:absolute after:inset-0 group-hover:text-[#0f766e]"
+                      className="font-display text-lg font-semibold text-[var(--ink)] transition-colors after:absolute after:inset-0 group-hover:text-[var(--burnt)]"
                     >
                       {copy.title}
                     </Link>
                   </h3>
                   <details className="relative z-10 mt-1.5">
-                    <summary className="cursor-pointer font-display text-xs font-semibold uppercase tracking-wide text-[#0f172a]/65 transition-colors hover:text-[#0f766e]">
+                    <summary className="cursor-pointer font-display text-xs font-semibold uppercase tracking-wide text-[var(--muted)] transition-colors hover:text-[var(--burnt)]">
                       {sectorLabelFor(item.sector, lang)}
                     </summary>
-                    <p className="mt-1.5 max-w-2xl text-[15px] leading-relaxed text-[#0f172a]/70">{copy.subtitle}</p>
+                    <p className="mt-1.5 max-w-2xl text-[15px] leading-relaxed text-[var(--muted)]">{copy.subtitle}</p>
                   </details>
                 </div>
                 <span
-                  className="pointer-events-none self-center font-display text-xl text-[#0f172a]/55 transition-colors group-hover:text-[#0f766e]"
+                  className="pointer-events-none self-center font-display text-xl text-[var(--muted)] transition-colors group-hover:text-[var(--burnt)]"
                   aria-hidden="true"
                 >
                   →
@@ -68,7 +68,7 @@ const CasesPreviewSection = () => {
         <p className="mt-8">
           <Link
             to="/kasus"
-            className="font-display text-base font-semibold text-[#0f172a] transition-colors hover:text-[#0f172a]"
+            className="font-display text-base font-semibold text-[var(--ink)] transition-colors hover:text-[var(--ink)]"
           >
             {c.seeAll}
           </Link>

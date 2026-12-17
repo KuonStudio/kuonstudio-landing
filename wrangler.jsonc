@@ -4,7 +4,8 @@
   "compatibility_date": "2026-01-02",
   "compatibility_flags": ["nodejs_compat"],
   "vars": {
-    "KUON_API_URL": "https://8000-agrf7boclmb6e466vzvitqgksq.instabox.tech"
+    "KUON_API_URL": "https://8000-agrf7boclmb6e466vzvitqgksq.instabox.tech",
+    "SELISIK_INBOUND_URL": "https://selisik.kuonstudio.com/api/inbound/lead"
   },
   "durable_objects": {
     "bindings": [

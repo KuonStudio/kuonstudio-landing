@@ -22,12 +22,12 @@ const COPY = {
 const ProdukSection = () => {
   const c = useCopy(COPY);
   return (
-    <section id="produk" className="scroll-mt-24 border-t border-[#e2e8f0] py-16 md:py-20">
+    <section id="produk" className="scroll-mt-24 border-t border-[var(--line)] py-14 md:py-[4.5rem]">
       <div className="wrap">
-        <h2 className="max-w-2xl font-display text-2xl font-bold leading-tight text-[#0f172a] md:text-[2rem]">
+        <h2 className="max-w-2xl font-display text-[clamp(1.9rem,3vw,2.55rem)] font-[590] leading-[1.1] tracking-[-0.055em] text-[var(--ink)]">
           {c.title}
         </h2>
-        <p className="mt-3 max-w-2xl text-[17px] leading-relaxed text-[#0f172a]/75">{c.lead}</p>
+        <p className="mt-3 max-w-2xl text-[17px] leading-relaxed text-[var(--muted)]">{c.lead}</p>
 
         <div id="demo" className="mt-8 scroll-mt-24">
           <KuonHeroChat />
@@ -38,13 +38,13 @@ const ProdukSection = () => {
             href="https://selisik.kuonstudio.com"
             target="_blank"
             rel="noopener noreferrer"
-            className="group grid grid-cols-[1fr_auto] items-baseline gap-x-4 gap-y-1 border-t border-b border-[#e2e8f0] py-5 sm:grid-cols-[220px_1fr_auto] sm:gap-x-6"
+            className="group grid grid-cols-[1fr_auto] items-baseline gap-x-4 gap-y-1 border-t border-b border-[var(--line)] py-5 sm:grid-cols-[220px_1fr_auto] sm:gap-x-6"
           >
-            <span className="font-display text-lg font-semibold text-[#0f172a] transition-colors group-hover:text-[#0f766e]">
+            <span className="font-display text-lg font-semibold text-[var(--ink)] transition-colors group-hover:text-[var(--burnt)]">
               {c.selisikName}
             </span>
-            <span className="col-span-2 text-[15px] text-[#0f172a]/70 sm:col-span-1">{c.selisikDesc}</span>
-            <span className="font-display text-[#0f172a]/65 transition-colors group-hover:text-[#0f766e]" aria-hidden="true">
+            <span className="col-span-2 text-[15px] text-[var(--muted)] sm:col-span-1">{c.selisikDesc}</span>
+            <span className="font-display text-[var(--muted)] transition-colors group-hover:text-[var(--burnt)]" aria-hidden="true">
               ↗
             </span>
           </a>

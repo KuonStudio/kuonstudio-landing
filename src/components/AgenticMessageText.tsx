@@ -36,7 +36,7 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
     const tok = match[0];
     if (tok.startsWith("**")) {
       parts.push(
-        <strong key={`${keyPrefix}-b-${key++}`} className="font-semibold text-[#0f172a]">
+        <strong key={`${keyPrefix}-b-${key++}`} className="font-semibold text-[var(--ink)]">
           {tok.slice(2, -2)}
         </strong>
       );
@@ -44,7 +44,7 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
       parts.push(
         <code
           key={`${keyPrefix}-c-${key++}`}
-          className="rounded border border-[#e2e8f0] bg-[#f8fafc] px-1 py-0.5 font-mono text-[15px] text-[#0f172a]"
+          className="rounded border border-[var(--line)] bg-[var(--paper)] px-1 py-0.5 font-mono text-[15px] text-[var(--ink)]"
         >
           {tok.slice(1, -1)}
         </code>
@@ -161,7 +161,7 @@ function renderBlock(block: Block, index: number, showCursor: boolean): ReactNod
   const keyPrefix = `block-${index}`;
   const cursor = showCursor ? (
     <span
-      className="ml-0.5 inline-block h-[1em] w-[2px] align-[-0.15em] animate-pulse bg-[#0f766e]"
+      className="ml-0.5 inline-block h-[1em] w-[2px] align-[-0.15em] animate-pulse bg-[var(--ink)]"
       aria-hidden="true"
     />
   ) : null;
@@ -171,10 +171,10 @@ function renderBlock(block: Block, index: number, showCursor: boolean): ReactNod
       return (
         <div
           key={keyPrefix}
-          className="my-2 overflow-hidden rounded-xl border border-[#e2e8f0] bg-[#0f172a] text-[#f8fafc]"
+          className="my-2 overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--ink)] text-[var(--card)]"
         >
           {block.lang && (
-            <div className="border-b border-[#f8fafc]/15 px-3 py-1 font-display text-sm uppercase tracking-wide text-[#f8fafc]/90">
+            <div className="border-b border-white/15 px-3 py-1 font-display text-sm uppercase tracking-wide text-white/90">
               {block.lang}
             </div>
           )}
@@ -188,7 +188,7 @@ function renderBlock(block: Block, index: number, showCursor: boolean): ReactNod
       );
     case "heading":
       return (
-        <p key={keyPrefix} className="my-1.5 font-semibold text-[#0f172a]">
+        <p key={keyPrefix} className="my-1.5 font-semibold text-[var(--ink)]">
           {renderInline(block.text, `${keyPrefix}-h`)}
           {cursor}
         </p>
@@ -233,7 +233,7 @@ function renderBlock(block: Block, index: number, showCursor: boolean): ReactNod
 export function AgenticMessageText({ text, streaming = false, className }: AgenticMessageTextProps) {
   const blocks = parseBlocks(text);
   const wrapperClassName = [
-    "break-words text-[15px] leading-relaxed text-[#0f172a] [@media(max-height:700px)]:text-[15px] [@media(max-height:700px)]:leading-snug [&>*:first-child]:mt-0 [&>*:last-child]:mb-0",
+    "break-words text-[15px] leading-relaxed text-[var(--ink)] [@media(max-height:700px)]:text-[15px] [@media(max-height:700px)]:leading-snug [&>*:first-child]:mt-0 [&>*:last-child]:mb-0",
     className,
   ]
     .filter(Boolean)
@@ -246,7 +246,7 @@ export function AgenticMessageText({ text, streaming = false, className }: Agent
       )}
       {streaming && blocks.length === 0 ? (
         <span
-          className="ml-0.5 inline-block h-[1em] w-[2px] align-[-0.15em] animate-pulse bg-[#0f766e]"
+          className="ml-0.5 inline-block h-[1em] w-[2px] align-[-0.15em] animate-pulse bg-[var(--ink)]"
           aria-hidden="true"
         />
       ) : null}

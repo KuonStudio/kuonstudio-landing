@@ -421,12 +421,12 @@ const KuonHeroChat = () => {
   const placeholder = mode === 'business' ? c.placeholderBusiness : c.placeholderGeneral;
   const statusMeta =
     status === 'online'
-      ? { dot: 'bg-[#10b981] animate-pulse-dot', text: c.live }
+      ? { dot: 'bg-[var(--success)] animate-pulse-dot', text: c.live }
       : status === 'busy'
-        ? { dot: 'bg-[#0284c7] animate-pulse-dot', text: c.busy }
+        ? { dot: 'bg-[var(--hot)] animate-pulse-dot', text: c.busy }
         : status === 'standby'
-          ? { dot: 'bg-amber-500', text: c.waking }
-          : { dot: 'bg-[#cbd5e1]', text: c.connecting };
+          ? { dot: 'bg-[var(--hot)]', text: c.waking }
+          : { dot: 'bg-[var(--soft)]', text: c.connecting };
   const lastAssistant = [...messages].reverse().find((m) => m.role === 'assistant');
   const waiting = isStreaming && Boolean(lastAssistant?.streaming) && !lastAssistant?.content.trim();
 
@@ -435,20 +435,20 @@ const KuonHeroChat = () => {
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className={`relative w-full max-w-2xl mx-auto rounded-2xl border bg-white shadow-[0_8px_32px_rgba(15,23,42,0.06)] text-left transition-colors ${
-        isDragging ? 'border-[#0f766e] ring-2 ring-[#0f766e]/20' : 'border-[#e2e8f0]'
+      className={`relative w-full max-w-2xl mx-auto rounded-[1.32rem] border bg-[var(--card)] shadow-[0_8px_32px_rgba(33, 22, 9,0.06)] text-left transition-colors ${
+        isDragging ? 'border-[var(--burnt)] ring-2 ring-[var(--burnt)]' : 'border-[var(--line)]'
       }`}
     >
       {isDragging && (
-        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-2xl border-2 border-dashed border-[#0f766e] bg-[#f8fafc]/92">
-          <div className="inline-flex items-center gap-2 rounded-full bg-[#0f766e] px-4 py-2 font-display text-xs font-semibold text-white shadow-sm">
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-[1.32rem] border-2 border-dashed border-[var(--burnt)] bg-white/92">
+          <div className="inline-flex items-center gap-2 rounded-full bg-[var(--ink)] px-4 py-2 font-display text-xs font-semibold text-[var(--card)] shadow-sm">
             <Paperclip className="h-3.5 w-3.5" aria-hidden="true" />
             {c.dropHint}
           </div>
         </div>
       )}
       <div className="flex items-center justify-between gap-3 px-4 pt-3.5">
-        <span role="status" className="inline-flex items-center gap-2 font-display text-xs font-medium text-[#0f172a]/65">
+        <span role="status" className="inline-flex items-center gap-2 font-display text-xs font-medium text-[var(--muted)]">
           <span className={`h-2 w-2 rounded-full ${statusMeta.dot}`} aria-hidden="true" />
           {statusMeta.text}
         </span>
@@ -456,7 +456,7 @@ const KuonHeroChat = () => {
           <button
             type="button"
             onClick={reset}
-            className="font-display text-xs font-medium text-[#0f172a]/55 transition-colors hover:text-[#0f172a]"
+            className="font-display text-xs font-medium text-[var(--muted)] transition-colors hover:text-[var(--ink)]"
           >
             {c.reset}
           </button>
@@ -475,10 +475,10 @@ const KuonHeroChat = () => {
           {messages.map((msg) =>
             msg.role === 'user' ? (
               <div key={msg.id} className="flex justify-end">
-                <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-[#0f172a] px-4 py-2.5 text-[15px] leading-relaxed text-[#f8fafc] whitespace-pre-wrap break-words">
+                <div className="max-w-[85%] rounded-[1.32rem] rounded-br-sm bg-[var(--ink)] px-4 py-2.5 text-[15px] leading-relaxed text-[var(--card)] whitespace-pre-wrap break-words">
                   {msg.attachmentName && (
-                    <div className="mb-1.5 inline-flex max-w-full items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 font-mono text-xs text-[#f8fafc]">
-                      <FileText className="h-3.5 w-3.5 shrink-0 text-[#10b981]" aria-hidden="true" />
+                    <div className="mb-1.5 inline-flex max-w-full items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 font-mono text-xs text-[var(--card)]">
+                      <FileText className="h-3.5 w-3.5 shrink-0 text-[var(--success)]" aria-hidden="true" />
                       <span className="truncate">{msg.attachmentName}</span>
                     </div>
                   )}
@@ -488,14 +488,14 @@ const KuonHeroChat = () => {
             ) : (
               <div key={msg.id} className="max-w-[94%]">
                 {msg.errorCode ? (
-                  <div className="rounded-xl border border-[#0d9488]/50 bg-[#0d9488]/10 px-4 py-3 text-[15px] text-[#0f172a]">
+                  <div className="rounded-xl border border-[var(--deep)] bg-[var(--tint)] px-4 py-3 text-[15px] text-[var(--ink)]">
                     {msg.content}
                     {lastPayload && (
                       <div className="mt-2.5">
                         <button
                           type="button"
                           onClick={() => sendMessage(lastPayload.display, { isRetry: true, retryPayload: lastPayload })}
-                          className="inline-flex items-center gap-1.5 rounded-full bg-[#0f172a] px-3 py-1.5 font-display text-xs font-semibold text-[#f8fafc] hover:bg-[#0f766e]"
+                          className="inline-flex items-center gap-1.5 rounded-full bg-[var(--ink)] px-3 py-1.5 font-display text-xs font-semibold text-[var(--card)] hover:bg-[var(--ink-hover)]"
                         >
                           <RefreshCw className="h-3 w-3" aria-hidden="true" />
                           {c.retry}
@@ -504,22 +504,22 @@ const KuonHeroChat = () => {
                     )}
                   </div>
                 ) : waiting && msg.id === lastAssistant?.id ? (
-                  <p className="flex items-center gap-2 text-[15px] text-[#0f172a]/60" aria-live="polite">
-                    <span className="h-2 w-2 rounded-full bg-[#10b981] animate-pulse-dot" aria-hidden="true" />
+                  <p className="flex items-center gap-2 text-[15px] text-[var(--muted)]" aria-live="polite">
+                    <span className="h-2 w-2 rounded-full bg-[var(--success)] animate-pulse-dot" aria-hidden="true" />
                     {c.waiting}
                   </p>
                 ) : (
-                  <div className="text-[15px] leading-relaxed text-[#0f172a] break-words whitespace-pre-wrap">
+                  <div className="text-[15px] leading-relaxed text-[var(--ink)] break-words whitespace-pre-wrap">
                     {msg.content ? renderFormattedContent(msg.content) : null}
                     {msg.streaming && (
-                      <span className="ml-1 inline-block h-3.5 w-1.5 animate-pulse bg-[#10b981] align-middle" aria-hidden="true" />
+                      <span className="ml-1 inline-block h-3.5 w-1.5 animate-pulse bg-[var(--success)] align-middle" aria-hidden="true" />
                     )}
                   </div>
                 )}
                 {msg.notes && <NotesDisclosure label={c.notesLabel} notes={msg.notes} />}
                 {msg.sources && msg.sources.length > 0 && (
-                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-[#e2e8f0] pt-2.5">
-                    <span className="font-display text-[11px] font-semibold uppercase tracking-wide text-[#0f172a]/55">
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-[var(--line)] pt-2.5">
+                    <span className="font-display text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
                       {c.sourcesLabel}
                     </span>
                     {msg.sources.map((src, idx) =>
@@ -529,7 +529,7 @@ const KuonHeroChat = () => {
                           href={src.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex max-w-full items-center gap-1 rounded-full border border-[#e2e8f0] bg-[#f8fafc] px-2.5 py-1 font-display text-xs font-medium text-[#047857] transition-colors hover:border-[#10b981] hover:text-[#0f766e]"
+                          className="inline-flex max-w-full items-center gap-1 rounded-full border border-[var(--line)] bg-[var(--paper)] px-2.5 py-1 font-display text-xs font-medium text-[var(--success)] transition-colors hover:border-[var(--success)] hover:text-[var(--burnt)]"
                         >
                           <span className="font-mono font-semibold shrink-0">[{idx + 1}]</span>
                           <span className="truncate">{src.title}</span>
@@ -538,7 +538,7 @@ const KuonHeroChat = () => {
                       ) : (
                         <span
                           key={`${src.title}-${idx}`}
-                          className="inline-flex max-w-full items-center gap-1 rounded-full border border-[#e2e8f0] bg-[#f8fafc] px-2.5 py-1 font-display text-xs font-medium text-[#0f172a]/70"
+                          className="inline-flex max-w-full items-center gap-1 rounded-full border border-[var(--line)] bg-[var(--paper)] px-2.5 py-1 font-display text-xs font-medium text-[var(--muted)]"
                         >
                           <span className="font-mono font-semibold shrink-0">[{idx + 1}]</span>
                           <span className="truncate">{src.title}</span>
@@ -571,18 +571,18 @@ const KuonHeroChat = () => {
         />
 
         {attachedFile && (
-          <div className="mb-2.5 flex items-center justify-between gap-2 rounded-xl border border-[#0f766e]/30 bg-[#f0fdfa] px-3 py-2 text-xs text-[#0f172a]">
+          <div className="mb-2.5 flex items-center justify-between gap-2 rounded-xl border border-[var(--deep)] bg-[var(--tint)] px-3 py-2 text-xs text-[var(--ink)]">
             <div className="flex items-center gap-2 min-w-0">
-              <FileText className="h-4 w-4 shrink-0 text-[#0f766e]" aria-hidden="true" />
+              <FileText className="h-4 w-4 shrink-0 text-[var(--burnt)]" aria-hidden="true" />
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="truncate font-mono font-semibold text-[#0f172a]">{attachedFile.name}</span>
-                  <span className="shrink-0 font-mono text-[11px] text-[#0f172a]/55">
+                  <span className="truncate font-mono font-semibold text-[var(--ink)]">{attachedFile.name}</span>
+                  <span className="shrink-0 font-mono text-[11px] text-[var(--muted)]">
                     {formatFileSize(attachedFile.sizeBytes)} · {attachedFile.lineCount} {c.linesUnit}
                   </span>
                 </div>
                 {attachedFile.truncated && (
-                  <p className="mt-0.5 text-[11px] text-[#0f766e]">{c.fileTruncated}</p>
+                  <p className="mt-0.5 text-[11px] text-[var(--burnt)]">{c.fileTruncated}</p>
                 )}
               </div>
             </div>
@@ -594,7 +594,7 @@ const KuonHeroChat = () => {
               }}
               aria-label={c.removeFile}
               title={c.removeFile}
-              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[#0f172a]/60 transition-colors hover:bg-[#0f172a]/10 hover:text-[#0f172a]"
+              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[var(--muted)] transition-colors hover:bg-[var(--soft)] hover:text-[var(--ink)]"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -604,14 +604,14 @@ const KuonHeroChat = () => {
         {fileError && (
           <div
             role="alert"
-            className="mb-2.5 flex items-center justify-between gap-2 rounded-xl border border-amber-500/40 bg-amber-50 px-3 py-2 text-xs text-[#0f172a]"
+            className="mb-2.5 flex items-center justify-between gap-2 rounded-xl border border-[var(--warn)] bg-[var(--warn-soft)] px-3 py-2 text-xs text-[var(--ink)]"
           >
             <span>{fileError}</span>
             <button
               type="button"
               onClick={() => setFileError(null)}
               aria-label={c.removeFile}
-              className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[#0f172a]/60 hover:bg-[#0f172a]/10"
+              className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[var(--muted)] hover:bg-[var(--soft)]"
             >
               <X className="h-3 w-3" aria-hidden="true" />
             </button>
@@ -632,11 +632,11 @@ const KuonHeroChat = () => {
           }}
           placeholder={placeholder}
           aria-label="Kuon 1"
-          className="w-full resize-none bg-transparent text-[15px] leading-relaxed text-[#0f172a] outline-none placeholder:text-[#cbd5e1]"
+          className="w-full resize-none bg-transparent text-[15px] leading-relaxed text-[var(--ink)] outline-none placeholder:text-[var(--muted)]"
         />
         <div className="mt-2 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <div className="inline-flex rounded-full border border-[#e2e8f0] bg-[#f8fafc] p-0.5 font-display text-xs font-medium">
+            <div className="modes inline-flex font-display text-xs">
               {(['general', 'business'] as const).map((m) => (
                 <button
                   key={m}
@@ -654,9 +654,7 @@ const KuonHeroChat = () => {
                     setAttachedFile(null);
                     setFileError(null);
                   }}
-                  className={`rounded-full px-3 py-1.5 transition-colors disabled:opacity-50 ${
-                    mode === m ? 'bg-[#0f172a] text-[#f8fafc]' : 'text-[#0f172a]/70 hover:text-[#0f172a]'
-                  }`}
+                  className="px-3 py-1.5 disabled:opacity-50"
                 >
                   {m === 'general' ? c.general : c.business}
                 </button>
@@ -669,7 +667,7 @@ const KuonHeroChat = () => {
               onClick={() => fileInputRef.current?.click()}
               title={c.attachFile}
               aria-label={c.attachFile}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#e2e8f0] bg-[#f8fafc] px-3 py-1.5 font-display text-xs font-medium text-[#0f172a]/75 transition-colors hover:border-[#0f766e] hover:text-[#0f766e] disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--paper)] px-3 py-1.5 font-display text-xs font-medium text-[var(--muted)] transition-colors hover:border-[var(--burnt)] hover:text-[var(--burnt)] disabled:opacity-40"
             >
               <Paperclip className="h-3.5 w-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">{isParsingFile ? c.parsingFile : c.attachLabel}</span>
@@ -682,7 +680,7 @@ const KuonHeroChat = () => {
               onClick={stop}
               aria-label={c.stop}
               title={c.stop}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0d9488] text-white transition-colors hover:bg-[#0f172a]"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--hot)] text-[var(--ink)] transition-colors hover:bg-[var(--ink)] hover:text-[var(--card)]"
             >
               <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
             </button>
@@ -692,7 +690,7 @@ const KuonHeroChat = () => {
               disabled={!input.trim() && !attachedFile}
               aria-label={c.send}
               title={c.send}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0f172a] text-[#f8fafc] transition-colors hover:bg-[#0f766e] disabled:opacity-35"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--ink)] text-[var(--card)] transition-colors hover:bg-[var(--ink-hover)] disabled:opacity-35"
             >
               <ArrowUp className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -701,14 +699,14 @@ const KuonHeroChat = () => {
       </form>
 
       {messages.length === 0 && (
-        <div className="flex flex-wrap gap-2 border-t border-[#e2e8f0] px-4 py-3">
+        <div className="flex flex-wrap gap-2 border-t border-[var(--line)] px-4 py-3">
           {presets.map((preset) => (
             <button
               key={preset.label}
               type="button"
               disabled={isStreaming}
               onClick={() => sendMessage(preset.prompt, { fileOverride: null })}
-              className="rounded-full border border-[#e2e8f0] bg-white px-3.5 py-1.5 font-display text-xs font-medium text-[#0f172a]/80 transition-colors hover:border-[#0f172a] hover:text-[#0f172a] disabled:opacity-50"
+              className="rounded-full border border-[var(--line)] bg-[var(--card)] px-3.5 py-1.5 font-display text-xs font-medium text-[var(--muted)] transition-colors hover:border-[var(--ink)] hover:text-[var(--ink)] disabled:opacity-50"
             >
               {preset.label}
             </button>

@@ -11,7 +11,7 @@ function renderInlineTokens(text: string, keyPrefix: string): Array<string | JSX
     const tok = match[0];
     if (tok.startsWith("**") && tok.endsWith("**")) {
       parts.push(
-        <strong key={`${keyPrefix}-b-${key++}`} className="font-semibold text-[#0f172a]">
+        <strong key={`${keyPrefix}-b-${key++}`} className="font-semibold text-[var(--ink)]">
           {tok.slice(2, -2)}
         </strong>
       );
@@ -19,7 +19,7 @@ function renderInlineTokens(text: string, keyPrefix: string): Array<string | JSX
       parts.push(
         <code
           key={`${keyPrefix}-c-${key++}`}
-          className="rounded bg-[#f8fafc] border border-[#e2e8f0] px-1.5 py-0.5 font-mono text-[13px] text-[#0f172a]"
+          className="rounded bg-[var(--paper)] border border-[var(--line)] px-1.5 py-0.5 font-mono text-[13px] text-[var(--ink)]"
         >
           {tok.slice(1, -1)}
         </code>
@@ -48,7 +48,7 @@ function renderTextLines(text: string, keyPrefix: string): Array<string | JSX.El
       out.push(
         <span
           key={`${keyPrefix}-h-${i}`}
-          className="mt-2 mb-1 block font-display text-[15px] font-semibold text-[#0f172a]"
+          className="mt-2 mb-1 block font-display text-[15px] font-semibold text-[var(--ink)]"
         >
           {renderInlineTokens(heading[2], `${keyPrefix}-hi-${i}`)}
         </span>
@@ -76,9 +76,9 @@ export function renderFormattedContent(text: string): Array<string | JSX.Element
     const langTag = match[1]?.trim();
     const codeBody = match[2].replace(/\n$/, "");
     blocks.push(
-      <div key={`code-${idx++}`} className="my-2 overflow-hidden rounded-xl border border-[#e2e8f0] bg-[#0f172a] text-[#f8fafc]">
+      <div key={`code-${idx++}`} className="my-2 overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--ink)] text-[var(--card)]">
         {langTag && (
-          <div className="border-b border-[#f8fafc]/15 px-3 py-1 font-display text-[11px] uppercase tracking-wide text-[#f8fafc]/65">
+          <div className="border-b border-white/15 px-3 py-1 font-display text-[11px] uppercase tracking-wide text-white/65">
             {langTag}
           </div>
         )}

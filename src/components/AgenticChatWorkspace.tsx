@@ -612,27 +612,27 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
     if (!pa) return null;
     const copied = copiedKey === pa.id;
     return (
-      <section aria-labelledby="pending-approval-title" className="scroll-mt-2 min-w-0 rounded-2xl border-2 border-[#d97706] bg-white p-3.5 shadow-[0_8px_24px_rgba(217,119,6,0.10)] sm:p-4" data-testid="pending-approval-card">
-        <h3 id="pending-approval-title" className="break-words text-base font-bold text-[#0f172a]">{pa.title}</h3>
-        <pre className="mt-2 max-h-56 max-w-full overflow-y-auto whitespace-pre-wrap break-words rounded-xl bg-[#fbfaf7] px-3 py-2.5 font-sans text-[15px] leading-relaxed text-[#0f172a]" data-testid="pending-approval-text">{pa.text}</pre>
+      <section aria-labelledby="pending-approval-title" className="scroll-mt-2 min-w-0 rounded-[1.32rem] border-2 border-[var(--warn)] bg-[var(--card)] p-3.5 shadow-[0_8px_24px_rgba(33,22,9,0.10)] sm:p-4" data-testid="pending-approval-card">
+        <h3 id="pending-approval-title" className="break-words text-base font-bold text-[var(--ink)]">{pa.title}</h3>
+        <pre className="mt-2 max-h-56 max-w-full overflow-y-auto whitespace-pre-wrap break-words rounded-xl bg-[var(--soft)] px-3 py-2.5 font-sans text-[15px] leading-relaxed text-[var(--ink)]" data-testid="pending-approval-text">{pa.text}</pre>
         {(pa.scenarioId === 'purchase-request' || pa.scenarioId === 'goods-receipt' || pa.scenarioId === 'production-order' || pa.scenarioId === 'sales-pos' || pa.scenarioId === 'budget-control' || pa.scenarioId === 'fixed-assets') && (
-          <p className="mt-2 text-sm font-bold text-amber-900" data-testid="pending-erp-guardrail">
+          <p className="mt-2 text-sm font-bold text-[var(--warn)]" data-testid="pending-erp-guardrail">
             {lang === 'id' ? 'Tidak ada data ERP yang berubah sebelum Anda setuju.' : 'No ERP data changes before you approve.'}
           </p>
         )}
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
           <button type="button" data-testid="pending-approve-button" onClick={() => onDecideApproval('approve')} disabled={busy}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#b45309] px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#92400e] disabled:cursor-not-allowed disabled:opacity-50">
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--deep)] px-5 py-2.5 text-sm font-bold text-[var(--card)] transition-colors hover:bg-[var(--burnt)] disabled:cursor-not-allowed disabled:opacity-50">
             {busy ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Check size={16} aria-hidden="true" />}
             {pa.approveLabel}
           </button>
           <button type="button" data-testid="pending-copy-button" onClick={() => void copyText(pa.text, pa.id)} disabled={busy}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#0f766e] bg-white px-4 py-2.5 text-sm font-bold text-[#0f766e] transition-colors hover:bg-teal-50 disabled:opacity-50">
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[var(--burnt)] bg-[var(--card)] px-4 py-2.5 text-sm font-bold text-[var(--burnt)] transition-colors hover:bg-[var(--tint)] disabled:opacity-50">
             {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
             {copied ? (lang === 'id' ? 'Tersalin' : 'Copied') : (lang === 'id' ? 'Salin teks' : 'Copy text')}
           </button>
           <button type="button" data-testid="pending-reject-button" onClick={() => onDecideApproval('reject')} disabled={busy}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3 py-2.5 text-sm font-bold text-[#0f172a]/80 transition-colors hover:text-red-700 disabled:opacity-50">
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3 py-2.5 text-sm font-bold text-[var(--muted)] transition-colors hover:text-[var(--danger)] disabled:opacity-50">
             <X size={15} aria-hidden="true" /> {lang === 'id' ? 'Jangan dipakai' : 'Do not use'}
           </button>
         </div>
@@ -692,7 +692,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
     if (msg.role === 'user') {
       return (
         <div key={msg.id} className="flex justify-end">
-          <p className="min-w-0 max-w-[86%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-[#0f766e] px-3.5 py-2.5 text-[15px] leading-relaxed text-white shadow-sm [@media(max-height:700px)]:py-2 [@media(max-height:700px)]:text-[15px] [@media(max-height:700px)]:leading-snug">
+          <p className="min-w-0 max-w-[86%] whitespace-pre-wrap break-words rounded-[1.32rem] rounded-br-md bg-[var(--ink)] px-3.5 py-2.5 text-[15px] leading-relaxed text-[var(--card)] shadow-sm [@media(max-height:700px)]:py-2 [@media(max-height:700px)]:text-[15px] [@media(max-height:700px)]:leading-snug">
             {msg.text}
           </p>
         </div>
@@ -706,28 +706,28 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
       : msg.text;
     return (
       <div key={msg.id} className="flex items-start gap-2.5">
-        <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0f766e] text-white" aria-hidden="true">
+        <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--ink)] text-[var(--card)]" aria-hidden="true">
           <Bot size={16} />
         </span>
-        <div className="min-w-0 max-w-[92%] flex-1 rounded-2xl rounded-tl-md border border-[#e7e2d9] bg-white px-3.5 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.05)]">
+        <div className="min-w-0 max-w-[92%] flex-1 rounded-[1.32rem] rounded-tl-md border border-[var(--line)] bg-[var(--card)] px-3.5 py-3 shadow-[0_1px_2px_rgba(33, 22, 9,0.05)]">
           <AgenticMessageText text={displayText} />
           {msg.trace && msg.trace.length > 0 && (
-            <details className="mt-2.5 border-t border-[#eef2f7] pt-2">
-              <summary className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 py-1 text-sm font-bold text-[#0f766e]">
+            <details className="mt-2.5 border-t border-[var(--line)] pt-2">
+              <summary className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 py-1 text-sm font-bold text-[var(--burnt)]">
                 <ChevronDown size={13} aria-hidden="true" /> {c.traceTitle(msg.trace.length)}
               </summary>
               <ul className="mt-2 space-y-2">
                 {msg.trace.map((step, i) => (
                   <li key={i} className="min-w-0">
-                    <p className="break-words text-sm leading-relaxed text-[#0f172a]/80">
-                      <code className="hidden break-all rounded bg-[#0f172a] px-1.5 py-0.5 font-mono text-sm font-bold text-white">{step.tool}</code>{' '}
+                    <p className="break-words text-sm leading-relaxed text-[var(--muted)]">
+                      <code className="hidden break-all rounded bg-[var(--ink)] px-1.5 py-0.5 font-mono text-sm font-bold text-[var(--card)]">{step.tool}</code>{' '}
                       {step.summary}
                     </p>
                     {step.sql && (
-                      <pre className="hidden mt-1 max-h-36 max-w-full overflow-x-auto overflow-y-auto whitespace-pre rounded-lg bg-slate-100 p-2 font-mono text-sm leading-relaxed text-[#0f172a]/80" data-testid="chat-trace-sql">{step.sql}</pre>
+                      <pre className="hidden mt-1 max-h-36 max-w-full overflow-x-auto overflow-y-auto whitespace-pre rounded-lg bg-[var(--soft)] p-2 font-mono text-sm leading-relaxed text-[var(--muted)]" data-testid="chat-trace-sql">{step.sql}</pre>
                     )}
                     {step.detail !== undefined && (
-                      <pre className="hidden mt-1 max-h-36 max-w-full overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-2 font-mono text-sm leading-relaxed text-[#0f172a]/80">
+                      <pre className="hidden mt-1 max-h-36 max-w-full overflow-auto whitespace-pre-wrap break-words rounded-lg bg-[var(--soft)] p-2 font-mono text-sm leading-relaxed text-[var(--muted)]">
                         {JSON.stringify(step.detail, null, 2)}
                       </pre>
                     )}
@@ -741,21 +741,21 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
     );
   };
 
-  const fieldCls = 'mt-1 min-h-[44px] w-full min-w-0 max-w-full rounded-xl border border-[#d8dee9] bg-white px-3 py-2.5 text-base text-[#0f172a] placeholder:text-[#64748b] sm:text-sm';
-  const labelCls = 'block text-sm font-bold text-[#0f172a]/80';
+  const fieldCls = 'mt-1 min-h-[44px] w-full min-w-0 max-w-full rounded-xl border border-[var(--line)] bg-[var(--card)] px-3 py-2.5 text-base text-[var(--ink)] placeholder:text-[var(--muted)] sm:text-sm';
+  const labelCls = 'block text-sm font-bold text-[var(--muted)]';
 
   const renderDraftCard = () => {
     if (!draft || draft.status === 'collecting' && !draft.duplicateOf && state?.ok !== false) return null;
     return (
-      <section ref={draftCardRef} aria-labelledby="draf-menu-title" className="scroll-mt-2 min-w-0 rounded-2xl border-2 border-[#0f766e] bg-white p-3.5 shadow-[0_8px_24px_rgba(15,118,110,0.12)] sm:p-4" data-testid="draft-card">
+      <section ref={draftCardRef} aria-labelledby="draf-menu-title" className="scroll-mt-2 min-w-0 rounded-[1.32rem] border-2 border-[var(--burnt)] bg-[var(--card)] p-3.5 shadow-[0_8px_24px_rgba(33, 22, 9,0.12)] sm:p-4" data-testid="draft-card">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 id="draf-menu-title" className="text-base font-bold text-[#0f172a]">{c.draftTitle}</h3>
-          <span className={`rounded-full px-2.5 py-1 text-sm font-bold ${draft.status === 'ready' ? 'bg-teal-100 text-[#0f766e]' : 'bg-amber-100 text-amber-900'}`}>
+          <h3 id="draf-menu-title" className="text-base font-bold text-[var(--ink)]">{c.draftTitle}</h3>
+          <span className={`rounded-full px-2.5 py-1 text-sm font-bold ${draft.status === 'ready' ? 'bg-[var(--tint)] text-[var(--burnt)]' : 'bg-[var(--warn-soft)] text-[var(--warn)]'}`}>
             {draft.status === 'ready' ? c.draftReady : c.draftCollecting}
           </span>
         </div>
         {draft.duplicateOf && (
-          <p role="alert" className="mt-2.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+          <p role="alert" className="mt-2.5 rounded-xl border border-[var(--hot)] bg-[var(--warn-soft)] px-3 py-2 text-sm text-[var(--warn)]">
             {c.duplicateWarn(`“${draft.duplicateOf.nama}” — ${formatRupiah(draft.duplicateOf.harga)}`)}
           </p>
         )}
@@ -777,7 +777,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
           </div>
         </div>
         <details className="mt-3">
-          <summary className="inline-flex min-h-[44px] cursor-pointer items-center break-words text-[15px] font-semibold text-[#0f766e]">
+          <summary className="inline-flex min-h-[44px] cursor-pointer items-center break-words text-[15px] font-semibold text-[var(--burnt)]">
             {draftForm.kategori} · {draftForm.satuan} · {lang === 'id' ? 'Edit detail' : 'Edit details'}
           </summary>
           <div className="mt-2 grid grid-cols-2 gap-2">
@@ -804,11 +804,11 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
           </div>
           </div>
         {draft.checks.length > 0 && (
-          <div className="mt-3 rounded-xl bg-[#f4f1ea] px-3 py-2.5">
-            <p className="text-sm font-bold uppercase tracking-wide text-[#0f172a]/80">{c.checksTitle}</p>
+          <div className="mt-3 rounded-xl bg-[var(--soft)] px-3 py-2.5">
+            <p className="text-sm font-bold uppercase tracking-wide text-[var(--muted)]">{c.checksTitle}</p>
             <ul className="mt-1.5 space-y-1">
               {draft.checks.map((chk, i) => (
-                <li key={i} className="flex items-start gap-1.5 text-[15px] leading-relaxed text-[#0f172a]/80">
+                <li key={i} className="flex items-start gap-1.5 text-[15px] leading-relaxed text-[var(--muted)]">
                   <span className="break-words">{chk}</span>
                 </li>
               ))}
@@ -818,18 +818,18 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
         </details>
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
           <button type="button" data-testid="save-draft-button" onClick={onSaveDraft} disabled={busy}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#0f766e] px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#115e59] disabled:cursor-not-allowed disabled:opacity-50">
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--ink)] px-5 py-2.5 text-sm font-bold text-[var(--card)] transition-colors hover:bg-[var(--ink-hover)] disabled:cursor-not-allowed disabled:opacity-50">
             {busy ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Check size={16} aria-hidden="true" />}
             {busy ? c.saving : c.saveDraft}
           </button>
           {draft.status !== 'ready' && (
             <button type="button" data-testid="revise-draft-button" onClick={onReviseDraft} disabled={busy}
-              className="inline-flex min-h-[44px] items-center rounded-full border border-[#0f766e] bg-white px-4 py-2.5 text-sm font-bold text-[#0f766e] transition-colors hover:bg-teal-50 disabled:opacity-50">
+              className="inline-flex min-h-[44px] items-center rounded-full border border-[var(--burnt)] bg-[var(--card)] px-4 py-2.5 text-sm font-bold text-[var(--burnt)] transition-colors hover:bg-[var(--tint)] disabled:opacity-50">
               {c.reviseDraft}
             </button>
           )}
           <button type="button" data-testid="cancel-draft-button" onClick={onCancelDraft} disabled={busy}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3 py-2.5 text-sm font-bold text-[#0f172a]/80 transition-colors hover:text-red-700 disabled:opacity-50">
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3 py-2.5 text-sm font-bold text-[var(--muted)] transition-colors hover:text-[var(--danger)] disabled:opacity-50">
             <X size={15} aria-hidden="true" /> {c.cancel}
           </button>
         </div>
@@ -883,56 +883,56 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
     })();
     const cancelButton = (
       <button type="button" data-testid="cancel-quote-button" onClick={onCancelQuote} disabled={busy}
-        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3 py-2.5 text-sm font-bold text-[#0f172a]/80 transition-colors hover:text-red-700 disabled:opacity-50">
+        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3 py-2.5 text-sm font-bold text-[var(--muted)] transition-colors hover:text-[var(--danger)] disabled:opacity-50">
         <X size={15} aria-hidden="true" /> {c.cancel}
       </button>
     );
     return (
-      <section ref={quoteCardRef} aria-labelledby="penawaran-title" className="scroll-mt-2 min-w-0 rounded-2xl border-2 border-[#d97706] bg-white p-3.5 shadow-[0_8px_24px_rgba(217,119,6,0.10)] sm:p-4" data-testid="quote-card">
+      <section ref={quoteCardRef} aria-labelledby="penawaran-title" className="scroll-mt-2 min-w-0 rounded-[1.32rem] border-2 border-[var(--warn)] bg-[var(--card)] p-3.5 shadow-[0_8px_24px_rgba(33,22,9,0.10)] sm:p-4" data-testid="quote-card">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 id="penawaran-title" className="text-base font-bold text-[#0f172a]">{c.quoteTitle}</h3>
+          <h3 id="penawaran-title" className="text-base font-bold text-[var(--ink)]">{c.quoteTitle}</h3>
           {quote.status === 'approved' && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-teal-100 px-2.5 py-1 text-sm font-bold text-[#0f766e]">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--tint)] px-2.5 py-1 text-sm font-bold text-[var(--burnt)]">
               <Check size={13} aria-hidden="true" /> {lang === 'id' ? 'Usulan sudah disetujui' : 'Proposal approved'}
             </span>
           )}
         </div>
         {issue && (
-          <p role="alert" data-testid="quote-issue" className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm leading-relaxed text-amber-950">
+          <p role="alert" data-testid="quote-issue" className="mt-2 rounded-xl border border-[var(--hot)] bg-[var(--warn-soft)] px-3 py-2 text-sm leading-relaxed text-[var(--warn)]">
             {issue}
           </p>
         )}
-        {quote.status !== 'approved' && <p className="mt-1 break-words text-sm text-[#0f172a]/80">{c.qProduct}: <strong className="text-[#0f172a]">{quote.nama}</strong></p>}
-        {quote.status !== 'approved' && <dl className="mt-2 space-y-1 text-sm text-[#0f172a]/80">
-          <div className="flex min-w-0 justify-between gap-3"><dt className="min-w-0 break-words">{c.qUnitPrice}</dt><dd className="shrink-0 font-bold text-[#0f172a]">{formatRupiah(quote.harga)}</dd></div>
+        {quote.status !== 'approved' && <p className="mt-1 break-words text-sm text-[var(--muted)]">{c.qProduct}: <strong className="text-[var(--ink)]">{quote.nama}</strong></p>}
+        {quote.status !== 'approved' && <dl className="mt-2 space-y-1 text-sm text-[var(--muted)]">
+          <div className="flex min-w-0 justify-between gap-3"><dt className="min-w-0 break-words">{c.qUnitPrice}</dt><dd className="shrink-0 font-bold text-[var(--ink)]">{formatRupiah(quote.harga)}</dd></div>
           {!quoteChanged && <div className="flex min-w-0 justify-between gap-3"><dt className="min-w-0 break-words">{c.qCapacity(locDayText(lang, quote.day), quote.remaining, quote.capacity)}</dt><dd className="shrink-0 whitespace-nowrap font-semibold">min. {quote.minOrder}</dd></div>}
           {!quoteChanged && quote.status === 'ready' && (
-            <div className="flex min-w-0 items-baseline justify-between gap-3 border-t border-[#eef2f7] pt-2">
-              <dt className="font-bold text-[#0f172a]">{c.qTotal}</dt>
-              <dd className="shrink-0 text-lg font-bold text-[#0f766e]" data-testid="quote-total">{formatRupiah(quote.total)}</dd>
+            <div className="flex min-w-0 items-baseline justify-between gap-3 border-t border-[var(--line)] pt-2">
+              <dt className="font-bold text-[var(--ink)]">{c.qTotal}</dt>
+              <dd className="shrink-0 text-lg font-bold text-[var(--burnt)]" data-testid="quote-total">{formatRupiah(quote.total)}</dd>
             </div>
           )}
         </dl>}
         {stockRow && !quoteChanged && quote.status !== 'approved' && (
-          <p className="mt-1.5 text-sm font-semibold text-slate-600" data-testid="quote-stock-line">
+          <p className="mt-1.5 text-sm font-semibold text-[var(--muted)]" data-testid="quote-stock-line">
             {c.stockLine(stockRow.label.replace(/\s—\s.*?(?=\s*\()/, ' ').replace(/\s*\([^)]*\)\s*$/, '').replace(/\s+/g, ' ').trim(), stockRow.available === null ? '?' : stockRow.available.toLocaleString(lang === 'id' ? 'id-ID' : 'en-US'), stockRow.unit, stockRow.required, stockRow.enough)}
           </p>
         )}
         {quote.status !== 'approved' && !quoteChanged && (
           <div className="mt-2" data-testid="quote-draft-preview-wrap">
-            <p className="text-sm font-semibold text-[#0f172a]">{c.draftPreviewLabel}</p>
-            <pre data-testid="quote-draft-preview" className="mt-1.5 max-h-[80px] max-w-full overflow-y-auto whitespace-pre-wrap break-words rounded-xl border border-[#e7e2d9] bg-[#fbfaf7] px-3 py-2.5 font-sans text-[15px] leading-relaxed text-[#0f172a] sm:max-h-[154px]">{quote.waText}</pre>
+            <p className="text-sm font-semibold text-[var(--ink)]">{c.draftPreviewLabel}</p>
+            <pre data-testid="quote-draft-preview" className="mt-1.5 max-h-[80px] max-w-full overflow-y-auto whitespace-pre-wrap break-words rounded-xl border border-[var(--line)] bg-[var(--soft)] px-3 py-2.5 font-sans text-[15px] leading-relaxed text-[var(--ink)] sm:max-h-[154px]">{quote.waText}</pre>
           </div>
         )}
         {quote.status !== 'approved' && quoteChanged && (
-          <p className="mt-3 text-[15px] text-[#0f172a]/80">{c.quoteReadyNote}</p>
+          <p className="mt-3 text-[15px] text-[var(--muted)]">{c.quoteReadyNote}</p>
         )}
         {quote.status === 'ready' && !quoteChanged && (
           <>
-            <p className="mt-3 hidden text-[15px] leading-relaxed text-[#0f172a]/80 sm:block">{c.approveHelper}</p>
+            <p className="mt-3 hidden text-[15px] leading-relaxed text-[var(--muted)] sm:block">{c.approveHelper}</p>
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               <button type="button" data-testid="approve-quote-button" onClick={onApproveQuote} disabled={busy}
-                className="inline-flex min-h-[44px] w-full max-w-full items-center justify-center gap-2 rounded-full bg-[#b45309] px-5 py-3 text-base font-bold text-white transition-colors hover:bg-[#92400e] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
+                className="inline-flex min-h-[44px] w-full max-w-full items-center justify-center gap-2 rounded-full bg-[var(--deep)] px-5 py-3 text-base font-bold text-[var(--card)] transition-colors hover:bg-[var(--burnt)] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
                 <Check size={18} aria-hidden="true" /> {c.approveQuote}
               </button>
               {cancelButton}
@@ -941,10 +941,10 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
         )}
         {quote.status === 'needs_attention' && !quoteChanged && !quote.meetsMinimum && canApproveOffer && (
           <>
-            <p className="mt-3 hidden text-[15px] leading-relaxed text-[#0f172a]/80 sm:block">{c.approveOfferHelper}</p>
+            <p className="mt-3 hidden text-[15px] leading-relaxed text-[var(--muted)] sm:block">{c.approveOfferHelper}</p>
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               <button type="button" data-testid="approve-quote-button" onClick={onApproveQuote} disabled={busy}
-                className="inline-flex min-h-[44px] w-full max-w-full items-center justify-center gap-2 rounded-full bg-[#b45309] px-5 py-3 text-base font-bold text-white transition-colors hover:bg-[#92400e] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
+                className="inline-flex min-h-[44px] w-full max-w-full items-center justify-center gap-2 rounded-full bg-[var(--deep)] px-5 py-3 text-base font-bold text-[var(--card)] transition-colors hover:bg-[var(--burnt)] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
                 <Check size={18} aria-hidden="true" /> {c.approveOffer}
               </button>
               {cancelButton}
@@ -957,44 +957,44 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
         {quote.status !== 'approved' && quoteChanged && (
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <button type="button" data-testid="update-quote-button" onClick={onUpdateQuote} disabled={busy}
-              className="inline-flex min-h-[44px] items-center rounded-full border border-[#d97706] bg-white px-4 py-2.5 text-sm font-bold text-[#92400e] transition-colors hover:bg-amber-50 disabled:opacity-50">
+              className="inline-flex min-h-[44px] items-center rounded-full border border-[var(--warn)] bg-[var(--card)] px-4 py-2.5 text-sm font-bold text-[var(--danger)] transition-colors hover:bg-[var(--warn-soft)] disabled:opacity-50">
               {c.updateQuote}
             </button>
             {cancelButton}
           </div>
         )}
         {quote.status !== 'approved' && (
-          <details className="mt-3 border-t border-[#eef2f7] pt-2" data-testid="quote-edit-details">
-            <summary className="inline-flex min-h-[44px] cursor-pointer items-center break-words text-[15px] font-bold text-[#92400e]">{c.editDisclosureTitle}</summary>
+          <details className="mt-3 border-t border-[var(--line)] pt-2" data-testid="quote-edit-details">
+            <summary className="inline-flex min-h-[44px] cursor-pointer items-center break-words text-[15px] font-bold text-[var(--danger)]">{c.editDisclosureTitle}</summary>
         {proposal && (
           <div className="mt-3" data-testid="quote-proposal">
             <button type="button" data-testid="quote-proposal-button" onClick={() => onApplyProposal(proposal.qty, proposal.day)} disabled={busy}
-              className="inline-flex min-h-[44px] w-full max-w-full items-center justify-center gap-2 rounded-full bg-[#b45309] px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#92400e] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
+              className="inline-flex min-h-[44px] w-full max-w-full items-center justify-center gap-2 rounded-full bg-[var(--deep)] px-5 py-2.5 text-sm font-bold text-[var(--card)] transition-colors hover:bg-[var(--burnt)] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
               <Check size={16} aria-hidden="true" />
               {quote.meetsMinimum ? c.moveToDay(locDayText(lang, proposal.day)) : proposal.day === quote.day ? `${c.changeToQty(proposal.qty, unit)} — ${lang === 'id' ? 'bila pelanggan setuju' : 'only if the customer agrees'}` : `${c.changeToQty(proposal.qty, unit)} · ${locDayText(lang, proposal.day)}`}
             </button>
-            <p className="mt-1.5 min-w-0 break-words text-[15px] font-semibold text-[#92400e]">{c.proposalDetail(proposal.qty, unit, locDayText(lang, proposal.day), formatRupiah(proposal.total))}</p>
+            <p className="mt-1.5 min-w-0 break-words text-[15px] font-semibold text-[var(--danger)]">{c.proposalDetail(proposal.qty, unit, locDayText(lang, proposal.day), formatRupiah(proposal.total))}</p>
           </div>
         )}
         {altMenu && (
           <div className="mt-2" data-testid="quote-alt">
             <button type="button" data-testid="quote-alt-button" onClick={() => onApplyProposal(quote.qty, quote.day, altMenu.itemId)} disabled={busy}
-              className="inline-flex min-h-[44px] w-full max-w-full items-center justify-center gap-2 rounded-full border border-[#0f766e] bg-white px-5 py-2.5 text-sm font-bold text-[#0f766e] transition-colors hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
+              className="inline-flex min-h-[44px] w-full max-w-full items-center justify-center gap-2 rounded-full border border-[var(--burnt)] bg-[var(--card)] px-5 py-2.5 text-sm font-bold text-[var(--burnt)] transition-colors hover:bg-[var(--tint)] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
               <Check size={16} aria-hidden="true" />
               {c.altMenuButton(quote.qty, unit)}: {altMenu.nama}
             </button>
-            <p className="mt-1.5 min-w-0 break-words text-[15px] font-semibold text-[#0f766e]">{c.proposalDetail(quote.qty, unit, locDayText(lang, quote.day), formatRupiah(altMenu.total))}</p>
+            <p className="mt-1.5 min-w-0 break-words text-[15px] font-semibold text-[var(--burnt)]">{c.proposalDetail(quote.qty, unit, locDayText(lang, quote.day), formatRupiah(altMenu.total))}</p>
           </div>
         )}
         {needsFix && (
           <div className="mt-2">
             <button type="button" data-testid="quote-ask-button" onClick={onAskCustomer} disabled={busy}
-              className="inline-flex min-h-[44px] max-w-full items-center gap-1.5 rounded-full border border-[#d8dee9] bg-white px-4 py-2 text-sm font-bold text-[#0f172a]/80 transition-colors hover:border-[#0f766e] hover:text-[#0f766e] disabled:opacity-50">
+              className="inline-flex min-h-[44px] max-w-full items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--card)] px-4 py-2 text-sm font-bold text-[var(--muted)] transition-colors hover:border-[var(--burnt)] hover:text-[var(--burnt)] disabled:opacity-50">
               <MessageCircle size={15} aria-hidden="true" /> {c.askCustomerButton}
             </button>
           </div>
         )}
-        {needsFix && <p className="mt-3 text-sm font-semibold text-slate-600">{c.manualEdit}</p>}
+        {needsFix && <p className="mt-3 text-sm font-semibold text-[var(--muted)]">{c.manualEdit}</p>}
         <div className="mt-2 grid grid-cols-2 gap-3">
           <div>
             <label htmlFor="quote-qty" className={labelCls}>{c.qQty}</label>
@@ -1012,21 +1012,21 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
           </details>
         )}
         {quote.status === 'approved' && (
-          <div className="mt-3 min-w-0 rounded-xl border border-teal-200 bg-teal-50 p-3" data-testid="quote-downloads">
-            <p className="break-words text-sm font-semibold text-teal-900">{c.waPreviewLabel}</p>
-            <pre data-testid="quote-wa-preview" className="mt-1.5 max-w-full whitespace-pre-wrap break-words rounded-xl border border-teal-200 bg-white px-3 py-2.5 font-sans text-[15px] leading-relaxed text-[#0f172a]">{quote.waText}</pre>
+          <div className="mt-3 min-w-0 rounded-xl border border-[var(--line)] bg-[var(--tint)] p-3" data-testid="quote-downloads">
+            <p className="break-words text-sm font-semibold text-[var(--ink)]">{c.waPreviewLabel}</p>
+            <pre data-testid="quote-wa-preview" className="mt-1.5 max-w-full whitespace-pre-wrap break-words rounded-xl border border-[var(--line)] bg-[var(--card)] px-3 py-2.5 font-sans text-[15px] leading-relaxed text-[var(--ink)]">{quote.waText}</pre>
             <a href={quoteWaLink(quote.waText)} target="_blank" rel="noreferrer" data-testid="quote-wa-link"
-              className="mt-2.5 inline-flex min-h-[44px] max-w-full items-center gap-1.5 rounded-full bg-[#0f766e] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#115e59]">
+              className="mt-2.5 inline-flex min-h-[44px] max-w-full items-center gap-1.5 rounded-full bg-[var(--ink)] px-4 py-2.5 text-sm font-bold text-[var(--card)] hover:bg-[var(--ink-hover)]">
               <MessageCircle size={16} aria-hidden="true" /> {c.waOpen}
             </a>
-            <p className="mt-1.5 text-sm leading-relaxed text-teal-950/80">{c.waOpenNote}</p>
+            <p className="mt-1.5 text-sm leading-relaxed text-[var(--muted)]">{c.waOpenNote}</p>
             <div className="mt-2.5 flex flex-wrap gap-2">
               <a href={quoteDownloadUrl(state.sessionId, 'md')} data-testid="quote-download-md"
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#0f766e] bg-white px-3 py-1.5 text-sm font-bold text-[#0f766e] hover:bg-teal-50">
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[var(--burnt)] bg-[var(--card)] px-3 py-1.5 text-sm font-bold text-[var(--burnt)] hover:bg-[var(--tint)]">
                 <Download size={13} aria-hidden="true" /> {c.downloadMd}
               </a>
               <a href={quoteDownloadUrl(state.sessionId, 'csv')} data-testid="quote-download-csv"
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#0f766e] bg-white px-3 py-1.5 text-sm font-bold text-[#0f766e] hover:bg-teal-50">
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[var(--burnt)] bg-[var(--card)] px-3 py-1.5 text-sm font-bold text-[var(--burnt)] hover:bg-[var(--tint)]">
                 <Download size={13} aria-hidden="true" /> {c.downloadCsv}
               </a>
             </div>
@@ -1048,13 +1048,13 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
       return (
         <li key={cs.id}>
           <button type="button" data-testid={`case-card-${cs.id}`} onClick={() => selectContext(cs.id)} disabled={busy}
-            className={`flex w-full min-w-0 items-start gap-3 rounded-2xl border bg-white text-left transition-colors disabled:opacity-50 ${big ? 'min-h-[72px] border-[#0f766e] p-4 shadow-[0_8px_24px_rgba(15,118,110,0.12)] hover:bg-teal-50/60' : 'min-h-[56px] border-[#e7e2d9] p-3.5 hover:border-[#0f766e] hover:bg-teal-50/50'}`}>
-            <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#fdf3e3] text-[#b45309]" aria-hidden="true"><Icon size={22} /></span>
+            className={`flex w-full min-w-0 items-start gap-3 rounded-[1.32rem] border bg-[var(--card)] text-left transition-colors disabled:opacity-50 ${big ? 'min-h-[72px] border-[var(--burnt)] p-4 shadow-[0_8px_24px_rgba(33, 22, 9,0.12)] hover:bg-[var(--tint)]' : 'min-h-[56px] border-[var(--line)] p-3.5 hover:border-[var(--burnt)] hover:bg-[var(--tint)]'}`}>
+            <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--warn-soft)] text-[var(--warn)]" aria-hidden="true"><Icon size={22} /></span>
             <span className="min-w-0">
-              <span className={`block font-bold text-[#0f172a] ${big ? 'text-base' : 'text-[15px]'}`}>{cs.title[lang]}</span>
-              <span className="mt-0.5 block text-[15px] leading-snug text-[#0f172a]/80">{cs.fact[lang]}</span>
+              <span className={`block font-bold text-[var(--ink)] ${big ? 'text-base' : 'text-[15px]'}`}>{cs.title[lang]}</span>
+              <span className="mt-0.5 block text-[15px] leading-snug text-[var(--muted)]">{cs.fact[lang]}</span>
               {big && (
-                <span className="mt-2 inline-flex min-h-[44px] items-center rounded-full bg-[#0f766e] px-4 py-2 text-sm font-bold text-white">
+                <span className="mt-2 inline-flex min-h-[44px] items-center rounded-full bg-[var(--ink)] px-4 py-2 text-sm font-bold text-[var(--card)]">
                   {lang === 'id' ? 'Coba contoh' : 'Try a sample'}
                 </span>
               )}
@@ -1065,7 +1065,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
     };
     return (
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3.5 py-3 sm:px-5 sm:py-4" data-testid="cases-panel">
-        <p className="text-base leading-relaxed text-[#0f172a]/80">
+        <p className="text-base leading-relaxed text-[var(--muted)]">
           {lang === 'id'
             ? 'Tiga contoh ini paling mudah dicoba. Ketuk “Coba contoh” — Kuon yang mengecek dan menyiapkan usulan jawaban, Anda tinggal memeriksa dan menyetujui. Tidak ada yang terkirim sebelum Anda setuju.'
             : 'These three samples are the easiest to try. Tap “Try a sample” — Kuon checks the data and prepares a proposed reply, and you just review and approve. Nothing is sent before you approve.'}
@@ -1074,7 +1074,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
           {featured.map((cs) => caseCard(cs, true))}
         </ul>
         <button type="button" data-testid="toggle-all-cases" aria-expanded={showAllCases} onClick={() => setShowAllCases((v) => !v)} disabled={busy}
-          className="mt-3 inline-flex min-h-[44px] items-center gap-1.5 self-start rounded-full border border-[#0f766e] bg-white px-4 py-2 text-sm font-bold text-[#0f766e] transition-colors hover:bg-teal-50 disabled:opacity-50">
+          className="mt-3 inline-flex min-h-[44px] items-center gap-1.5 self-start rounded-full border border-[var(--burnt)] bg-[var(--card)] px-4 py-2 text-sm font-bold text-[var(--burnt)] transition-colors hover:bg-[var(--tint)] disabled:opacity-50">
           {showAllCases
             ? (lang === 'id' ? 'Sembunyikan kasus lain' : 'Hide other cases')
             : (lang === 'id' ? 'Lihat kasus lain' : 'See other cases')}
@@ -1085,7 +1085,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
             {otherCases.map((cs) => caseCard(cs, false))}
           </ul>
         )}
-        <p className="mt-3 text-sm leading-relaxed text-[#0f172a]/80">
+        <p className="mt-3 text-sm leading-relaxed text-[var(--muted)]">
           {lang === 'id' ? 'Setiap kartu membuka contoh pesan pelanggan atau staf. Kuon mengecek data contoh dan menyiapkan usulan jawaban; admin yang memeriksa, menyetujui, dan mengirim.' : 'Each card opens a sample customer or staff message. Kuon checks the sample data and prepares a proposed reply; the admin reviews, approves, and sends.'}
         </p>
       </div>
@@ -1102,16 +1102,16 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
       if (text) void copyText(text, `artifact-${art.kind}`);
     };
     return (
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50 px-3.5 py-2.5" data-testid="chat-artifact-strip">
-        <p className="min-w-0 text-sm font-semibold text-teal-950">{art.label}</p>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[1.32rem] border border-[var(--line)] bg-[var(--tint)] px-3.5 py-2.5" data-testid="chat-artifact-strip">
+        <p className="min-w-0 text-sm font-semibold text-[var(--ink)]">{art.label}</p>
         <span className="flex shrink-0 items-center gap-1.5">
           <button type="button" data-testid="chat-artifact-copy" onClick={() => void copyArtifact()} disabled={busy}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#0f766e] bg-white px-3 py-1.5 text-sm font-bold text-[#0f766e] hover:bg-teal-50 disabled:opacity-50">
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[var(--burnt)] bg-[var(--card)] px-3 py-1.5 text-sm font-bold text-[var(--burnt)] hover:bg-[var(--tint)] disabled:opacity-50">
             {copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
             {copied ? (lang === 'id' ? 'Tersalin' : 'Copied') : (lang === 'id' ? 'Salin' : 'Copy')}
           </button>
           <a href={chatArtifactUrl(state.sessionId, art.kind)} data-testid="chat-artifact-download"
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#0f766e] px-3 py-1.5 text-sm font-bold text-white hover:bg-[#115e59]">
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[var(--ink)] px-3 py-1.5 text-sm font-bold text-[var(--card)] hover:bg-[var(--ink-hover)]">
             <Download size={13} aria-hidden="true" /> {lang === 'id' ? 'Unduh' : 'Download'}
           </a>
         </span>
@@ -1170,26 +1170,26 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
     if (inline) {
       return (
         <div className="mt-4 flex min-w-0 flex-col gap-2" data-testid="chat-recommendations" aria-label={ariaLabel}>
-          <p className="text-sm font-bold text-slate-600">{heading}</p>
+          <p className="text-sm font-bold text-[var(--muted)]">{heading}</p>
           {recs.map((r2, i) => (
             <button key={r2.id} type="button" data-testid="chat-recommendation" onClick={() => onRecommendation(r2.actionId)} disabled={busy}
-              className={`flex min-h-[44px] w-full min-w-0 max-w-full flex-col justify-center rounded-xl border px-3 py-2 text-left transition-colors disabled:opacity-50 ${i === 0 ? 'border-teal-700 bg-teal-700 text-white hover:bg-teal-800' : 'border-teal-700/30 bg-white text-teal-800 hover:bg-teal-50'}`}>
+              className={`flex min-h-[44px] w-full min-w-0 max-w-full flex-col justify-center rounded-xl border px-3 py-2 text-left transition-colors disabled:opacity-50 ${i === 0 ? 'border-[var(--burnt)] bg-[var(--ink)] text-[var(--card)] hover:bg-[var(--ink-hover)]' : 'border-[var(--burnt)] bg-[var(--card)] text-[var(--burnt)] hover:bg-[var(--tint)]'}`}>
               <span className="flex min-w-0 items-center gap-1.5 text-[15px] font-bold"><Sparkles size={13} className="shrink-0" aria-hidden="true" /><span className="min-w-0 break-words">{r2.label}</span></span>
-              {r2.detail && <span className={`mt-0.5 line-clamp-1 pl-[19px] text-sm leading-snug lg:line-clamp-2 ${i === 0 ? 'text-teal-50' : 'text-slate-600'}`}>{r2.detail}</span>}
+              {r2.detail && <span className={`mt-0.5 line-clamp-1 pl-[19px] text-sm leading-snug lg:line-clamp-2 ${i === 0 ? 'text-[var(--card)]' : 'text-[var(--muted)]'}`}>{r2.detail}</span>}
             </button>
           ))}
         </div>
       );
     }
     return (
-      <div className="min-w-0 border-t border-[#e7e2d9] bg-[#fbfaf7] px-3.5 py-2 sm:px-4 lg:max-h-[31%] lg:overflow-y-auto lg:border-t-0 lg:bg-transparent lg:py-0 lg:pb-2" data-testid="chat-recommendations" aria-label={ariaLabel}>
-        <p className="sr-only text-sm font-bold text-slate-600 lg:not-sr-only lg:mb-1.5">{heading}</p>
+      <div className="min-w-0 border-t border-[var(--line)] bg-[var(--soft)] px-3.5 py-2 sm:px-4 lg:max-h-[31%] lg:overflow-y-auto lg:border-t-0 lg:bg-transparent lg:py-0 lg:pb-2" data-testid="chat-recommendations" aria-label={ariaLabel}>
+        <p className="sr-only text-sm font-bold text-[var(--muted)] lg:not-sr-only lg:mb-1.5">{heading}</p>
         <div className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 lg:flex-wrap lg:overflow-x-visible lg:pb-0">
           {recs.map((r2, i) => (
             <button key={r2.id} type="button" data-testid="chat-recommendation" onClick={() => onRecommendation(r2.actionId)} disabled={busy}
-              className={`flex min-h-[44px] max-w-[85vw] shrink-0 flex-col justify-center rounded-full border px-3 py-2 text-left transition-colors disabled:opacity-50 lg:min-h-11 lg:w-full lg:max-w-full lg:rounded-xl ${i === 0 && isWelcome ? 'border-teal-700 bg-teal-700 text-white hover:bg-teal-800' : 'border-teal-700/30 bg-white text-teal-800 hover:bg-teal-50'}`}>
+              className={`flex min-h-[44px] max-w-[85vw] shrink-0 flex-col justify-center rounded-full border px-3 py-2 text-left transition-colors disabled:opacity-50 lg:min-h-11 lg:w-full lg:max-w-full lg:rounded-xl ${i === 0 && isWelcome ? 'border-[var(--burnt)] bg-[var(--ink)] text-[var(--card)] hover:bg-[var(--ink-hover)]' : 'border-[var(--burnt)] bg-[var(--card)] text-[var(--burnt)] hover:bg-[var(--tint)]'}`}>
               <span className="flex min-w-0 items-center gap-1.5 text-[15px] font-bold"><Sparkles size={13} className="shrink-0" aria-hidden="true" /><span className="max-w-[62vw] truncate lg:max-w-none lg:whitespace-normal lg:break-words">{r2.label}</span></span>
-              {r2.detail && <span className="mt-0.5 hidden pl-[19px] text-sm leading-snug text-slate-600 lg:block lg:line-clamp-2">{r2.detail}</span>}
+              {r2.detail && <span className="mt-0.5 hidden pl-[19px] text-sm leading-snug text-[var(--muted)] lg:block lg:line-clamp-2">{r2.detail}</span>}
             </button>
           ))}
         </div>
@@ -1199,8 +1199,8 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
 
   if (loading && !state) {
     return (
-      <div className="flex h-full min-h-[320px] items-center justify-center border-b border-[#e7e2d9] bg-white px-4 sm:rounded-3xl sm:border sm:shadow-[0_16px_48px_rgba(15,23,42,0.08)]" role="status">
-        <p className="inline-flex items-center gap-2 text-sm font-semibold text-[#0f172a]/80">
+      <div className="flex h-full min-h-[320px] items-center justify-center border-b border-[var(--line)] bg-[var(--card)] px-4 sm:rounded-3xl sm:border sm:shadow-[0_16px_48px_rgba(33, 22, 9,0.08)]" role="status">
+        <p className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--muted)]">
           <Loader2 size={18} className="animate-spin" aria-hidden="true" /> {c.loading}
         </p>
       </div>
@@ -1209,13 +1209,13 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
 
   if (serverOff && !state) {
     return (
-      <div className="flex h-full min-h-[320px] items-center justify-center border-b border-amber-300 bg-amber-50 p-4 sm:rounded-3xl sm:border sm:p-6 sm:shadow-[0_16px_48px_rgba(15,23,42,0.08)]" role="alert">
+      <div className="flex h-full min-h-[320px] items-center justify-center border-b border-[var(--line)] bg-[var(--card)] p-4 sm:rounded-[1.32rem] sm:border sm:p-6 sm:shadow-[0_16px_48px_rgba(33, 22, 9,0.08)]" role="alert">
         <div className="w-full min-w-0 max-w-md text-center">
-          <AlertTriangle size={28} className="mx-auto text-amber-700" aria-hidden="true" />
-          <h2 className="mt-3 text-lg font-bold text-amber-950">{c.serverOffTitle}</h2>
-          <p className="mt-1.5 text-sm leading-relaxed text-amber-950/85">{IS_PROD ? c.serverOffBodyProd : c.serverOffBody}</p>
-          {!IS_PROD && <code className="mt-3 block max-w-full overflow-x-auto whitespace-nowrap rounded-lg bg-white px-3 py-2 font-mono text-[15px] text-[#0f172a]">{SERVER_CMD}</code>}
-          <button type="button" onClick={() => void init(true)} className="mt-4 inline-flex min-h-[44px] items-center rounded-full bg-[#0f766e] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#115e59]">
+          <AlertTriangle size={28} className="mx-auto text-[var(--warn)]" aria-hidden="true" />
+          <h2 className="mt-3 text-lg font-bold text-[var(--warn)]">{c.serverOffTitle}</h2>
+          <p className="mt-1.5 text-sm leading-relaxed text-[var(--warn)]">{IS_PROD ? c.serverOffBodyProd : c.serverOffBody}</p>
+          {!IS_PROD && <code className="mt-3 block max-w-full overflow-x-auto whitespace-nowrap rounded-lg bg-[var(--card)] px-3 py-2 font-mono text-[15px] text-[var(--ink)]">{SERVER_CMD}</code>}
+          <button type="button" onClick={() => void init(true)} className="mt-4 inline-flex min-h-[44px] items-center rounded-full bg-[var(--ink)] px-5 py-2.5 text-sm font-bold text-[var(--card)] hover:bg-[var(--ink-hover)]">
             {c.retry}
           </button>
         </div>
@@ -1236,22 +1236,22 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
   const isErp = workspaceMode === 'back-office';
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-none border-x-0 border-t-0 border-b border-[#e7e2d9] bg-white shadow-none sm:rounded-2xl sm:border sm:shadow-[0_12px_36px_rgba(15,23,42,0.07)]" data-testid="chat-workspace">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-none border-x-0 border-t-0 border-b border-[var(--line)] bg-[var(--card)] shadow-none sm:rounded-[1.32rem] sm:border sm:shadow-[0_12px_36px_rgba(33, 22, 9,0.07)]" data-testid="chat-workspace">
       {/* Satu bar utama terpadu: identitas ERP + mode switcher + Riwayat + Reset + toggle Kuon */}
       <div
-        className={`flex flex-wrap items-center justify-between gap-2 border-b px-3 py-1.5 sm:px-4 ${isErp ? 'border-[#0f766e]/60 bg-[#0f172a] text-white' : 'border-[#e7e2d9] bg-white text-[#0f172a]'}`}
+        className={`flex flex-wrap items-center justify-between gap-2 border-b px-3 py-1.5 sm:px-4 ${isErp ? 'border-[var(--deep)] bg-[var(--ink)] text-[var(--card)]' : 'border-[var(--line)] bg-[var(--card)] text-[var(--ink)]'}`}
         data-testid={isErp ? 'erp-app-header' : 'chat-app-header'}
       >
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           {isErp && (
-            <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-bold tracking-tight text-white sm:text-base">
-              <Building2 size={15} className="text-teal-300" aria-hidden="true" />
+            <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-bold tracking-tight text-[var(--card)] sm:text-base">
+              <Building2 size={15} className="text-[var(--hot)]" aria-hidden="true" />
               <span className="sm:hidden">Nusa Rasa</span>
               <span className="hidden sm:inline">Nusa Rasa ERP</span>
             </span>
           )}
           <div
-            className={`inline-flex shrink-0 rounded-full p-0.5 ${isErp ? 'bg-white/10' : 'border border-[#e7e2d9] bg-[#fbfaf7]'}`}
+            className={`inline-flex shrink-0 rounded-full p-0.5 ${isErp ? 'bg-white/10' : 'border border-[var(--line)] bg-[var(--soft)]'}`}
             role="tablist"
             aria-label={lang === 'id' ? 'Mode ruang kerja' : 'Workspace mode'}
           >
@@ -1262,10 +1262,10 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
               data-testid="mode-back-office"
               disabled={busy}
               onClick={() => switchMode('back-office')}
-              className={`inline-flex min-h-[34px] items-center gap-1 rounded-full px-2.5 py-1 text-sm font-bold transition-colors disabled:opacity-50 sm:min-h-[36px] sm:gap-1.5 sm:px-3 ${isErp ? 'bg-white text-[#0f172a] shadow-sm' : 'text-[#0f172a]/80 hover:text-[#0f766e]'}`}
+              className={`inline-flex min-h-[34px] items-center gap-1 rounded-full px-2.5 py-1 text-sm font-bold transition-colors disabled:opacity-50 sm:min-h-[36px] sm:gap-1.5 sm:px-3 ${isErp ? 'bg-[var(--card)] text-[var(--ink)] shadow-sm' : 'text-[var(--muted)] hover:text-[var(--burnt)]'}`}
             >
               <span>ERP</span>
-              <span className={`hidden rounded-full px-1.5 py-0.5 text-sm leading-none sm:inline ${isErp ? 'bg-[#0f172a]/10 text-[#0f172a]' : 'bg-[#e7e2d9] text-[#0f172a]/80'}`}>
+              <span className={`hidden rounded-full px-1.5 py-0.5 text-sm leading-none sm:inline ${isErp ? 'bg-[var(--soft)] text-[var(--ink)]' : 'bg-[var(--soft)] text-[var(--muted)]'}`}>
                 {BACK_OFFICE_CASES.length}
               </span>
             </button>
@@ -1276,16 +1276,16 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
               data-testid="mode-admin-chat"
               disabled={busy}
               onClick={() => switchMode('admin-chat')}
-              className={`inline-flex min-h-[34px] items-center gap-1 rounded-full px-2.5 py-1 text-sm font-bold transition-colors disabled:opacity-50 sm:min-h-[36px] sm:gap-1.5 sm:px-3 ${!isErp ? 'bg-[#0f172a] text-white shadow-sm' : 'text-white/80 hover:text-white'}`}
+              className={`inline-flex min-h-[34px] items-center gap-1 rounded-full px-2.5 py-1 text-sm font-bold transition-colors disabled:opacity-50 sm:min-h-[36px] sm:gap-1.5 sm:px-3 ${!isErp ? 'bg-[var(--ink)] text-[var(--card)] shadow-sm' : 'text-white/80 hover:text-[var(--card)]'}`}
             >
               <span>Chat</span>
-              <span className={`hidden rounded-full px-1.5 py-0.5 text-sm leading-none sm:inline ${!isErp ? 'bg-white/20 text-white' : 'bg-white/15 text-white'}`}>
+              <span className={`hidden rounded-full px-1.5 py-0.5 text-sm leading-none sm:inline ${!isErp ? 'bg-white/20 text-[var(--card)]' : 'bg-white/15 text-[var(--card)]'}`}>
                 {ADMIN_CHAT_CASES.length}
               </span>
             </button>
           </div>
           {isErp && (
-            <span className="hidden rounded-full bg-white/10 px-2.5 py-1 text-sm font-semibold text-teal-100 xl:inline-flex">
+            <span className="hidden rounded-full bg-white/10 px-2.5 py-1 text-sm font-semibold text-[var(--hot)] xl:inline-flex">
               {lang === 'id' ? 'Manajer Operasional · data contoh' : 'Operations Manager · sample data'}
             </span>
           )}
@@ -1300,23 +1300,23 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
             onClick={() => setCanvasTab((t) => (t === 'audit' ? 'data' : 'audit'))}
             className={`hidden min-h-[36px] items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold transition-colors lg:inline-flex ${
               canvasTab === 'audit'
-                ? 'bg-[#0f766e] text-white'
+                ? 'bg-[var(--ink)] text-[var(--card)]'
                 : isErp
-                  ? 'bg-white/10 text-white hover:bg-white/20'
-                  : 'border border-[#d8dee9] bg-white text-[#0f172a] hover:border-[#0f766e]'
+                  ? 'bg-white/10 text-[var(--card)] hover:bg-white/20'
+                  : 'border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] hover:border-[var(--burnt)]'
             }`}
           >
             <History size={14} aria-hidden="true" />
             <span>{lang === 'id' ? 'Riwayat' : 'History'}</span>
-            <span className={`rounded-full px-1.5 py-0.5 text-sm leading-none ${canvasTab === 'audit' ? 'bg-white/20 text-white' : isErp ? 'bg-white/15 text-teal-100' : 'bg-[#e7e2d9] text-[#0f172a]'}`}>
+            <span className={`rounded-full px-1.5 py-0.5 text-sm leading-none ${canvasTab === 'audit' ? 'bg-white/20 text-[var(--card)]' : isErp ? 'bg-white/15 text-[var(--hot)]' : 'bg-[var(--soft)] text-[var(--ink)]'}`}>
               {auditCount}
             </span>
           </button>
 
           {confirmReset ? (
             <span className="flex shrink-0 items-center gap-1 text-sm font-bold">
-              <button type="button" data-testid="reset-confirm-button" onClick={onReset} disabled={busy} className="inline-flex min-h-[36px] items-center rounded-full bg-red-600 px-3 py-1 text-white disabled:opacity-50">{c.yes}</button>
-              <button type="button" onClick={() => setConfirmReset(false)} className="inline-flex min-h-[36px] items-center rounded-full bg-white px-2.5 py-1 text-[#0f172a]">{c.no}</button>
+              <button type="button" data-testid="reset-confirm-button" onClick={onReset} disabled={busy} className="inline-flex min-h-[36px] items-center rounded-full bg-[var(--danger)] px-3 py-1 text-[var(--card)] disabled:opacity-50">{c.yes}</button>
+              <button type="button" onClick={() => setConfirmReset(false)} className="inline-flex min-h-[36px] items-center rounded-full bg-[var(--card)] px-2.5 py-1 text-[var(--ink)]">{c.no}</button>
             </span>
           ) : (
             <button
@@ -1329,7 +1329,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
               className={`inline-flex min-h-[36px] shrink-0 items-center justify-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-bold transition-colors disabled:opacity-50 ${
                 isErp
                   ? 'bg-white/10 text-white/90 hover:bg-white/20'
-                  : 'border border-[#d8dee9] bg-white text-[#0f172a]/80 hover:border-[#0f766e] hover:text-[#0f766e]'
+                  : 'border border-[var(--line)] bg-[var(--card)] text-[var(--muted)] hover:border-[var(--burnt)] hover:text-[var(--burnt)]'
               }`}
             >
               <RotateCcw size={14} aria-hidden="true" />
@@ -1345,11 +1345,11 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
               onClick={() => setCopilotOpen((v) => !v)}
               className={`hidden min-h-[36px] items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold transition-colors lg:inline-flex ${
                 copilotOpen
-                  ? 'bg-[#0f766e] text-white hover:bg-[#115e59]'
-                  : 'bg-white text-[#0f172a] hover:bg-teal-50'
+                  ? 'bg-[var(--ink)] text-[var(--card)] hover:bg-[var(--ink-hover)]'
+                  : 'bg-[var(--card)] text-[var(--ink)] hover:bg-[var(--tint)]'
               }`}
             >
-              <span className={`h-2 w-2 rounded-full ${copilotOpen ? 'bg-teal-200' : 'bg-[#0f766e]'}`} aria-hidden="true" />
+              <span className={`h-2 w-2 rounded-full ${copilotOpen ? 'bg-[var(--soft-hover)]' : 'bg-[var(--ink)]'}`} aria-hidden="true" />
               <span data-testid="erp-kuon-active">{copilotOpen ? (lang === 'id' ? 'Kuon aktif' : 'Kuon on') : (lang === 'id' ? 'Buka Kuon' : 'Open Kuon')}</span>
             </button>
           )}
@@ -1358,8 +1358,8 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
 
       {/* Pemilih modul ringkas untuk tablet/mobile (<xl) atau 3 kasus Chat */}
       {isErp ? (
-        <div className="flex items-center gap-2 border-b border-[#e7e2d9] bg-[#fbfaf7] px-3 py-1.5 xl:hidden">
-          <label htmlFor="erp-module-select" className="shrink-0 text-sm font-bold text-[#0f172a]/80">
+        <div className="flex items-center gap-2 border-b border-[var(--line)] bg-[var(--soft)] px-3 py-1.5 xl:hidden">
+          <label htmlFor="erp-module-select" className="shrink-0 text-sm font-bold text-[var(--muted)]">
             {lang === 'id' ? 'Modul:' : 'Module:'}
           </label>
           <select
@@ -1368,7 +1368,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
             value={context === 'all' ? 'purchase-request' : context}
             disabled={busy}
             onChange={(e) => selectContext(e.target.value as CaseId)}
-            className="min-h-[40px] min-w-0 flex-1 rounded-xl border border-[#cbd5e1] bg-white px-3 py-1.5 text-sm font-bold text-[#0f172a]"
+            className="min-h-[40px] min-w-0 flex-1 rounded-xl border border-[var(--line)] bg-[var(--card)] px-3 py-1.5 text-sm font-bold text-[var(--ink)]"
           >
             {erpGroups.map((group) => (
               <optgroup key={group.heading.id} label={group.heading[lang]}>
@@ -1380,7 +1380,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
           </select>
         </div>
       ) : (
-        <div className="border-b border-[#e7e2d9] bg-[#fbfaf7] px-3 py-1.5 sm:px-4">
+        <div className="border-b border-[var(--line)] bg-[var(--soft)] px-3 py-1.5 sm:px-4">
           <div className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto" data-testid="context-chips" aria-label={lang === 'id' ? 'Pilih kasus chat' : 'Choose a chat case'}>
             {visibleModeCases.map((cs) => {
               const Icon = CASE_ICONS[cs.id];
@@ -1388,7 +1388,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
               return (
                 <button key={cs.id} type="button" data-testid={`context-chip-${cs.id}`} aria-pressed={context === cs.id} onClick={() => selectContext(cs.id)} disabled={busy}
                   aria-label={cs.title[lang]}
-                  className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-sm font-bold transition-colors disabled:opacity-50 ${context === cs.id ? 'bg-[#0f766e] text-white' : 'border border-[#e7e2d9] bg-white text-[#0f172a]/80 hover:border-[#0f766e] hover:text-[#0f766e]'}`}>
+                  className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-sm font-bold transition-colors disabled:opacity-50 ${context === cs.id ? 'bg-[var(--ink)] text-[var(--card)]' : 'border border-[var(--line)] bg-[var(--card)] text-[var(--muted)] hover:border-[var(--burnt)] hover:text-[var(--burnt)]'}`}>
                   <Icon size={14} aria-hidden="true" />
                   <span>{shortLabel}</span>
                 </button>
@@ -1399,14 +1399,14 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
       )}
 
       {/* Satu baris tab mobile (<lg): Data | Kuon | Riwayat (tidak ada tab berlapis) */}
-      <div className="grid grid-cols-3 border-b border-[#e7e2d9] bg-white lg:hidden" role="tablist" aria-label="Navigasi tampilan">
+      <div className="grid grid-cols-3 border-b border-[var(--line)] bg-[var(--card)] lg:hidden" role="tablist" aria-label="Navigasi tampilan">
         <button
           type="button"
           role="tab"
           aria-selected={mobileTab === 'catalog' && canvasTab === 'data'}
           data-testid="mobile-tab-catalog"
           onClick={() => { setMobileTab('catalog'); setCanvasTab('data'); }}
-          className={`inline-flex min-h-[42px] items-center justify-center px-2 py-1.5 text-sm font-bold ${mobileTab === 'catalog' && canvasTab === 'data' ? 'text-[#0f766e] shadow-[inset_0_-2px_0_#0f766e]' : 'text-[#0f172a]/75'}`}
+          className={`inline-flex min-h-[42px] items-center justify-center px-2 py-1.5 text-sm font-bold ${mobileTab === 'catalog' && canvasTab === 'data' ? 'text-[var(--burnt)] shadow-[inset_0_-2px_0_var(--burnt)]' : 'text-[var(--muted)]'}`}
         >
           {isErp ? (lang === 'id' ? 'Data ERP' : 'ERP Data') : (lang === 'id' ? 'Data' : 'Data')}
         </button>
@@ -1416,7 +1416,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
           aria-selected={mobileTab === 'chat'}
           data-testid="mobile-tab-chat"
           onClick={() => setMobileTab('chat')}
-          className={`inline-flex min-h-[42px] items-center justify-center px-2 py-1.5 text-sm font-bold ${mobileTab === 'chat' ? 'text-[#0f766e] shadow-[inset_0_-2px_0_#0f766e]' : 'text-[#0f172a]/75'}`}
+          className={`inline-flex min-h-[42px] items-center justify-center px-2 py-1.5 text-sm font-bold ${mobileTab === 'chat' ? 'text-[var(--burnt)] shadow-[inset_0_-2px_0_var(--burnt)]' : 'text-[var(--muted)]'}`}
         >
           Kuon
         </button>
@@ -1426,10 +1426,10 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
           aria-selected={mobileTab === 'catalog' && canvasTab === 'audit'}
           data-testid="mobile-tab-audit"
           onClick={() => { setMobileTab('catalog'); setCanvasTab('audit'); }}
-          className={`inline-flex min-h-[42px] items-center justify-center gap-1 px-2 py-1.5 text-sm font-bold ${mobileTab === 'catalog' && canvasTab === 'audit' ? 'text-[#0f766e] shadow-[inset_0_-2px_0_#0f766e]' : 'text-[#0f172a]/75'}`}
+          className={`inline-flex min-h-[42px] items-center justify-center gap-1 px-2 py-1.5 text-sm font-bold ${mobileTab === 'catalog' && canvasTab === 'audit' ? 'text-[var(--burnt)] shadow-[inset_0_-2px_0_var(--burnt)]' : 'text-[var(--muted)]'}`}
         >
           <span>{lang === 'id' ? 'Riwayat' : 'History'}</span>
-          <span className="rounded-full bg-[#eef2f7] px-1.5 text-sm leading-none">{auditCount}</span>
+          <span className="rounded-full bg-[var(--soft)] px-1.5 text-sm leading-none">{auditCount}</span>
         </button>
       </div>
 
@@ -1437,14 +1437,14 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
         {/* Kolom asisten: di KANAN pada mode ERP, di KIRI pada mode Chat */}
         <section
           aria-label={isErp ? 'Kuon' : c.assistantName}
-          className={`min-h-0 min-w-0 flex-col border-[#e7e2d9] bg-[#fbfaf7] ${isErp && !copilotOpen ? 'lg:hidden' : 'lg:flex'} ${isErp ? 'lg:order-2 lg:border-l' : 'lg:order-1 lg:border-r'} ${mobileTab === 'chat' ? 'flex' : 'hidden'}`}
+          className={`min-h-0 min-w-0 flex-col border-[var(--line)] bg-[var(--soft)] ${isErp && !copilotOpen ? 'lg:hidden' : 'lg:flex'} ${isErp ? 'lg:order-2 lg:border-l' : 'lg:order-1 lg:border-r'} ${mobileTab === 'chat' ? 'flex' : 'hidden'}`}
         >
-          <div className="flex items-center justify-between gap-2 border-b border-[#e7e2d9] bg-white px-3 py-2 sm:px-3.5">
+          <div className="flex items-center justify-between gap-2 border-b border-[var(--line)] bg-[var(--card)] px-3 py-2 sm:px-3.5">
             <div className="flex min-w-0 flex-1 items-center gap-2">
-              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#0f766e] text-white" aria-hidden="true">
+              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--ink)] text-[var(--card)]" aria-hidden="true">
                 <Bot size={15} />
               </span>
-              <p className="min-w-0 truncate text-sm font-bold text-[#0f172a]" data-testid="copilot-context-badge">
+              <p className="min-w-0 truncate text-sm font-bold text-[var(--ink)]" data-testid="copilot-context-badge">
                 {isErp
                   ? `Kuon · ${context !== 'all' ? (CASE_SHORT_LABELS[context as CaseId]?.[lang] ?? context) : 'ERP'}`
                   : (state?.contextMeta?.title[lang] ?? c.assistantName)}
@@ -1466,30 +1466,30 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
             {messages.length <= 1 && renderRecommendations(true)}
             {pendingUserText !== null && (
               <div className="flex justify-end" data-testid="optimistic-user-message">
-                <p className="min-w-0 max-w-[86%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-[#0f766e] px-3.5 py-2.5 text-[15px] leading-relaxed text-white shadow-sm [@media(max-height:700px)]:py-2 [@media(max-height:700px)]:text-[15px] [@media(max-height:700px)]:leading-snug">
+                <p className="min-w-0 max-w-[86%] whitespace-pre-wrap break-words rounded-[1.32rem] rounded-br-md bg-[var(--ink)] px-3.5 py-2.5 text-[15px] leading-relaxed text-[var(--card)] shadow-sm [@media(max-height:700px)]:py-2 [@media(max-height:700px)]:text-[15px] [@media(max-height:700px)]:leading-snug">
                   {pendingUserText}
                 </p>
               </div>
             )}
             {streamingText !== '' && (
               <div className="flex items-start gap-2.5" data-testid="streaming-assistant-message">
-                <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0f766e] text-white" aria-hidden="true">
+                <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--ink)] text-[var(--card)]" aria-hidden="true">
                   <Bot size={16} />
                 </span>
-                <div className="min-w-0 max-w-[92%] flex-1 rounded-2xl rounded-tl-md border border-[#e7e2d9] bg-white px-3.5 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.05)]">
+                <div className="min-w-0 max-w-[92%] flex-1 rounded-[1.32rem] rounded-tl-md border border-[var(--line)] bg-[var(--card)] px-3.5 py-3 shadow-[0_1px_2px_rgba(33, 22, 9,0.05)]">
                   <AgenticMessageText text={streamingText} streaming />
                 </div>
               </div>
             )}
             {busy && (
-              <p className="inline-flex items-center gap-2 text-sm font-semibold text-[#0f172a]/80" role="status">
+              <p className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--muted)]" role="status">
                 <Loader2 size={15} className="animate-spin" aria-hidden="true" /> {busyStatusText}
               </p>
             )}
           </div>
 
           {notice && (
-            <p role="status" className="mx-3.5 mb-2 break-words rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-[15px] text-amber-950 sm:mx-4">
+            <p role="status" className="mx-3.5 mb-2 break-words rounded-xl border border-[var(--hot)] bg-[var(--warn-soft)] px-3 py-2 text-[15px] text-[var(--warn)] sm:mx-4">
               {notice}
             </p>
           )}
@@ -1499,21 +1499,21 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
             <div className="no-scrollbar flex max-w-full flex-nowrap gap-1.5 overflow-x-auto px-3.5 py-2 sm:px-4 lg:max-h-[36%] lg:flex-wrap lg:overflow-x-visible lg:overflow-y-auto lg:pb-3" data-testid="chat-suggestions" aria-label={lang === 'id' ? 'Pilihan berikutnya' : 'Next choices'}>
               {suggestions.map((sug) => (
                 <button key={sug} type="button" data-testid="chat-suggestion" onClick={() => sendText(sug)} disabled={busy}
-                  className="inline-flex min-h-[44px] max-w-[85vw] shrink-0 items-center gap-1.5 rounded-full border border-teal-700/30 bg-white px-3 py-2 text-left text-[15px] font-semibold text-teal-800 transition-colors hover:bg-teal-50 disabled:opacity-50 lg:max-w-full lg:rounded-2xl">
+                  className="inline-flex min-h-[44px] max-w-[85vw] shrink-0 items-center gap-1.5 rounded-full border border-[var(--burnt)] bg-[var(--card)] px-3 py-2 text-left text-[15px] font-semibold text-[var(--burnt)] transition-colors hover:bg-[var(--tint)] disabled:opacity-50 lg:max-w-full lg:rounded-[1.32rem]">
                   <Sparkles size={13} className="shrink-0" aria-hidden="true" /> <span className="max-w-[62vw] truncate lg:max-w-none lg:whitespace-normal lg:break-words">{sug}</span>
                 </button>
               ))}
             </div>
           )}
 
-          <form onSubmit={onSubmit} className="shrink-0 border-t border-[#e7e2d9] bg-white px-3.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2.5 sm:px-4 sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))]" data-testid="chat-composer">
+          <form onSubmit={onSubmit} className="shrink-0 border-t border-[var(--line)] bg-[var(--card)] px-3.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2.5 sm:px-4 sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))]" data-testid="chat-composer">
             <div className="flex items-center gap-2">
               <label htmlFor="chat-input" className="sr-only">{c.composerLabel}</label>
               <input
                 id="chat-input"
                 ref={composerRef}
                 data-testid="chat-input"
-                className="min-h-[44px] min-w-0 flex-1 rounded-full border border-[#d8dee9] bg-[#fbfaf7] px-4 py-2.5 text-base text-[#0f172a] placeholder:text-[#64748b] sm:text-sm"
+                className="min-h-[44px] min-w-0 flex-1 rounded-full border border-[var(--line)] bg-[var(--soft)] px-4 py-2.5 text-base text-[var(--ink)] placeholder:text-[var(--muted)] sm:text-sm"
                 value={input}
                 disabled={busy}
                 placeholder={c.composerPlaceholder}
@@ -1521,25 +1521,25 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
               />
               <button type="submit" data-testid="chat-send-button" disabled={busy || input.trim() === ''}
                 aria-label={c.send}
-                className="inline-flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full bg-[#0f766e] text-white transition-colors hover:bg-[#115e59] disabled:cursor-not-allowed disabled:opacity-40">
+                className="inline-flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full bg-[var(--ink)] text-[var(--card)] transition-colors hover:bg-[var(--ink-hover)] disabled:cursor-not-allowed disabled:opacity-40">
                 {busy ? <Loader2 size={17} className="animate-spin" aria-hidden="true" /> : <ArrowUp size={18} aria-hidden="true" />}
               </button>
             </div>
-            <p className="mt-1.5 hidden text-sm leading-relaxed text-slate-600 sm:block [@media(max-height:700px)]:hidden">{c.sessionNote}</p>
+            <p className="mt-1.5 hidden text-sm leading-relaxed text-[var(--muted)] sm:block [@media(max-height:700px)]:hidden">{c.sessionNote}</p>
           </form>
         </section>
 
         {/* Panel data ERP / sidebar kiri (xl:) — tanpa sub-bar tambahan */}
         <section
           aria-label={panelTabLabel}
-          className={`min-h-0 min-w-0 flex-col bg-white lg:flex xl:flex-row ${isErp ? 'lg:order-1' : 'lg:order-2'} ${mobileTab === 'catalog' ? 'flex' : 'hidden'}`}
+          className={`min-h-0 min-w-0 flex-col bg-[var(--card)] lg:flex xl:flex-row ${isErp ? 'lg:order-1' : 'lg:order-2'} ${mobileTab === 'catalog' ? 'flex' : 'hidden'}`}
           data-testid="side-panel"
         >
           {isErp && (
-            <nav className="hidden w-[198px] shrink-0 flex-col gap-3 overflow-y-auto border-r border-[#e7e2d9] bg-[#fbfaf7] px-2.5 py-2.5 xl:flex" aria-label={lang === 'id' ? 'Modul ERP Nusa Rasa' : 'Nusa Rasa ERP modules'} data-testid="erp-module-sidebar">
+            <nav className="hidden w-[198px] shrink-0 flex-col gap-3 overflow-y-auto border-r border-[var(--line)] bg-[var(--soft)] px-2.5 py-2.5 xl:flex" aria-label={lang === 'id' ? 'Modul ERP Nusa Rasa' : 'Nusa Rasa ERP modules'} data-testid="erp-module-sidebar">
               {erpGroups.map((group) => (
                 <div key={group.heading.id}>
-                  <p className="px-2 text-sm font-bold uppercase tracking-wide text-[#0f172a]/55">{group.heading[lang]}</p>
+                  <p className="px-2 text-sm font-bold uppercase tracking-wide text-[var(--muted)]">{group.heading[lang]}</p>
                   <div className="mt-1 flex flex-col gap-0.5">
                     {group.ids.map((id) => {
                       const cs = state?.cases?.find((item) => item.id === id);
@@ -1566,11 +1566,11 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
                       return (
                         <button key={id} type="button" data-testid={`context-chip-${id}`} aria-pressed={context === id} aria-label={cs?.title[lang] ?? CASE_SHORT_LABELS[id][lang]}
                           onClick={() => { setCanvasTab('data'); selectContext(id); }} disabled={busy}
-                          className={`inline-flex min-h-[36px] w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm font-semibold transition-colors disabled:opacity-50 ${context === id ? 'bg-[#0f766e] font-bold text-white' : 'text-[#0f172a]/85 hover:bg-teal-50 hover:text-[#0f766e]'}`}>
+                          className={`inline-flex min-h-[36px] w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm font-semibold transition-colors disabled:opacity-50 ${context === id ? 'bg-[var(--ink)] font-bold text-[var(--card)]' : 'text-[var(--muted)] hover:bg-[var(--tint)] hover:text-[var(--burnt)]'}`}>
                           <Icon size={15} className="shrink-0" aria-hidden="true" />
                           <span className="min-w-0 flex-1 truncate">{CASE_SHORT_LABELS[id][lang]}</span>
                           {badge !== undefined && badge > 0 && (
-                            <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-sm font-bold leading-none ${context === id ? 'bg-white/25 text-white' : 'bg-amber-100 text-amber-900'}`}>{badge}</span>
+                            <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-sm font-bold leading-none ${context === id ? 'bg-white/25 text-[var(--card)]' : 'bg-[var(--warn-soft)] text-[var(--warn)]'}`}>{badge}</span>
                           )}
                         </button>
                       );

@@ -35,14 +35,14 @@ function LangSwitch() {
   const { lang, setLang } = useLang();
   const c = useCopy(COPY);
   return (
-    <div className="inline-flex rounded-full border border-[#cbd5e1] bg-white p-0.5 text-sm font-bold" role="group" aria-label={c.langLabel}>
+    <div className="modes inline-flex text-sm" role="group" aria-label={c.langLabel}>
       {(['id', 'en'] as const).map((l) => (
         <button
           key={l}
           type="button"
           onClick={() => setLang(l)}
           aria-pressed={lang === l}
-          className={`inline-flex min-h-[34px] min-w-[2.2rem] items-center justify-center rounded-full px-2 py-1 uppercase transition-colors sm:min-h-[38px] sm:min-w-[2.4rem] ${lang === l ? 'bg-[#0f172a] text-[#f8fafc]' : 'text-[#0f172a]/80 hover:text-[#0f766e]'}`}
+          className="inline-flex min-h-[34px] min-w-[2.2rem] items-center justify-center px-2.5 py-1 uppercase sm:min-h-[38px] sm:min-w-[2.4rem]"
         >
           {l}
         </button>
@@ -73,30 +73,30 @@ const DemoAgentic = () => {
   };
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[#f6f4ef] text-[#0f172a]">
+    <div className="flex min-h-dvh flex-col bg-[var(--paper)] text-[var(--ink)]">
       <a
         href="#demo-workspace"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-[60] focus:rounded-full focus:bg-[#0f172a] focus:px-4 focus:py-2 focus:text-[#f8fafc]"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-[60] focus:rounded-full focus:bg-[var(--ink)] focus:px-4 focus:py-2 focus:text-[var(--card)]"
       >
         {c.skip}
       </a>
 
-      <header className="sticky top-0 z-50 border-b border-[#e7e2d9] bg-[#f8fafc]/95 backdrop-blur">
+      <header className="sticky top-0 z-50 border-b border-[var(--line)] bg-[var(--paper)]">
         <div className="mx-auto flex h-[50px] w-full max-w-[1520px] items-center justify-between gap-2 px-3 sm:h-12 sm:gap-3 sm:px-4">
-          <Link to="/" className="flex min-h-[40px] min-w-0 items-center gap-2 font-display text-sm font-bold tracking-tight text-[#0f172a] sm:text-base">
+          <Link to="/" className="flex min-h-[40px] min-w-0 items-center gap-2 font-display text-sm font-bold tracking-tight text-[var(--ink)] sm:text-base">
             <span className="whitespace-nowrap">Kuon Studio</span>
-            <span className="shrink-0 whitespace-nowrap rounded-full bg-[#0f766e] px-2 py-0.5 text-sm font-bold leading-none text-white">
+            <span className="shrink-0 whitespace-nowrap rounded-full bg-[var(--ink)] px-2 py-0.5 text-sm font-bold leading-none text-[var(--card)]">
               Agentic Flow
             </span>
           </Link>
           <nav className="flex shrink-0 items-center gap-2 sm:gap-5" aria-label="Primary">
-            <Link to="/kasus" className="hidden font-display text-sm font-semibold text-[#0f172a]/80 transition-colors hover:text-[#0f766e] sm:inline">
+            <Link to="/kasus" className="hidden font-display text-sm font-semibold text-[var(--muted)] transition-colors hover:text-[var(--burnt)] sm:inline">
               {c.cases}
             </Link>
-            <a href="/#contact" className="hidden font-display text-sm font-semibold text-[#0f172a]/80 transition-colors hover:text-[#0f766e] sm:inline">
+            <a href="/#contact" className="hidden font-display text-sm font-semibold text-[var(--muted)] transition-colors hover:text-[var(--burnt)] sm:inline">
               {c.contact}
             </a>
-            <button type="button" onClick={showOtherCases} className="hidden items-center gap-1 font-display text-sm font-semibold text-[#0f766e] underline-offset-2 hover:underline md:inline-flex">
+            <button type="button" onClick={showOtherCases} className="hidden items-center gap-1 font-display text-sm font-semibold text-[var(--burnt)] underline-offset-2 hover:underline md:inline-flex">
               <FlaskConical size={15} aria-hidden="true" />
               <span>{c.otherTitle}</span>
             </button>
@@ -113,16 +113,16 @@ const DemoAgentic = () => {
           </div>
         </section>
 
-        <section id="kasus-lain" aria-labelledby="kasus-lain-title" className="scroll-mt-[52px] border-t border-[#e7e2d9] bg-[#f8fafc] pb-[calc(4rem+env(safe-area-inset-bottom))] pt-8 sm:scroll-mt-14 sm:pt-10">
+        <section id="kasus-lain" aria-labelledby="kasus-lain-title" className="scroll-mt-[52px] border-t border-[var(--line)] bg-[var(--paper)] pb-[calc(4rem+env(safe-area-inset-bottom))] pt-8 sm:scroll-mt-14 sm:pt-10">
           <div className="wrap">
             <h2 id="kasus-lain-title" className="mt-2 text-2xl font-bold leading-tight">{c.otherTitle}</h2>
-            <p className="mt-2 max-w-3xl text-[15px] leading-relaxed text-[#0f172a]/80">{c.otherLead}</p>
+            <p className="mt-2 max-w-3xl text-[15px] leading-relaxed text-[var(--muted)]">{c.otherLead}</p>
             <button
               type="button"
               data-testid="toggle-other-cases"
               aria-expanded={showOther}
               onClick={() => setShowOther((v) => !v)}
-              className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#0f766e] bg-white px-4 py-2.5 text-sm font-bold text-[#0f766e] transition-colors hover:bg-teal-50"
+              className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[var(--burnt)] bg-[var(--card)] px-4 py-2.5 text-sm font-bold text-[var(--burnt)] transition-colors hover:bg-[var(--tint)]"
             >
               {showOther ? c.otherHide : c.otherShow}
               <ChevronDown size={16} aria-hidden="true" className={showOther ? 'rotate-180' : ''} />

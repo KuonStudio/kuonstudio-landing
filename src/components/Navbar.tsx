@@ -34,20 +34,14 @@ const LangSwitch = () => {
   const { lang, setLang } = useLang();
   const c = useCopy(COPY);
   return (
-    <div
-      className="inline-flex rounded-full border border-[#cbd5e1] p-0.5 font-display text-xs font-semibold"
-      role="group"
-      aria-label={c.langLabel}
-    >
+    <div className="modes inline-flex font-display text-[0.82rem]" role="group" aria-label={c.langLabel}>
       {(['id', 'en'] as const).map((l) => (
         <button
           key={l}
           type="button"
           onClick={() => setLang(l)}
           aria-pressed={lang === l}
-          className={`min-w-[2rem] rounded-full px-2 py-1.5 uppercase transition-colors ${
-            lang === l ? 'bg-[#0f172a] text-[#f8fafc]' : 'text-[#0f172a]/70 hover:text-[#0f172a]'
-          }`}
+          className="min-w-[2.1rem] px-2.5 py-1.5 uppercase"
         >
           {l}
         </button>
@@ -65,17 +59,19 @@ const Navbar = () => {
   const contactTo = isHome ? '#contact' : '/#contact';
   const anchor = (href: string) => (isHome ? href : `/${href}`);
   const linkCls =
-    'font-display text-sm font-semibold text-[#0f172a]/80 transition-colors hover:text-[#0f766e]';
+    'font-display text-[0.92rem] font-[510] tracking-[-0.022em] transition-colors hover:text-[var(--burnt)]';
+  const brandCls =
+    'font-display text-xl font-bold leading-none tracking-[-0.048em] text-[var(--ink)] sm:text-[1.45rem]';
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 border-b border-[#e2e8f0] bg-[#f8fafc]/95 backdrop-blur">
-      <div className="wrap flex items-center justify-between gap-3 py-3 sm:py-4">
+    <header className="fixed top-0 left-0 right-0 z-50 border-b border-[var(--line)] bg-[var(--paper)]">
+      <div className="wrap flex h-[4.5rem] items-center justify-between gap-3">
         {isHome ? (
-          <a href="#top" className="font-display text-base font-bold tracking-tight text-[#0f172a] sm:text-lg">
+          <a href="#top" className={brandCls}>
             Kuon Studio
           </a>
         ) : (
-          <Link to="/" className="font-display text-base font-bold tracking-tight text-[#0f172a] sm:text-lg">
+          <Link to="/" className={brandCls}>
             Kuon Studio
           </Link>
         )}
@@ -91,18 +87,14 @@ const Navbar = () => {
           <Link
             to="/kasus"
             aria-current={isCases ? 'page' : undefined}
-            className={`hidden font-display text-sm font-semibold transition-colors sm:inline ${
-              isCases ? 'text-[#0f766e]' : 'text-[#0f172a]/80 hover:text-[#0f766e]'
-            }`}
+            className={`hidden sm:inline ${linkCls} ${isCases ? 'text-[var(--burnt)]' : 'text-[var(--ink)]'}`}
           >
             {c.cases}
           </Link>
           <Link
             to="/agentic-flow"
             aria-current={isDemo ? 'page' : undefined}
-            className={`hidden font-display text-sm font-semibold transition-colors sm:inline ${
-              isDemo ? 'text-[#0f766e]' : 'text-[#0f172a]/80 hover:text-[#0f766e]'
-            }`}
+            className={`hidden sm:inline ${linkCls} ${isDemo ? 'text-[var(--burnt)]' : 'text-[var(--ink)]'}`}
           >
             {c.demo}
           </Link>
@@ -113,24 +105,24 @@ const Navbar = () => {
         </nav>
       </div>
 
-      <nav className="border-t border-[#e2e8f0] sm:hidden" aria-label="Primary">
+      <nav className="border-t border-[var(--line)] bg-[var(--paper)] sm:hidden" aria-label="Primary">
         <div className="wrap flex flex-wrap items-center justify-center gap-x-5 gap-y-1 py-2">
           {c.links.map((link) => (
-            <a key={link.href} href={anchor(link.href)} className="font-display text-[13px] font-semibold text-[#0f172a]/80">
+            <a key={link.href} href={anchor(link.href)} className="font-display text-[13px] font-[510] tracking-[-0.022em] text-[var(--ink)]">
               {link.label}
             </a>
           ))}
           <Link
             to="/kasus"
             aria-current={isCases ? 'page' : undefined}
-            className={`font-display text-[13px] font-semibold ${isCases ? 'text-[#0f766e]' : 'text-[#0f172a]/80'}`}
+            className={`font-display text-[13px] font-[510] tracking-[-0.022em] ${isCases ? 'text-[var(--burnt)]' : 'text-[var(--ink)]'}`}
           >
             {c.casesShort}
           </Link>
           <Link
             to="/agentic-flow"
             aria-current={isDemo ? 'page' : undefined}
-            className={`font-display text-[13px] font-semibold ${isDemo ? 'text-[#0f766e]' : 'text-[#0f172a]/80'}`}
+            className={`font-display text-[13px] font-[510] tracking-[-0.022em] ${isDemo ? 'text-[var(--burnt)]' : 'text-[var(--ink)]'}`}
           >
             {c.demoShort}
           </Link>

@@ -75,8 +75,8 @@ const LIVE_SANDBOX_BY_SLUG: Record<string, string> = {
 function SectionHeading({ number, children }: { number: string; children: ReactNode }) {
   return (
     <div className="flex items-baseline gap-3">
-      <span className="font-display text-sm font-semibold text-[#0f766e]">{number}</span>
-      <h2 className="font-display text-2xl font-semibold text-[#0f172a]">{children}</h2>
+      <span className="font-display text-sm font-semibold text-[var(--burnt)]">{number}</span>
+      <h2 className="font-display text-2xl font-semibold text-[var(--ink)]">{children}</h2>
     </div>
   );
 }
@@ -127,14 +127,14 @@ const CaseDetail = () => {
   ];
 
   return (
-    <div className="relative min-h-screen bg-[#f8fafc] text-[#0f172a]">
+    <div className="relative min-h-screen bg-[var(--paper)] text-[var(--ink)]">
       <Navbar />
-      <main className="pt-28 pb-20 md:pt-36">
+      <main className="pt-40 pb-20 sm:pt-28 md:pt-36">
         <div className="wrap">
           <p>
             <Link
               to="/kasus"
-              className="font-display text-sm font-semibold text-[#0f766e] transition-colors hover:text-[#0f172a]"
+              className="font-display text-sm font-semibold text-[var(--burnt)] transition-colors hover:text-[var(--ink)]"
             >
               {c.back}
             </Link>
@@ -144,22 +144,22 @@ const CaseDetail = () => {
             <p className="eyebrow">
               {caseData.code} · {copy.sectorLabel}
             </p>
-            <span className="inline-flex items-center rounded-full border border-[#e2e8f0] bg-white px-2.5 py-1 font-display text-[11px] font-semibold text-[#0f766e]">
+            <span className="inline-flex items-center rounded-full border border-[var(--line)] bg-[var(--card)] px-2.5 py-1 font-display text-[11px] font-semibold text-[var(--burnt)]">
               {c.badge}
             </span>
           </div>
           <h1 className="mt-3 max-w-3xl font-display text-[clamp(2rem,4.5vw,3.25rem)] font-bold leading-[1.12]">
             {copy.title}
           </h1>
-          <p className="mt-5 max-w-2xl text-lg leading-relaxed text-[#0f172a]/70">{copy.subtitle}</p>
+          <p className="mt-5 max-w-2xl text-lg leading-relaxed text-[var(--muted)]">{copy.subtitle}</p>
 
-          <dl className="mt-10 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-[#e2e8f0] bg-[#e2e8f0] lg:grid-cols-4">
+          <dl className="mt-10 grid grid-cols-2 gap-px overflow-hidden rounded-[1.32rem] border border-[var(--line)] bg-[var(--soft)] lg:grid-cols-4">
             {copy.summaryStats.map((stat) => (
-              <div key={stat.label} className="bg-white px-5 py-4">
-                <dt className="font-display text-[11px] font-semibold uppercase tracking-wide text-[#0f172a]/50">
+              <div key={stat.label} className="bg-[var(--card)] px-5 py-4">
+                <dt className="font-display text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
                   {stat.label}
                 </dt>
-                <dd className="mt-1.5 text-[15px] font-medium leading-snug text-[#0f172a]">{stat.value}</dd>
+                <dd className="mt-1.5 text-[15px] font-medium leading-snug text-[var(--ink)]">{stat.value}</dd>
               </div>
             ))}
           </dl>
@@ -172,21 +172,21 @@ const CaseDetail = () => {
                 </SectionHeading>
                 <div className="mt-5 space-y-4">
                   {copy.painPoint.paragraphs.map((para, i) => (
-                    <p key={i} className="max-w-none text-[17px] leading-relaxed text-[#0f172a]/80">
+                    <p key={i} className="max-w-none text-[17px] leading-relaxed text-[var(--muted)]">
                       {para}
                     </p>
                   ))}
                 </div>
-                <p className="mt-8 font-display text-xs font-semibold uppercase tracking-wide text-[#0f172a]/50">
+                <p className="mt-8 font-display text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
                   {c.frictionLabel}
                 </p>
                 <ul className="mt-3">
                   {copy.painPoint.friction.map((item) => (
                     <li
                       key={item}
-                      className="flex gap-3 border-t border-[#e2e8f0] py-3.5 text-[15px] leading-relaxed text-[#0f172a]/75 last:border-b"
+                      className="flex gap-3 border-t border-[var(--line)] py-3.5 text-[15px] leading-relaxed text-[var(--muted)] last:border-b"
                     >
-                      <span className="shrink-0 font-semibold text-[#0f766e]" aria-hidden="true">
+                      <span className="shrink-0 font-semibold text-[var(--burnt)]" aria-hidden="true">
                         —
                       </span>
                       <span>{item}</span>
@@ -201,7 +201,7 @@ const CaseDetail = () => {
                 </SectionHeading>
                 <div className="mt-5 space-y-4">
                   {copy.whyLocalAi.map((para, i) => (
-                    <p key={i} className="max-w-none text-[17px] leading-relaxed text-[#0f172a]/80">
+                    <p key={i} className="max-w-none text-[17px] leading-relaxed text-[var(--muted)]">
                       {para}
                     </p>
                   ))}
@@ -216,12 +216,12 @@ const CaseDetail = () => {
                   {copy.kuonSolution.steps.map((step) => (
                     <li
                       key={step.step}
-                      className="grid grid-cols-[2.75rem_1fr] items-baseline gap-x-4 border-t border-[#e2e8f0] py-5 last:border-b sm:gap-x-6"
+                      className="grid grid-cols-[2.75rem_1fr] items-baseline gap-x-4 border-t border-[var(--line)] py-5 last:border-b sm:gap-x-6"
                     >
-                      <span className="font-display text-sm font-semibold text-[#0f766e]">{step.step}</span>
+                      <span className="font-display text-sm font-semibold text-[var(--burnt)]">{step.step}</span>
                       <span>
-                        <span className="font-display text-lg font-semibold text-[#0f172a]">{step.title}</span>
-                        <span className="mt-1 block max-w-none text-[15px] leading-relaxed text-[#0f172a]/65">
+                        <span className="font-display text-lg font-semibold text-[var(--ink)]">{step.title}</span>
+                        <span className="mt-1 block max-w-none text-[15px] leading-relaxed text-[var(--muted)]">
                           {step.detail}
                         </span>
                       </span>
@@ -242,9 +242,9 @@ const CaseDetail = () => {
                   {copy.whereAiStops.map((item) => (
                     <li
                       key={item}
-                      className="flex gap-3 border-t border-[#e2e8f0] py-3.5 text-[15px] leading-relaxed text-[#0f172a]/75 last:border-b"
+                      className="flex gap-3 border-t border-[var(--line)] py-3.5 text-[15px] leading-relaxed text-[var(--muted)] last:border-b"
                     >
-                      <span className="shrink-0 font-semibold text-[#0f766e]" aria-hidden="true">
+                      <span className="shrink-0 font-semibold text-[var(--burnt)]" aria-hidden="true">
                         —
                       </span>
                       <span>{item}</span>
@@ -261,9 +261,9 @@ const CaseDetail = () => {
                   {copy.pilotCriteria.map((item) => (
                     <li
                       key={item}
-                      className="flex gap-3 border-t border-[#e2e8f0] py-3.5 text-[15px] leading-relaxed text-[#0f172a]/75 last:border-b"
+                      className="flex gap-3 border-t border-[var(--line)] py-3.5 text-[15px] leading-relaxed text-[var(--muted)] last:border-b"
                     >
-                      <span className="shrink-0 font-semibold text-[#10b981]" aria-hidden="true">
+                      <span className="shrink-0 font-semibold text-[var(--success)]" aria-hidden="true">
                         ✓
                       </span>
                       <span>{item}</span>
@@ -271,16 +271,16 @@ const CaseDetail = () => {
                   ))}
                 </ul>
 
-                <p className="mt-10 font-display text-xs font-semibold uppercase tracking-wide text-[#0f172a]/50">
+                <p className="mt-10 font-display text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
                   {c.prepTitle}
                 </p>
                 <ul className="mt-3">
                   {copy.prepItems.map((item) => (
                     <li
                       key={item}
-                      className="flex gap-3 border-t border-[#e2e8f0] py-3.5 text-[15px] leading-relaxed text-[#0f172a]/75 last:border-b"
+                      className="flex gap-3 border-t border-[var(--line)] py-3.5 text-[15px] leading-relaxed text-[var(--muted)] last:border-b"
                     >
-                      <span className="shrink-0 font-semibold text-[#10b981]" aria-hidden="true">
+                      <span className="shrink-0 font-semibold text-[var(--success)]" aria-hidden="true">
                         ✓
                       </span>
                       <span>{item}</span>
@@ -290,7 +290,7 @@ const CaseDetail = () => {
                 <p className="mt-4">
                   <Link
                     to="/mulai"
-                    className="font-display text-sm font-semibold text-[#0f766e] transition-colors hover:text-[#0f172a]"
+                    className="font-display text-sm font-semibold text-[var(--burnt)] transition-colors hover:text-[var(--ink)]"
                   >
                     {c.prepLink}
                   </Link>
@@ -299,25 +299,25 @@ const CaseDetail = () => {
             </div>
 
             <aside className="lg:sticky lg:top-24 lg:self-start">
-              <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 shadow-[0_8px_32px_rgba(20,20,19,0.05)]">
-                <h2 className="font-display text-base font-semibold text-[#0f172a]">{c.cardTitle}</h2>
+              <div className="rounded-[1.32rem] border border-[var(--line)] bg-[var(--card)] p-6 shadow-[0_8px_32px_rgba(20,20,19,0.05)]">
+                <h2 className="font-display text-base font-semibold text-[var(--ink)]">{c.cardTitle}</h2>
                 <dl className="mt-4">
                   {cardRows.map((row) => (
                     <div
                       key={row.label}
-                      className="flex items-baseline justify-between gap-4 border-b border-[#e2e8f0]/70 py-3 last:border-b-0 last:pb-0"
+                      className="flex items-baseline justify-between gap-4 border-b border-[var(--line)] py-3 last:border-b-0 last:pb-0"
                     >
-                      <dt className="shrink-0 text-sm text-[#0f172a]/55">{row.label}</dt>
-                      <dd className="text-right text-sm font-medium leading-snug text-[#0f172a]">{row.value}</dd>
+                      <dt className="shrink-0 text-sm text-[var(--muted)]">{row.label}</dt>
+                      <dd className="text-right text-sm font-medium leading-snug text-[var(--ink)]">{row.value}</dd>
                     </div>
                   ))}
                 </dl>
 
-                <div className="mt-5 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-4">
-                  <p className="font-display text-[11px] font-semibold uppercase tracking-wide text-[#0f172a]/50">
+                <div className="mt-5 rounded-xl border border-[var(--line)] bg-[var(--paper)] p-4">
+                  <p className="font-display text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
                     {c.tryLabel}
                   </p>
-                  <p className="mt-1.5 text-[13px] italic leading-relaxed text-[#0f172a]/70">
+                  <p className="mt-1.5 text-[13px] italic leading-relaxed text-[var(--muted)]">
                     “{copy.tryPrompt.prompt}”
                   </p>
                 </div>
@@ -339,14 +339,14 @@ const CaseDetail = () => {
 
           <nav
             aria-label={c.prev + ' / ' + c.next}
-            className="mt-16 grid grid-cols-2 gap-6 border-t border-[#e2e8f0] pt-8"
+            className="mt-16 grid grid-cols-2 gap-6 border-t border-[var(--line)] pt-8"
           >
             {prev ? (
               <Link to={`/kasus/${prev.slug}`} className="group min-w-0">
-                <span className="block font-display text-xs font-semibold uppercase tracking-wide text-[#0f172a]/50">
+                <span className="block font-display text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
                   ← {c.prev} · {prev.code}
                 </span>
-                <span className="mt-1.5 block truncate font-display text-base font-semibold text-[#0f172a] transition-colors group-hover:text-[#0f766e]">
+                <span className="mt-1.5 block truncate font-display text-base font-semibold text-[var(--ink)] transition-colors group-hover:text-[var(--burnt)]">
                   {prev[lang].title}
                 </span>
               </Link>
@@ -355,10 +355,10 @@ const CaseDetail = () => {
             )}
             {next ? (
               <Link to={`/kasus/${next.slug}`} className="group min-w-0 text-right">
-                <span className="block font-display text-xs font-semibold uppercase tracking-wide text-[#0f172a]/50">
+                <span className="block font-display text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
                   {next.code} · {c.next} →
                 </span>
-                <span className="mt-1.5 block truncate font-display text-base font-semibold text-[#0f172a] transition-colors group-hover:text-[#0f766e]">
+                <span className="mt-1.5 block truncate font-display text-base font-semibold text-[var(--ink)] transition-colors group-hover:text-[var(--burnt)]">
                   {next[lang].title}
                 </span>
               </Link>

@@ -15,6 +15,9 @@ interface Env {
   ASSETS: AssetsFetcher;
   KUON_API_URL?: string;
   KUON_API_KEY?: string;
+  WHATSAPP_NUMBER?: string;
+  SELISIK_INBOUND_URL?: string;
+  SELISIK_INBOUND_TOKEN?: string;
   CASE_BY_CASE: DurableObjectNamespaceLike;
 }
 
@@ -32,6 +35,12 @@ interface ChatRequestBody {
 }
 
 const DEFAULT_KUON_API_URL = "https://api.kuonstudio.com";
+const DEFAULT_SELISIK_INBOUND_URL = "https://selisik.kuonstudio.com/api/inbound/lead";
+const LEAD_RATE_LIMIT_WINDOW_MS = 10 * 60_000;
+const LEAD_RATE_LIMIT_MAX_REQUESTS = 8;
+const LEAD_MAX_REQUEST_BYTES = 16_384;
+const LEAD_UPSTREAM_TIMEOUT_MS = 18_000;
+const leadRateLimitBuckets = new Map<string, number[]>();
 
 const MAX_MESSAGES = 12;
 const MAX_LATEST_CHARS = 2000;
@@ -372,9 +381,216 @@ async function handleChat(request: Request, env: Env): Promise<Response> {
 // /api/demo/* dijalankan Durable Object CaseByCaseDemo (worker/caseByCase) —
 // backend demo tinggal di repo & Worker yang sama, tanpa origin eksternal.
 
+function isLeadRateLimited(ip: string): boolean {
+  const now = Date.now();
+  const cutoff = now - LEAD_RATE_LIMIT_WINDOW_MS;
+  const existing = leadRateLimitBuckets.get(ip) ?? [];
+  const recent = existing.filter((ts) => ts > cutoff);
+  if (recent.length >= LEAD_RATE_LIMIT_MAX_REQUESTS) {
+    leadRateLimitBuckets.set(ip, recent);
+    return true;
+  }
+  recent.push(now);
+  leadRateLimitBuckets.set(ip, recent);
+  if (leadRateLimitBuckets.size > 500) {
+    for (const [key, timestamps] of leadRateLimitBuckets.entries()) {
+      const kept = timestamps.filter((ts) => ts > cutoff);
+      if (kept.length === 0) leadRateLimitBuckets.delete(key);
+      else leadRateLimitBuckets.set(key, kept);
+    }
+  }
+  return false;
+}
+
+function handleWaRedirect(request: Request, env: Env): Response {
+  const digits = (env.WHATSAPP_NUMBER || "").replace(/\D+/g, "");
+  const reqUrl = new URL(request.url);
+  if (!digits) {
+    return Response.redirect(new URL("/#contact", reqUrl.origin).toString(), 302);
+  }
+  const text = (reqUrl.searchParams.get("text") || "").trim().slice(0, 1200);
+  const target = text
+    ? `https://wa.me/${digits}?text=${encodeURIComponent(text)}`
+    : `https://wa.me/${digits}`;
+  return new Response(null, {
+    status: 302,
+    headers: {
+      Location: target,
+      "Cache-Control": "no-store",
+      "X-Robots-Tag": "noindex, nofollow",
+    },
+  });
+}
+
+async function postLeadWithRetry(
+  url: string,
+  token: string,
+  body: Record<string, string>
+): Promise<{ ok: boolean; status: number }> {
+  const payload = JSON.stringify(body);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), LEAD_UPSTREAM_TIMEOUT_MS);
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: payload,
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      if (res.ok) return { ok: true, status: res.status };
+      if ((res.status === 502 || res.status === 503 || res.status === 504) && attempt === 0) {
+        await new Promise((r) => setTimeout(r, 2000));
+        continue;
+      }
+      return { ok: false, status: res.status };
+    } catch {
+      clearTimeout(timer);
+      if (attempt === 0) {
+        await new Promise((r) => setTimeout(r, 2000));
+        continue;
+      }
+      return { ok: false, status: 503 };
+    }
+  }
+  return { ok: false, status: 503 };
+}
+
+async function handleLeadSubmit(request: Request, env: Env): Promise<Response> {
+  const ip = getClientIp(request);
+  if (isLeadRateLimited(ip)) {
+    return jsonResponse(
+      {
+        error: {
+          code: "rate_limited",
+          message: "Terlalu banyak pengiriman dalam beberapa menit. Coba lagi sebentar lagi.",
+        },
+      },
+      429,
+      { "Retry-After": "120" }
+    );
+  }
+
+  const contentLength = Number(request.headers.get("Content-Length") || "0");
+  if (Number.isFinite(contentLength) && contentLength > LEAD_MAX_REQUEST_BYTES) {
+    return jsonResponse(
+      { error: { code: "payload_too_large", message: "Pesan terlalu panjang." } },
+      413
+    );
+  }
+
+  let rawText: string;
+  try {
+    rawText = await request.text();
+  } catch {
+    return jsonResponse({ error: { code: "bad_request", message: "Permintaan tidak valid." } }, 400);
+  }
+  if (rawText.length > LEAD_MAX_REQUEST_BYTES) {
+    return jsonResponse(
+      { error: { code: "payload_too_large", message: "Pesan terlalu panjang." } },
+      413
+    );
+  }
+
+  let parsed: Record<string, unknown>;
+  try {
+    const val = JSON.parse(rawText);
+    if (!val || typeof val !== "object" || Array.isArray(val)) throw new Error("invalid");
+    parsed = val as Record<string, unknown>;
+  } catch {
+    return jsonResponse({ error: { code: "bad_json", message: "Format permintaan tidak valid." } }, 400);
+  }
+
+  // Honeypot anti-bot: kalau field tersembunyi terisi, balas sukses diam-diam tanpa diteruskan.
+  if (typeof parsed.website === "string" && parsed.website.trim().length > 0) {
+    return jsonResponse({ ok: true });
+  }
+
+  const name = typeof parsed.name === "string" ? parsed.name.replace(/\s+/g, " ").trim() : "";
+  const email = typeof parsed.email === "string" ? parsed.email.trim().toLowerCase() : "";
+  const whatsapp = typeof parsed.whatsapp === "string" ? parsed.whatsapp.trim().slice(0, 40) : "";
+  const message = typeof parsed.message === "string" ? parsed.message.trim() : "";
+  const source = typeof parsed.source === "string" ? parsed.source.trim().slice(0, 80) : "kuonstudio.com";
+  const page = typeof parsed.page === "string" ? parsed.page.trim().slice(0, 160) : "/";
+
+  if (name.length < 2 || name.length > 200) {
+    return jsonResponse(
+      { error: { code: "invalid_name", message: "Mohon isi nama atau nama usaha Anda." } },
+      400
+    );
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 180) {
+    return jsonResponse(
+      { error: { code: "invalid_email", message: "Mohon masukkan alamat email kerja yang valid." } },
+      400
+    );
+  }
+  if (message.length < 5 || message.length > 3000) {
+    return jsonResponse(
+      { error: { code: "invalid_message", message: "Ceritakan singkat pekerjaan yang ingin dibantu (minimal 5 karakter)." } },
+      400
+    );
+  }
+
+  const token = (env.SELISIK_INBOUND_TOKEN || "").trim();
+  const inboundUrl = (env.SELISIK_INBOUND_URL || DEFAULT_SELISIK_INBOUND_URL).trim();
+  if (!token || !inboundUrl) {
+    return jsonResponse(
+      {
+        error: {
+          code: "lead_unavailable",
+          message: "Formulir belum tersambung ke server penerima. Silakan kirim lewat email social@kuonstudio.com.",
+        },
+      },
+      503
+    );
+  }
+
+  const result = await postLeadWithRetry(inboundUrl, token, {
+    name,
+    email,
+    whatsapp,
+    message,
+    source: source || "kuonstudio.com",
+    page: page || "/",
+  });
+  if (!result.ok) {
+    return jsonResponse(
+      {
+        error: {
+          code: "lead_delivery_failed",
+          message: "Server sedang sibuk. Silakan coba lagi sebentar atau kirim langsung ke social@kuonstudio.com.",
+        },
+      },
+      503
+    );
+  }
+
+  return jsonResponse({ ok: true });
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+
+    if (url.pathname === "/api/wa") {
+      if (request.method !== "GET") {
+        return jsonResponse({ error: { code: "method_not_allowed", message: "Use GET." } }, 405);
+      }
+      return handleWaRedirect(request, env);
+    }
+
+    if (url.pathname === "/api/lead") {
+      if (request.method !== "POST") {
+        return jsonResponse({ error: { code: "method_not_allowed", message: "Use POST." } }, 405);
+      }
+      return handleLeadSubmit(request, env);
+    }
 
     if (url.pathname === "/api/kuon/health") {
       if (request.method !== "GET") {

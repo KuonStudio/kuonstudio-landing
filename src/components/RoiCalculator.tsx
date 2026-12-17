@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useCopy } from '@/lib/i18n';
-import { waLink } from '@/lib/contact';
+import { queueContactPrefill, scrollToContact } from '@/lib/contact';
 import {
   calculateRoi,
   formatHours,
@@ -45,6 +45,7 @@ const COPY: Record<'id' | 'en', {
   negativeHint: string;
   context: string;
   waCta: string;
+  source: string;
   monthWord: string;
   hourWord: string;
   hoursPerDay: string;
@@ -78,7 +79,8 @@ const COPY: Record<'id' | 'en', {
     negativeHint: 'Nilai waktu yang dihemat belum melebihi biaya operasional. Uji satu alur kerja dulu untuk mengukur manfaatnya.',
     context:
       'Waktu yang dihemat bisa dipakai untuk pekerjaan lain. Pengeluaran perusahaan belum tentu berkurang.',
-    waCta: 'Bahas angka ini lewat WhatsApp',
+    waCta: 'Kirim hitungan ini & minta saran awal',
+    source: 'Kalkulator ROI',
     monthWord: 'bulan',
     hourWord: 'jam',
     hoursPerDay: 'jam/hari',
@@ -119,7 +121,8 @@ const COPY: Record<'id' | 'en', {
     negativeHint: 'The estimated value of time saved does not exceed operating costs. Test one workflow first to measure the benefits.',
     context:
       'A time-value simulation, not an automatic cash saving. Test it first on one workflow.',
-    waCta: 'Discuss these numbers on WhatsApp',
+    waCta: 'Send this estimate & get pilot advice',
+    source: 'ROI Calculator',
     monthWord: 'months',
     hourWord: 'hours',
     hoursPerDay: 'hours/day',
@@ -215,12 +218,12 @@ const RoiCalculator = () => {
   const renderRow = (row: { label: string; value: string; strong?: boolean }) => (
     <div
       key={row.label}
-      className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-[#e2e8f0] py-3 first:border-t-0 first:pt-1"
+      className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-[var(--line)] py-3 first:border-t-0 first:pt-1"
     >
-      <dt className={`text-sm ${row.strong ? 'font-semibold text-[#0f172a]' : 'text-[#0f172a]/70'}`}>{row.label}</dt>
+      <dt className={`text-sm ${row.strong ? 'font-semibold text-[var(--ink)]' : 'text-[var(--muted)]'}`}>{row.label}</dt>
       <dd
         className={`ml-auto max-w-full text-right font-display [overflow-wrap:anywhere] ${
-          row.strong ? 'text-base font-bold text-[#0f172a]' : 'text-[15px] font-semibold text-[#0f172a]/85'
+          row.strong ? 'text-base font-bold text-[var(--ink)]' : 'text-[15px] font-semibold text-[var(--muted)]'
         }`}
       >
         {row.value}
@@ -229,13 +232,13 @@ const RoiCalculator = () => {
   );
 
   return (
-    <section id="kalkulator-roi" className="scroll-mt-24 border-t border-[#e2e8f0] py-16 md:py-20">
+    <section id="kalkulator-roi" className="scroll-mt-24 border-t border-[var(--line)] py-14 md:py-[4.5rem]">
       <div className="wrap">
-        <h2 className="max-w-2xl font-display text-2xl font-bold leading-tight text-[#0f172a] md:text-[2rem]">
+        <h2 className="max-w-2xl font-display text-[clamp(1.9rem,3vw,2.55rem)] font-[590] leading-[1.1] tracking-[-0.055em] text-[var(--ink)]">
           {c.title}
         </h2>
-        <p className="mt-3 max-w-2xl text-[17px] leading-relaxed text-[#0f172a]/75">{c.intro}</p>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#0f172a]/65">{c.assumptions}</p>
+        <p className="mt-3 max-w-2xl text-[17px] leading-relaxed text-[var(--muted)]">{c.intro}</p>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--muted)]">{c.assumptions}</p>
 
         <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-[1fr_420px] lg:gap-14">
           <form
@@ -245,12 +248,12 @@ const RoiCalculator = () => {
           >
             {c.fields.map((field) => (
               <div key={field.id}>
-                <label htmlFor={`roi-${field.id}`} className="font-display text-sm font-semibold text-[#0f172a]">
+                <label htmlFor={`roi-${field.id}`} className="font-display text-sm font-semibold text-[var(--ink)]">
                   {field.label}
                 </label>
                 <div className="relative mt-1.5">
                   {field.prefix && (
-                    <span aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 font-display text-sm font-semibold text-[#0f172a]/45">
+                    <span aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 font-display text-sm font-semibold text-[var(--muted)]">
                       {field.prefix}
                     </span>
                   )}
@@ -265,7 +268,7 @@ const RoiCalculator = () => {
                     className={`field ${field.prefix ? '!pl-10' : ''} ${field.suffix ? '!pr-10' : ''}`}
                   />
                   {field.suffix && (
-                    <span aria-hidden="true" className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 font-display text-sm font-semibold text-[#0f172a]/45">
+                    <span aria-hidden="true" className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 font-display text-sm font-semibold text-[var(--muted)]">
                       {field.suffix}
                     </span>
                   )}
@@ -274,23 +277,34 @@ const RoiCalculator = () => {
             ))}
           </form>
 
-          <div className="rounded-2xl border border-[#e2e8f0] bg-white p-6 md:p-7 lg:sticky lg:top-24 lg:self-start">
-            <h3 className="font-display text-base font-semibold text-[#0f172a]">{c.resultsTitle}</h3>
+          <div className="shadow-signature rounded-[1.32rem] border border-[var(--line)] bg-[var(--card)] p-6 md:p-7 lg:sticky lg:top-24 lg:self-start">
+            <h3 className="font-display text-base font-semibold text-[var(--ink)]">{c.resultsTitle}</h3>
             <dl aria-live="polite" className="mt-4">
               {primaryRows.map(renderRow)}
             </dl>
             <details className="mt-2">
-              <summary className="cursor-pointer py-2 font-display text-sm font-semibold text-[#0f766e] transition-colors hover:text-[#0f172a]">
+              <summary className="cursor-pointer py-2 font-display text-sm font-semibold text-[var(--burnt)] transition-colors hover:text-[var(--ink)]">
                 {c.detailsSummary}
               </summary>
               <dl>{secondaryRows.map(renderRow)}</dl>
             </details>
-            {incomplete && <p className="mt-3 text-sm leading-relaxed text-[#0f172a]/65">{c.incomplete}</p>}
-            {negative && <p className="mt-3 text-sm leading-relaxed text-[#9a3412]">{c.negativeHint}</p>}
-            <p className="mt-4 border-t border-[#e2e8f0] pt-4 text-sm leading-relaxed text-[#0f172a]/70">{c.context}</p>
-            <a href={waLink(waText)} target="_blank" rel="noopener noreferrer" className="btn-primary mt-5 w-full sm:w-auto">
+            {incomplete && <p className="mt-3 text-sm leading-relaxed text-[var(--muted)]">{c.incomplete}</p>}
+            {negative && <p className="mt-3 text-sm leading-relaxed text-[var(--danger)]">{c.negativeHint}</p>}
+            <p className="mt-4 border-t border-[var(--line)] pt-4 text-sm leading-relaxed text-[var(--muted)]">{c.context}</p>
+            <button
+              type="button"
+              onClick={() => {
+                queueContactPrefill({
+                  message: waText,
+                  source: c.source,
+                  page: '/',
+                });
+                scrollToContact();
+              }}
+              className="btn-primary mt-5 w-full sm:w-auto"
+            >
               {c.waCta}
-            </a>
+            </button>
           </div>
         </div>
       </div>

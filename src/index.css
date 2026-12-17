@@ -1,4 +1,5 @@
-/* Fonts loaded via index.html: Plus Jakarta Sans (UI/body), JetBrains Mono (labels/code) */
+/* Fonts loaded via index.html: Inter (UI/body/headings), Geist Mono (labels/code) */
+/* Design tokens: 1:1 with https://panggil.net/id/ (see DESIGN_SPEC_PANGGIL_1TO1.md) */
 
 @tailwind base;
 @tailwind components;
@@ -6,45 +7,56 @@
 
 @layer base {
   :root {
-    --background: 210 40% 98%;
-    --foreground: 222 47% 11%;
+    /* Panggil.net color tokens */
+    --paper: oklch(99.72% 0.001 70);
+    --card: oklch(99.96% 0.0005 70);
+    --ink: oklch(20.5% 0.003 58);
+    --ink-hover: oklch(31% 0.006 58);
+    --muted: oklch(45% 0.006 275);
+    --line: oklch(91.7% 0.003 275);
+    --soft: oklch(96.5% 0.003 275);
+    --soft-hover: oklch(92.3% 0.003 60);
+    --hot: oklch(72.8% 0.159 56);
+    --hot-hover: oklch(77.5% 0.149 60);
+    --deep: oklch(62.7% 0.168 48);
+    --burnt: oklch(49% 0.138 46);
+    --tint: oklch(95.8% 0.038 68);
+    --success: oklch(45% 0.104 159);
+    --success-soft: oklch(95.5% 0.03 159);
+    --warn: oklch(52% 0.13 70);
+    --warn-soft: oklch(96% 0.035 80);
+    --danger: oklch(52% 0.19 25);
+    --danger-hover: oklch(44% 0.17 25);
+    --danger-soft: oklch(96% 0.025 25);
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --radius: 0.9rem;
 
-    --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
+    /* shadcn aliases (full colors; tailwind.config maps them with var()) */
+    --background: var(--paper);
+    --foreground: var(--ink);
+    --card-foreground: var(--ink);
+    --popover: var(--card);
+    --popover-foreground: var(--ink);
+    --primary: var(--ink);
+    --primary-foreground: var(--card);
+    --secondary: var(--soft);
+    --secondary-foreground: var(--ink);
+    --muted-foreground: var(--muted);
+    --accent: var(--tint);
+    --accent-foreground: var(--burnt);
+    --destructive: var(--danger);
+    --destructive-foreground: var(--card);
+    --border: var(--line);
+    --input: var(--line);
+    --ring: var(--burnt);
 
-    --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
-
-    --primary: 222 47% 11%;
-    --primary-foreground: 210 40% 98%;
-
-    --secondary: 210 40% 94%;
-    --secondary-foreground: 222 47% 11%;
-
-    --muted: 210 40% 94%;
-    --muted-foreground: 215 16% 42%;
-
-    --accent: 175 77% 26%;
-    --accent-foreground: 0 0% 100%;
-
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-
-    --border: 214 32% 91%;
-    --input: 214 32% 91%;
-    --ring: 175 77% 26%;
-
-    --radius: 0.75rem;
-
-    /* Kuon tokens (Titanium & Deep Teal) */
-    --paper: #f8fafc;
-    --ink: #0f172a;
-    --stone: #e2e8f0;
-    --fog: #cbd5e1;
-    --clay: #0d9488;
-    --clay-ink: #0f766e; /* deep teal for text on light surface; >5.2:1 */
-    --sky: #0284c7;
-    --moss: #10b981;
+    /* legacy Kuon aliases, kept so older token names resolve to Panggil values */
+    --stone: var(--line);
+    --fog: var(--soft-hover);
+    --clay: var(--burnt);
+    --clay-ink: var(--burnt);
+    --sky: var(--deep);
+    --moss: var(--success);
   }
 }
 
@@ -58,32 +70,65 @@
   }
 
   body {
-    @apply bg-background text-foreground antialiased;
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    font-size: 16px;
-    line-height: 1.65;
+    @apply bg-[var(--paper)] text-[var(--ink)] antialiased;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+    font-size: 1rem;
+    line-height: 1.55;
+    letter-spacing: -0.018em;
   }
 
-  h1, h2, h3, h4, h5, h6 {
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    letter-spacing: -0.025em;
-    line-height: 1.14;
+  h1 {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+    font-size: clamp(2.75rem, 5.3vw, 4.625rem);
+    font-weight: 685;
+    letter-spacing: -0.055em;
+    line-height: 1.06;
     text-wrap: balance;
+  }
+
+  h1 span {
+    color: var(--deep);
+  }
+
+  h2 {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+    font-size: clamp(2rem, 4vw, 3.25rem);
+    font-weight: 660;
+    letter-spacing: -0.052em;
+    line-height: 1.1;
+    text-wrap: balance;
+  }
+
+  h3 {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+    font-size: clamp(1.1875rem, 2vw, 1.5rem);
+    font-weight: 635;
+    letter-spacing: -0.04em;
+    line-height: 1.2;
+  }
+
+  h4, h5, h6 {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+    letter-spacing: -0.04em;
+    line-height: 1.2;
   }
 
   p {
     max-width: 65ch;
   }
 
+  code, kbd, samp, pre {
+    font-family: 'Geist Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+
   ::selection {
-    background: #0f766e;
-    color: #f8fafc;
+    background: var(--hot);
+    color: var(--ink);
   }
 
   :focus-visible {
-    outline: 2px solid #0d9488;
+    outline: 2.5px solid var(--burnt);
     outline-offset: 3px;
-    border-radius: 4px;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -99,29 +144,57 @@
 
 @layer components {
   .wrap {
-    @apply max-w-6xl mx-auto px-5 md:px-8;
+    @apply mx-auto px-5 md:px-8;
+    width: min(95%, 74rem);
+    max-width: 74rem;
   }
 
   .eyebrow {
-    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
-    font-size: 0.78rem;
-    font-weight: 600;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    color: #0f766e;
+    font-family: 'Geist Mono', ui-monospace, SFMono-Regular, monospace;
+    font-size: 0.82rem;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    color: var(--burnt);
   }
 
+  .mono-badge {
+    font-family: 'Geist Mono', ui-monospace, SFMono-Regular, monospace;
+    color: var(--burnt);
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 0.48rem;
+    padding: 0.32em 0.75em;
+  }
+
+  .dot-grid {
+    background-image: radial-gradient(oklch(89% 0.005 60) 1px, transparent 1.1px);
+    background-size: 16px 16px;
+    background-position: 50% 50%;
+  }
+
+  .shadow-signature {
+    box-shadow: 0 1px 3px rgb(33 22 9 / 4%), 0 14px 32px -14px rgb(33 22 9 / 14%);
+  }
+
+  /* Hero agent diagram: signature card on a subtle dot grid (no dark teal block). */
   .agent-map {
-    background:
-      radial-gradient(circle, rgb(153 246 228 / 12%) 1px, transparent 1px) center / 18px 18px,
-      radial-gradient(ellipse at center, #115e59, #0b3536 80%);
+    background-color: var(--card);
+    background-image: radial-gradient(oklch(89% 0.005 60) 1px, transparent 1.1px);
+    background-size: 16px 16px;
+    background-position: 50% 50%;
+    border: 1px solid var(--line);
+    border-radius: 1.32rem;
+    box-shadow:
+      0 0 0 0.46rem var(--paper),
+      0 1px 3px rgb(33 22 9 / 4%),
+      0 14px 32px -14px rgb(33 22 9 / 14%);
   }
 
   .agent-steps > li:not(:last-child)::before {
     content: '';
     position: absolute;
     inset: 2.25rem auto 0 1.125rem;
-    border-left: 1px dashed #5ba79c;
+    border-left: 1px dashed var(--line);
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -134,90 +207,138 @@
   }
 
   .btn-primary {
-    @apply inline-flex items-center justify-center px-6 py-3.5 text-base font-semibold transition-colors duration-200;
-    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
-    background: #0f172a;
-    color: #f8fafc;
-    border-radius: 999px;
+    @apply inline-flex items-center justify-center px-6 py-3.5 text-base transition-all duration-150;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+    font-weight: 590;
+    letter-spacing: -0.022em;
+    background: var(--ink);
+    color: var(--card);
+    border-radius: 2rem;
   }
 
   .btn-primary:hover {
-    background: #0f766e;
-    color: #f8fafc;
+    background: var(--ink-hover);
+    box-shadow: 0 1px 3px rgb(33 22 9 / 6%), 0 10px 24px -12px rgb(33 22 9 / 20%);
+  }
+
+  .btn-primary:active,
+  .btn-secondary:active,
+  .btn-hot:active {
+    transform: translateY(1px);
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center px-6 py-3.5 text-base transition-all duration-150;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+    font-weight: 590;
+    letter-spacing: -0.022em;
+    background: var(--soft);
+    color: var(--ink);
+    border-radius: 2rem;
+  }
+
+  .btn-secondary:hover {
+    background: var(--soft-hover);
+  }
+
+  .btn-hot {
+    @apply inline-flex items-center justify-center px-6 py-3.5 text-base transition-all duration-150;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+    font-weight: 590;
+    letter-spacing: -0.022em;
+    background: var(--hot);
+    color: var(--ink);
+    border-radius: 2rem;
+  }
+
+  .btn-hot:hover {
+    background: var(--hot-hover);
   }
 
   .btn-primary:disabled,
-  .btn-secondary:disabled {
+  .btn-secondary:disabled,
+  .btn-hot:disabled {
     opacity: 0.45;
     cursor: not-allowed;
     pointer-events: none;
   }
 
   .btn-primary:disabled:hover {
-    background: #0f172a;
+    background: var(--ink);
   }
 
   .btn-secondary:disabled:hover {
-    border-color: #cbd5e1;
+    background: var(--soft);
   }
 
-  .btn-secondary {
-    @apply inline-flex items-center justify-center px-6 py-3.5 text-base font-semibold transition-colors duration-200;
-    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
-    background: transparent;
-    color: #0f172a;
-    border: 1px solid #cbd5e1;
-    border-radius: 999px;
+  /* Segmented control (.modes in Panggil.net): soft track, elevated card thumb. */
+  .modes {
+    background: var(--soft);
+    border-radius: 0.9rem;
+    padding: 0.2rem;
+    box-shadow: inset 0 1px 2px rgb(29 24 18 / 4%);
   }
 
-  .btn-secondary:hover {
-    border-color: #0f172a;
+  .modes > button {
+    border-radius: 0.68rem;
+    color: var(--muted);
+    font-weight: 590;
+    letter-spacing: -0.022em;
+    transition: background-color 0.16s var(--ease), color 0.16s var(--ease), box-shadow 0.16s var(--ease);
+  }
+
+  .modes > button[aria-pressed='true'] {
+    background: var(--card);
+    color: var(--ink);
+    box-shadow: 0 1px 3px rgb(23 23 23 / 9%), 0 3px 8px rgb(23 23 23 / 5%);
+  }
+
+  .modes > button[aria-pressed='true'] svg {
+    color: var(--hot);
   }
 
   .card-studio {
     @apply p-7 md:p-8 transition-shadow duration-200;
-    background: #ffffff;
-    border: 1px solid var(--stone);
-    border-radius: 16px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 1.32rem;
+    box-shadow: 0 1px 3px rgb(33 22 9 / 4%), 0 14px 32px -14px rgb(33 22 9 / 14%);
   }
 
   .card-studio:hover {
-    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.07);
-  }
-
-  .card-accent {
-    height: 4px;
-    border-radius: 999px;
-    margin-bottom: 1.25rem;
+    box-shadow: 0 1px 3px rgb(33 22 9 / 6%), 0 18px 38px -14px rgb(33 22 9 / 18%);
   }
 
   .field {
-    @apply w-full px-4 py-3 text-base bg-white transition-colors;
-    border: 1px solid var(--stone);
-    border-radius: 12px;
-    color: #0f172a;
+    @apply w-full px-4 py-3 text-base transition-colors;
+    border: 1px solid var(--line);
+    border-radius: 0.9rem;
+    background: var(--card);
+    color: var(--ink);
     min-height: 52px;
   }
 
   .field::placeholder {
-    color: #94a3b8;
+    color: var(--muted);
   }
 
   .field:focus {
-    outline: 2px solid #0d9488;
+    outline: 2.5px solid var(--burnt);
     outline-offset: 1px;
-    border-color: #0d9488;
+    border-color: var(--burnt);
   }
 
   .nav-link {
-    @apply transition-colors duration-200 text-[15px];
-    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
-    font-weight: 500;
-    color: #0f172a;
+    @apply transition-colors duration-200;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+    font-size: 0.92rem;
+    font-weight: 510;
+    letter-spacing: -0.022em;
+    color: var(--ink);
   }
 
   .nav-link:hover {
-    color: #0f766e;
+    color: var(--burnt);
   }
 }
 
@@ -244,7 +365,7 @@
 }
 
 .animate-rise {
-  animation: rise 0.7s ease-out both;
+  animation: rise 0.7s var(--ease) both;
 }
 
 .animation-delay-100 { animation-delay: 0.1s; }
@@ -263,3 +384,4 @@
 .animate-pulse-dot {
   animation: pulse-dot 1.8s ease-in-out infinite;
 }
+

@@ -219,17 +219,14 @@ const PROCESS_COPY: Record<'id' | 'en', { title: string; rows: Row[]; guideLink:
 
 function NumberedRows({ rows }: { rows: Row[] }) {
   return (
-    <ol className="mt-6">
+    <ol className="mt-8 grid gap-8 md:grid-cols-3 md:gap-6 lg:gap-8">
       {rows.map((row, i) => (
-        <li
-          key={row.title}
-          className="grid grid-cols-[2.5rem_1fr] items-baseline gap-x-4 gap-y-1 border-t border-[#e2e8f0] py-5 last:border-b sm:grid-cols-[3.5rem_260px_1fr] sm:gap-x-6"
-        >
-          <span className="font-display text-sm font-semibold text-[#0f766e]">
+        <li key={row.title} className="border-t border-dashed border-[var(--burnt)] pt-5">
+          <span className="mono-badge font-mono text-sm">
             {String(i + 1).padStart(2, '0')}
           </span>
-          <span className="font-display text-lg font-semibold text-[#0f172a]">{row.title}</span>
-          <span className="col-span-2 text-[15px] text-[#0f172a]/70 sm:col-span-1">{row.desc}</span>
+          <h3 className="mt-3 font-display text-lg font-[635] tracking-[-0.04em] text-[var(--ink)]">{row.title}</h3>
+          <p className="mt-2 text-[15px] leading-relaxed text-[var(--muted)]">{row.desc}</p>
         </li>
       ))}
     </ol>
@@ -239,34 +236,34 @@ function NumberedRows({ rows }: { rows: Row[] }) {
 export const ServicesSection = () => {
   const c = useCopy(SERVICES_COPY);
   return (
-    <section id="layanan" className="scroll-mt-24 py-16 md:py-20">
+    <section id="layanan" className="scroll-mt-24 py-14 md:py-[4.5rem]">
       <div className="wrap">
-        <h2 className="max-w-2xl font-display text-2xl font-bold leading-tight text-[#0f172a] md:text-[2rem]">
+        <h2 className="max-w-2xl font-display text-[clamp(1.9rem,3vw,2.55rem)] font-[590] leading-[1.1] tracking-[-0.055em] text-[var(--ink)]">
           {c.title}
         </h2>
-        <p className="mt-3 max-w-2xl text-[17px] leading-relaxed text-[#0f172a]/75">{c.intro}</p>
+        <p className="mt-3 max-w-2xl text-[17px] leading-relaxed text-[var(--muted)]">{c.intro}</p>
 
         <ol className="mt-8">
           {c.rows.map((row, i) => (
-            <li key={row.name} className="border-t border-[#e2e8f0] py-6 last:border-b md:py-7">
+            <li key={row.name} className="border-t border-[var(--line)] py-6 last:border-b md:py-7">
               <div className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-[3.5rem_1fr_auto] sm:items-baseline">
-                <span className="hidden font-display text-sm font-semibold text-[#0f766e] sm:block">
+                <span className="hidden font-display text-sm font-semibold text-[var(--burnt)] sm:block">
                   {String(i + 1).padStart(2, '0')}
                 </span>
-                <h3 className="font-display text-xl font-semibold text-[#0f172a] md:text-2xl">{row.name}</h3>
-                <p className="font-display text-base font-bold text-[#0f766e] sm:text-right sm:text-lg">{row.price}</p>
+                <h3 className="font-display text-xl font-semibold text-[var(--ink)] md:text-2xl">{row.name}</h3>
+                <p className="font-display text-base font-bold text-[var(--burnt)] sm:text-right sm:text-lg">{row.price}</p>
               </div>
               <div className="mt-3 sm:pl-[4.75rem]">
-                <p className="max-w-3xl text-[15px] leading-relaxed text-[#0f172a]/75">{row.desc}</p>
+                <p className="max-w-3xl text-[15px] leading-relaxed text-[var(--muted)]">{row.desc}</p>
                 <details className="mt-3">
-                  <summary className="cursor-pointer font-display text-[13px] font-semibold text-[#0f766e] transition-colors hover:text-[#0f172a]">
+                  <summary className="cursor-pointer font-display text-[13px] font-semibold text-[var(--burnt)] transition-colors hover:text-[var(--ink)]">
                     {c.examplesSummary}
                   </summary>
                   <ul className="mt-2.5 flex flex-wrap gap-2">
                     {row.examples.map((ex) => (
                       <li
                         key={ex}
-                        className="inline-flex items-center rounded-full border border-[#e2e8f0] bg-white px-3 py-1.5 text-[13px] font-medium text-[#0f172a]/80"
+                        className="inline-flex items-center rounded-full border border-[var(--line)] bg-[var(--card)] px-3 py-1.5 text-[13px] font-medium text-[var(--muted)]"
                       >
                         {ex}
                       </li>
@@ -279,10 +276,10 @@ export const ServicesSection = () => {
         </ol>
 
         <details className="mt-5 max-w-3xl">
-          <summary className="cursor-pointer text-sm font-medium leading-relaxed text-[#0f172a]/70 transition-colors hover:text-[#0f766e]">
+          <summary className="cursor-pointer text-sm font-medium leading-relaxed text-[var(--muted)] transition-colors hover:text-[var(--burnt)]">
             {c.noteSummary}
           </summary>
-          <p className="mt-1.5 text-sm leading-relaxed text-[#0f172a]/65">{c.note}</p>
+          <p className="mt-1.5 text-sm leading-relaxed text-[var(--muted)]">{c.note}</p>
         </details>
       </div>
     </section>
@@ -292,50 +289,50 @@ export const ServicesSection = () => {
 export const PackagesSection = () => {
   const c = useCopy(PACKAGES_COPY);
   return (
-    <section id="paket" className="scroll-mt-24 border-t border-[#e2e8f0] py-16 md:py-20">
+    <section id="paket" className="scroll-mt-24 border-t border-[var(--line)] py-14 md:py-[4.5rem]">
       <div className="wrap">
-        <h2 className="max-w-2xl font-display text-2xl font-bold leading-tight text-[#0f172a] md:text-[2rem]">
+        <h2 className="max-w-2xl font-display text-[clamp(1.9rem,3vw,2.55rem)] font-[590] leading-[1.1] tracking-[-0.055em] text-[var(--ink)]">
           {c.title}
         </h2>
-        <p className="mt-3 max-w-2xl text-[17px] leading-relaxed text-[#0f172a]/75">{c.intro}</p>
+        <p className="mt-3 max-w-2xl text-[17px] leading-relaxed text-[var(--muted)]">{c.intro}</p>
 
         <ol className="mt-8 space-y-3">
           {c.rows.map((row, i) => (
             <li
               key={row.name}
-              className={`grid grid-cols-1 gap-x-6 gap-y-1.5 rounded-2xl border px-5 py-5 sm:grid-cols-[3.5rem_1fr_auto] sm:items-baseline md:px-6 ${
+              className={`shadow-signature grid grid-cols-1 gap-x-6 gap-y-1.5 rounded-[1.32rem] border px-5 py-5 sm:grid-cols-[3.5rem_1fr_auto] sm:items-baseline md:px-6 ${
                 i === 0
-                  ? 'border-[#0f766e]/45 bg-[#0f766e]/[0.06]'
-                  : 'border-[#e2e8f0] bg-white'
+                  ? 'border-[var(--deep)] bg-[var(--tint)]'
+                  : 'border-[var(--line)] bg-[var(--card)]'
               }`}
             >
-              <span className="hidden font-display text-sm font-semibold text-[#0f766e] sm:block">
+              <span className="hidden font-display text-sm font-semibold text-[var(--burnt)] sm:block">
                 {String(i + 1).padStart(2, '0')}
               </span>
               <div>
-                <h3 className="flex flex-wrap items-center gap-x-3 gap-y-1.5 font-display text-lg font-semibold text-[#0f172a]">
+                <h3 className="flex flex-wrap items-center gap-x-3 gap-y-1.5 font-display text-lg font-semibold text-[var(--ink)]">
                   {row.name}
                   {i === 0 && (
-                    <span className="inline-flex items-center rounded-full bg-[#0f766e] px-2.5 py-0.5 font-display text-[11px] font-bold text-white">
+                    <span className="inline-flex items-center rounded-full bg-[var(--hot)] px-2.5 py-0.5 font-display text-[11px] font-bold text-[var(--ink)]">
                       {c.startHere}
                     </span>
                   )}
                 </h3>
-                <p className="mt-1 max-w-2xl text-[15px] leading-relaxed text-[#0f172a]/75">{row.desc}</p>
+                <p className="mt-1 max-w-2xl text-[15px] leading-relaxed text-[var(--muted)]">{row.desc}</p>
               </div>
-              <p className="font-display text-base font-bold text-[#0f172a] sm:text-right sm:text-lg">{row.price}</p>
+              <p className="font-display text-base font-bold text-[var(--ink)] sm:text-right sm:text-lg">{row.price}</p>
             </li>
           ))}
         </ol>
 
         <details className="mt-5 max-w-3xl">
-          <summary className="cursor-pointer text-sm font-medium leading-relaxed text-[#0f172a]/70 transition-colors hover:text-[#0f766e]">
+          <summary className="cursor-pointer text-sm font-medium leading-relaxed text-[var(--muted)] transition-colors hover:text-[var(--burnt)]">
             {c.noteSummary}
           </summary>
-          <p className="mt-1.5 text-sm leading-relaxed text-[#0f172a]/65">{c.note}</p>
+          <p className="mt-1.5 text-sm leading-relaxed text-[var(--muted)]">{c.note}</p>
         </details>
         <p className="mt-4">
-          <a href="#contact" className="font-display text-sm font-semibold text-[#0f766e] transition-colors hover:text-[#0f172a]">
+          <a href="#contact" className="font-display text-sm font-semibold text-[var(--burnt)] transition-colors hover:text-[var(--ink)]">
             {c.cta}
           </a>
         </p>
@@ -347,16 +344,16 @@ export const PackagesSection = () => {
 export const ProcessSection = () => {
   const c = useCopy(PROCESS_COPY);
   return (
-    <section id="mulai" className="scroll-mt-24 border-t border-[#e2e8f0] py-16 md:py-20">
+    <section id="mulai" className="scroll-mt-24 border-t border-[var(--line)] py-14 md:py-[4.5rem]">
       <div className="wrap">
-        <h2 className="max-w-2xl font-display text-2xl font-bold leading-tight text-[#0f172a] md:text-[2rem]">
+        <h2 className="max-w-2xl font-display text-[clamp(1.9rem,3vw,2.55rem)] font-[590] leading-[1.1] tracking-[-0.055em] text-[var(--ink)]">
           {c.title}
         </h2>
         <NumberedRows rows={c.rows} />
         <p className="mt-6">
           <Link
             to="/mulai"
-            className="font-display text-sm font-semibold text-[#0f766e] transition-colors hover:text-[#0f172a]"
+            className="font-display text-sm font-semibold text-[var(--burnt)] transition-colors hover:text-[var(--ink)]"
           >
             {c.guideLink}
           </Link>

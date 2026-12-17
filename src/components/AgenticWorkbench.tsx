@@ -227,10 +227,10 @@ function ActorIcon({ actor }: { actor: Actor }) {
 function ActorBadge({ actor, label }: { actor: Actor; label: string }) {
   const cls =
     actor === 'manusia'
-      ? 'bg-amber-100 text-amber-900'
+      ? 'bg-[var(--warn-soft)] text-[var(--warn)]'
       : actor === 'sistem'
-        ? 'bg-slate-200 text-slate-700'
-        : 'bg-teal-100 text-teal-900';
+        ? 'bg-[var(--soft)] text-[var(--muted)]'
+        : 'bg-[var(--tint)] text-[var(--ink)]';
   return (
     <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-sm font-bold ${cls}`}>
       <ActorIcon actor={actor} /> {label}
@@ -502,26 +502,26 @@ const AgenticWorkbench = () => {
 
   const renderPreviewTable = (pf: PreviewFile, key: string) => (
     <div key={key} className="min-w-0">
-      <p className="flex flex-wrap items-center gap-2 text-sm font-bold text-[#0f172a]">
+      <p className="flex flex-wrap items-center gap-2 text-sm font-bold text-[var(--ink)]">
         <span className="break-all font-mono text-[15px]">{pf.name}</span>
-        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-sm font-bold text-[#0f172a]/80">
+        <span className="rounded-full bg-[var(--soft)] px-2 py-0.5 text-sm font-bold text-[var(--muted)]">
           {pf.totalRows} {c.rowsLabel}
         </span>
       </p>
-      <div className="mt-1.5 overflow-x-auto rounded-lg border border-[#e2e8f0]">
+      <div className="mt-1.5 overflow-x-auto rounded-lg border border-[var(--line)]">
         <table className="min-w-full border-collapse text-left text-sm">
           <thead>
-            <tr className="bg-slate-50">
+            <tr className="bg-[var(--soft)]">
               {pf.columns.map((col) => (
-                <th key={col} className="border-b border-[#e2e8f0] px-2 py-1.5 font-bold whitespace-nowrap">{col}</th>
+                <th key={col} className="border-b border-[var(--line)] px-2 py-1.5 font-bold whitespace-nowrap">{col}</th>
               ))}
             </tr>
           </thead>
           <tbody>
             {pf.rows.map((row, ri) => (
-              <tr key={ri} className={ri % 2 ? 'bg-slate-50/60' : 'bg-white'}>
+              <tr key={ri} className={ri % 2 ? 'bg-[var(--soft)]' : 'bg-[var(--card)]'}>
                 {pf.columns.map((col) => (
-                  <td key={col} className="max-w-[220px] truncate border-b border-[#eef2f7] px-2 py-1.5 text-[#0f172a]/85" title={row[col] ?? ''}>
+                  <td key={col} className="max-w-[220px] truncate border-b border-[var(--line)] px-2 py-1.5 text-[var(--muted)]" title={row[col] ?? ''}>
                     {row[col] ?? ''}
                   </td>
                 ))}
@@ -536,10 +536,10 @@ const AgenticWorkbench = () => {
   return (
     <div className="mx-auto w-full min-w-0 max-w-full">
       <div className="mb-5 flex flex-wrap items-center gap-2">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-sm font-bold text-amber-900">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--warn-soft)] px-3 py-1 text-sm font-bold text-[var(--warn)]">
           <FlaskConical size={14} aria-hidden="true" /> {c.simBadge}
         </span>
-        <span className="text-sm text-[#0f172a]/80">{c.simNote}</span>
+        <span className="text-sm text-[var(--muted)]">{c.simNote}</span>
       </div>
 
       <section aria-labelledby="demo-pick-title" className="card-studio min-w-0 !p-4 sm:!p-5 md:!p-6">
@@ -547,14 +547,14 @@ const AgenticWorkbench = () => {
           <h2 id="demo-pick-title" className="font-display text-lg font-bold">{c.pickTitle}</h2>
           <div className="flex items-center gap-2 text-sm">
             <span
-              className={`inline-block h-2.5 w-2.5 rounded-full ${serverOnline === null ? 'bg-slate-300' : serverOnline ? 'bg-emerald-500' : 'bg-red-500'}`}
+              className={`inline-block h-2.5 w-2.5 rounded-full ${serverOnline === null ? 'bg-[var(--muted)]' : serverOnline ? 'bg-[var(--success)]' : 'bg-[var(--danger)]'}`}
               aria-hidden="true"
             />
-            <span className="font-semibold text-[#0f172a]/80">
+            <span className="font-semibold text-[var(--muted)]">
               {serverOnline === null ? c.checking : serverOnline ? c.online : c.offline}
             </span>
             {serverOnline === false && (
-              <button type="button" onClick={() => void recheckHealth()} className="inline-flex min-h-[44px] items-center font-semibold text-[#0f766e] underline underline-offset-2">
+              <button type="button" onClick={() => void recheckHealth()} className="inline-flex min-h-[44px] items-center font-semibold text-[var(--burnt)] underline underline-offset-2">
                 {c.retry}
               </button>
             )}
@@ -562,11 +562,11 @@ const AgenticWorkbench = () => {
         </div>
 
         {serverOnline === false && (
-          <div role="status" className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+          <div role="status" className="mt-4 rounded-xl border border-[var(--hot)] bg-[var(--warn-soft)] p-4 text-sm text-[var(--warn)]">
             <p className="font-bold">{c.serverOffTitle}</p>
             <p className="mt-1 max-w-none">{IS_PROD ? c.serverOffBodyProd : c.serverOffBody}</p>
             {!IS_PROD && (
-              <code className="mt-2 block max-w-full overflow-x-auto whitespace-nowrap rounded-lg bg-white px-3 py-2 font-mono text-[15px] text-[#0f172a]">
+              <code className="mt-2 block max-w-full overflow-x-auto whitespace-nowrap rounded-lg bg-[var(--card)] px-3 py-2 font-mono text-[15px] text-[var(--ink)]">
                 {SERVER_CMD}
               </code>
             )}
@@ -585,23 +585,23 @@ const AgenticWorkbench = () => {
                 aria-pressed={active}
                 onClick={() => pickScenario(s.id)}
                 disabled={busy}
-                className={`min-h-[44px] min-w-0 max-w-full rounded-2xl border p-3.5 text-left transition-colors sm:p-4 ${
-                  active ? 'border-[#0f766e] bg-teal-50 ring-1 ring-[#0f766e]' : 'border-[#e2e8f0] bg-white hover:border-[#0f766e]/50'
+                className={`min-h-[44px] min-w-0 max-w-full rounded-[1.32rem] border p-3.5 text-left transition-colors sm:p-4 ${
+                  active ? 'border-[var(--burnt)] bg-[var(--tint)] ring-1 ring-[var(--burnt)]' : 'border-[var(--line)] bg-[var(--card)] hover:border-[var(--deep)]'
                 }`}
               >
-                <span className="font-display text-[15px] font-bold text-[#0f172a]">{s.title[lang]}</span>
-                <span className="mt-0.5 block text-sm font-semibold text-[#0f766e]">{s.team[lang]}</span>
-                <span className="mt-2 block text-sm font-bold uppercase tracking-wide text-[#0f172a]/80">{c.inputLabel} · {s.source[lang]}</span>
-                <span className="mt-1 block break-words text-sm leading-relaxed text-[#0f172a]/80">{s.input[lang]}</span>
+                <span className="font-display text-[15px] font-bold text-[var(--ink)]">{s.title[lang]}</span>
+                <span className="mt-0.5 block text-sm font-semibold text-[var(--burnt)]">{s.team[lang]}</span>
+                <span className="mt-2 block text-sm font-bold uppercase tracking-wide text-[var(--muted)]">{c.inputLabel} · {s.source[lang]}</span>
+                <span className="mt-1 block break-words text-sm leading-relaxed text-[var(--muted)]">{s.input[lang]}</span>
               </button>
             );
           })}
         </div>
 
-        <div className="mt-5 min-w-0 rounded-2xl border border-[#e2e8f0] bg-white p-3.5 sm:p-4" data-testid="data-panel">
+        <div className="mt-5 min-w-0 rounded-[1.32rem] border border-[var(--line)] bg-[var(--card)] p-3.5 sm:p-4" data-testid="data-panel">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-display text-[15px] font-bold">{c.dataTitle}</h3>
-            <span className={`inline-flex rounded-full px-2.5 py-1 text-sm font-bold ${dataSource === 'upload' ? 'bg-amber-100 text-amber-900' : 'bg-teal-100 text-[#0f766e]'}`}>
+            <span className={`inline-flex rounded-full px-2.5 py-1 text-sm font-bold ${dataSource === 'upload' ? 'bg-[var(--warn-soft)] text-[var(--warn)]' : 'bg-[var(--tint)] text-[var(--burnt)]'}`}>
               {dataSource === 'upload' ? c.badgeUpload : c.badgePack}
             </span>
           </div>
@@ -619,7 +619,7 @@ const AgenticWorkbench = () => {
                 onClick={() => pickDataSource(opt.value)}
                 disabled={busy}
                 className={`inline-flex min-h-[44px] items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-bold transition-colors ${
-                  dataSource === opt.value ? 'border-[#0f766e] bg-teal-50 text-[#0f766e]' : 'border-[#cbd5e1] bg-white text-[#0f172a]/80 hover:border-[#0f766e]/50'
+                  dataSource === opt.value ? 'border-[var(--burnt)] bg-[var(--tint)] text-[var(--burnt)]' : 'border-[var(--line)] bg-[var(--card)] text-[var(--muted)] hover:border-[var(--deep)]'
                 }`}
               >
                 {opt.value === 'upload' ? <Upload size={15} aria-hidden="true" /> : null}
@@ -629,12 +629,12 @@ const AgenticWorkbench = () => {
           </div>
 
           {dataSource === 'pack' ? (
-            <p className="mt-3 max-w-none text-sm leading-relaxed text-[#0f172a]/80">
+            <p className="mt-3 max-w-none text-sm leading-relaxed text-[var(--muted)]">
               {activePack ? activePack.origin[lang] : c.checking}
             </p>
           ) : (
             <div className="mt-3">
-              <p className="max-w-none rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm leading-relaxed text-amber-950">
+              <p className="max-w-none rounded-xl border border-[var(--hot)] bg-[var(--warn-soft)] px-3 py-2.5 text-sm leading-relaxed text-[var(--warn)]">
                 {c.uploadHint} {c.uploadFormats}
               </p>
               <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -648,10 +648,10 @@ const AgenticWorkbench = () => {
                   accept=".csv,.txt,.md,.ics,.json,text/csv,text/plain"
                   disabled={busy || serverOnline === false}
                   onChange={(e) => onFilesPicked(e.target.files)}
-                  className="min-h-[44px] w-full max-w-full text-base text-[#0f172a]/80 file:mr-3 file:rounded-full file:border file:border-[#0f766e] file:bg-teal-50 file:px-3 file:py-1.5 file:text-sm file:font-bold file:text-[#0f766e] sm:text-sm"
+                  className="min-h-[44px] w-full max-w-full text-base text-[var(--muted)] file:mr-3 file:rounded-full file:border file:border-[var(--burnt)] file:bg-[var(--tint)] file:px-3 file:py-1.5 file:text-sm file:font-bold file:text-[var(--burnt)] sm:text-sm"
                 />
                 {uploadFiles.length > 0 && (
-                  <span className="max-w-full break-all text-sm font-semibold text-[#0f172a]/80">
+                  <span className="max-w-full break-all text-sm font-semibold text-[var(--muted)]">
                     {uploadFiles.map((f) => f.name).join(', ')}
                   </span>
                 )}
@@ -660,13 +660,13 @@ const AgenticWorkbench = () => {
                   data-testid="preview-button"
                   onClick={() => void handlePreview()}
                   disabled={busy || serverOnline === false}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#cbd5e1] bg-white px-3.5 py-2 text-sm font-bold transition-colors hover:border-[#0f766e] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--card)] px-3.5 py-2 text-sm font-bold transition-colors hover:border-[var(--burnt)] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {previewBusy ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : null}
                   {c.previewButton}
                 </button>
               </div>
-              <label htmlFor="demo-data-paste" className="mt-3 block text-sm font-bold uppercase tracking-wide text-[#0f172a]/80">
+              <label htmlFor="demo-data-paste" className="mt-3 block text-sm font-bold uppercase tracking-wide text-[var(--muted)]">
                 {c.pasteLabel}
               </label>
               <textarea
@@ -679,21 +679,21 @@ const AgenticWorkbench = () => {
                 onChange={(e) => onPasteChanged(e.target.value)}
               />
               {previewError && (
-                <p role="alert" className="mt-3 break-words rounded-xl border border-red-300 bg-red-50 px-3 py-2.5 text-sm text-red-900">
+                <p role="alert" className="mt-3 break-words rounded-xl border border-[var(--line)] bg-[var(--danger-soft)] px-3 py-2.5 text-sm text-[var(--danger)]">
                   {previewError}
                 </p>
               )}
             </div>
           )}
 
-          <div className="mt-4 border-t border-[#e2e8f0] pt-3">
-            <h4 className="text-sm font-bold uppercase tracking-wide text-[#0f172a]/80">{c.previewTitle}</h4>
+          <div className="mt-4 border-t border-[var(--line)] pt-3">
+            <h4 className="text-sm font-bold uppercase tracking-wide text-[var(--muted)]">{c.previewTitle}</h4>
             {shownPreview && shownPreview.length > 0 ? (
               <div className="mt-2 space-y-3" data-testid="preview-tables">
                 {shownPreview.map((pf) => renderPreviewTable(pf, pf.name))}
               </div>
             ) : (
-              <p className="mt-2 max-w-none text-sm text-[#0f172a]/80">{c.noPreview}</p>
+              <p className="mt-2 max-w-none text-sm text-[var(--muted)]">{c.noPreview}</p>
             )}
           </div>
         </div>
@@ -715,20 +715,20 @@ const AgenticWorkbench = () => {
               data-testid="reset-button"
               onClick={() => void resetRun()}
               disabled={busy}
-              className="inline-flex min-h-[48px] items-center gap-2 rounded-full border border-[#cbd5e1] bg-white px-4 py-2.5 text-sm font-bold text-[#0f172a] transition-colors hover:border-[#0f766e]"
+              className="inline-flex min-h-[48px] items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--card)] px-4 py-2.5 text-sm font-bold text-[var(--ink)] transition-colors hover:border-[var(--burnt)]"
             >
               <RotateCcw size={16} aria-hidden="true" /> {c.reset}
             </button>
           )}
           {run && (
-            <span className="min-w-0 break-all text-sm font-semibold text-[#0f172a]/80">
+            <span className="min-w-0 break-all text-sm font-semibold text-[var(--muted)]">
               {c.phases[run.state]} · <span className="font-mono">{run.id}</span>
             </span>
           )}
         </div>
 
         {notice && (
-          <p role="status" className="mt-4 break-words rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+          <p role="status" className="mt-4 break-words rounded-xl border border-[var(--hot)] bg-[var(--warn-soft)] px-4 py-3 text-sm text-[var(--warn)]">
             {notice}
           </p>
         )}
@@ -738,7 +738,7 @@ const AgenticWorkbench = () => {
         <section aria-labelledby="demo-trace-title" className="card-studio min-w-0 !p-4 sm:!p-5 md:!p-6">
           <h2 id="demo-trace-title" className="font-display text-lg font-bold">{c.traceTitle}</h2>
           {visibleSteps.length === 0 ? (
-            <p className="mt-3 max-w-none text-sm leading-relaxed text-[#0f172a]/80">{c.emptyTrace}</p>
+            <p className="mt-3 max-w-none text-sm leading-relaxed text-[var(--muted)]">{c.emptyTrace}</p>
           ) : (
             <ol className="relative mt-5" data-testid="trace-list">
               {visibleSteps.map((step, idx) => {
@@ -749,15 +749,15 @@ const AgenticWorkbench = () => {
                 return (
                   <li key={step.seq} className="relative flex gap-3 pb-5 last:pb-0">
                     {!isLast && (
-                      <span aria-hidden="true" className="absolute left-[15px] top-9 h-[calc(100%-28px)] w-0.5 rounded bg-[#e2e8f0]" />
+                      <span aria-hidden="true" className="absolute left-[15px] top-9 h-[calc(100%-28px)] w-0.5 rounded bg-[var(--soft)]" />
                     )}
                     <span
                       className={`relative z-10 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ring-4 ring-white ${
                         step.status === 'error'
-                          ? 'bg-red-100 text-red-700'
+                          ? 'bg-[var(--danger-soft)] text-[var(--danger)]'
                           : inFlight
-                            ? 'bg-amber-100 text-amber-700'
-                            : 'bg-teal-700 text-white'
+                            ? 'bg-[var(--warn-soft)] text-[var(--warn)]'
+                            : 'bg-[var(--ink)] text-[var(--card)]'
                       }`}
                       aria-hidden="true"
                     >
@@ -776,18 +776,18 @@ const AgenticWorkbench = () => {
                       onClick={() => setSelectedStep(idx)}
                       aria-pressed={isSelected}
                       className={`min-h-[44px] min-w-0 flex-1 rounded-xl px-2 py-1.5 text-left transition-colors ${
-                        isSelected ? 'bg-teal-50' : 'hover:bg-slate-50'
+                        isSelected ? 'bg-[var(--tint)]' : 'hover:bg-[var(--soft)]'
                       }`}
                     >
                       <span className="flex flex-wrap items-center gap-2">
-                        <span className="text-[15px] font-bold text-[#0f172a]">{title}</span>
+                        <span className="text-[15px] font-bold text-[var(--ink)]">{title}</span>
                         {step.actor !== 'agen' && (
-                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-sm font-bold text-slate-600">
+                          <span className="rounded-full bg-[var(--soft)] px-2 py-0.5 text-sm font-bold text-[var(--muted)]">
                             {c.actors[step.actor]}
                           </span>
                         )}
                       </span>
-                      <span className="mt-0.5 block break-words text-sm leading-relaxed text-[#0f172a]/80">{step.summary}</span>
+                      <span className="mt-0.5 block break-words text-sm leading-relaxed text-[var(--muted)]">{step.summary}</span>
                     </button>
                   </li>
                 );
@@ -795,35 +795,35 @@ const AgenticWorkbench = () => {
             </ol>
           )}
 
-          <details className="mt-5 border-t border-[#e2e8f0] pt-4">
-            <summary className="flex min-h-[44px] cursor-pointer flex-wrap items-center gap-2 py-1 text-sm font-bold text-[#0f172a]">
+          <details className="mt-5 border-t border-[var(--line)] pt-4">
+            <summary className="flex min-h-[44px] cursor-pointer flex-wrap items-center gap-2 py-1 text-sm font-bold text-[var(--ink)]">
               {c.detailTitle}
               {selected?.tool && (
-                <code className="rounded bg-[#0f172a] px-1.5 py-0.5 font-mono text-sm font-bold text-white">{selected.tool}</code>
+                <code className="rounded bg-[var(--ink)] px-1.5 py-0.5 font-mono text-sm font-bold text-[var(--card)]">{selected.tool}</code>
               )}
             </summary>
             {selected ? (
               <div className="mt-3 min-w-0">
                 {selected.tool ? (
                   <>
-                    <p className="text-sm font-bold uppercase tracking-wide text-[#0f172a]/80">{c.argsLabel}</p>
-                    <pre className="mt-1 max-h-32 max-w-full overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 font-mono text-sm leading-relaxed text-[#0f172a]/85">
+                    <p className="text-sm font-bold uppercase tracking-wide text-[var(--muted)]">{c.argsLabel}</p>
+                    <pre className="mt-1 max-h-32 max-w-full overflow-auto whitespace-pre-wrap break-words rounded-lg bg-[var(--soft)] p-3 font-mono text-sm leading-relaxed text-[var(--muted)]">
                       {pretty(selected.args ?? {})}
                     </pre>
-                    <p className="mt-3 text-sm font-bold uppercase tracking-wide text-[#0f172a]/80">{c.resultLabel}</p>
-                    <pre className="mt-1 max-h-48 max-w-full overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 font-mono text-sm leading-relaxed text-[#0f172a]/85">
+                    <p className="mt-3 text-sm font-bold uppercase tracking-wide text-[var(--muted)]">{c.resultLabel}</p>
+                    <pre className="mt-1 max-h-48 max-w-full overflow-auto whitespace-pre-wrap break-words rounded-lg bg-[var(--soft)] p-3 font-mono text-sm leading-relaxed text-[var(--muted)]">
                       {pretty(selected.detail ?? {})}
                     </pre>
                   </>
                 ) : (
                   <>
-                    <p className="text-sm font-bold uppercase tracking-wide text-[#0f172a]/80">{c.noteLabel}</p>
-                    <p className="mt-1 break-words text-sm text-[#0f172a]/85">{selected.summary}</p>
+                    <p className="text-sm font-bold uppercase tracking-wide text-[var(--muted)]">{c.noteLabel}</p>
+                    <p className="mt-1 break-words text-sm text-[var(--muted)]">{selected.summary}</p>
                   </>
                 )}
               </div>
             ) : (
-              <p className="mt-3 text-sm text-[#0f172a]/80">{c.noStep}</p>
+              <p className="mt-3 text-sm text-[var(--muted)]">{c.noStep}</p>
             )}
           </details>
         </section>
@@ -832,8 +832,8 @@ const AgenticWorkbench = () => {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id="demo-draft-title" className="font-display text-lg font-bold">{c.draftTitle}</h2>
             {awaiting && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0f172a] px-3 py-1 text-sm font-bold text-white">
-                <span className="animate-pulse-dot inline-block h-2 w-2 rounded-full bg-amber-300" aria-hidden="true" />
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--ink)] px-3 py-1 text-sm font-bold text-[var(--card)]">
+                <span className="animate-pulse-dot inline-block h-2 w-2 rounded-full bg-[var(--hot)]" aria-hidden="true" />
                 {c.awaitingBadge}
               </span>
             )}
@@ -852,7 +852,7 @@ const AgenticWorkbench = () => {
                   </select>
                 </label>
               )}
-              {awaiting && <p className="mt-2 max-w-none text-sm text-[#0f172a]/80">
+              {awaiting && <p className="mt-2 max-w-none text-sm text-[var(--muted)]">
                 {run.draft.meta?.noSlot
                   ? (lang === 'id' ? 'Jadwal kosong belum tersedia. Persetujuan hanya menyimulasikan permintaan waktu lain.' : 'No free slots. Approval only simulates asking for another time.')
                   : c.draftHint}
@@ -867,17 +867,17 @@ const AgenticWorkbench = () => {
                 onChange={(e) => { setDraftText(e.target.value); setPolishNote(null); setPreviousDraft(null); }}
               />
 
-              {awaiting && <div className="mt-3 rounded-xl border border-[#e2e8f0] bg-slate-50 p-3" data-testid="polish-panel">
-                <p className="max-w-none text-sm leading-relaxed text-[#0f172a]/80">{c.polishPrivacy}</p>
+              {awaiting && <div className="mt-3 rounded-xl border border-[var(--line)] bg-[var(--soft)] p-3" data-testid="polish-panel">
+                <p className="max-w-none text-sm leading-relaxed text-[var(--muted)]">{c.polishPrivacy}</p>
                 {runIsUpload && (
-                  <label className="mt-2 flex cursor-pointer items-start gap-2 text-sm font-semibold text-[#0f172a]/85">
+                  <label className="mt-2 flex cursor-pointer items-start gap-2 text-sm font-semibold text-[var(--muted)]">
                     <input
                       type="checkbox"
                       data-testid="polish-consent"
                       checked={polishConsent}
                       disabled={!awaiting || polishBusy}
                       onChange={(e) => setPolishConsent(e.target.checked)}
-                      className="mt-0.5 accent-[#0f766e]"
+                      className="mt-0.5 accent-[var(--burnt)]"
                     />
                     <span className="break-words">{c.polishConsent}</span>
                   </label>
@@ -887,33 +887,33 @@ const AgenticWorkbench = () => {
                   data-testid="polish-button"
                   onClick={() => void onPolish()}
                   disabled={busy || !draftText.trim() || (runIsUpload && !polishConsent)}
-                  className="mt-2.5 inline-flex min-h-[44px] max-w-full items-center gap-2 rounded-full border border-[#0f766e] bg-white px-4 py-2 text-sm font-bold text-[#0f766e] transition-colors hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="mt-2.5 inline-flex min-h-[44px] max-w-full items-center gap-2 rounded-full border border-[var(--burnt)] bg-[var(--card)] px-4 py-2 text-sm font-bold text-[var(--burnt)] transition-colors hover:bg-[var(--tint)] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {polishBusy ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <Sparkles size={15} aria-hidden="true" />}
                   {polishBusy ? c.polishBusy : c.polishButton}
                 </button>
                 {previousDraft && (
-                  <button type="button" disabled={busy} className="ml-2 mt-2 inline-flex min-h-[44px] items-center text-sm font-semibold text-teal-800 underline"
+                  <button type="button" disabled={busy} className="ml-2 mt-2 inline-flex min-h-[44px] items-center text-sm font-semibold text-[var(--burnt)] underline"
                     onClick={() => { setDraftText(previousDraft); setPreviousDraft(null); setPolishNote(null); }}>
                     {c.undoPolish}
                   </button>
                 )}
                 {polishNote && (
-                  <p role="status" className="mt-2 max-w-none break-words text-sm text-[#0f172a]/80">{polishNote}</p>
+                  <p role="status" className="mt-2 max-w-none break-words text-sm text-[var(--muted)]">{polishNote}</p>
                 )}
               </div>}
 
               {run.draft.slotOptions && run.draft.slotOptions.length > 0 && (
                 <fieldset className="mt-4">
-                  <legend className="text-sm font-bold uppercase tracking-wide text-[#0f172a]/80">{c.slotLabel}</legend>
+                  <legend className="text-sm font-bold uppercase tracking-wide text-[var(--muted)]">{c.slotLabel}</legend>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {run.draft.slotOptions.map((o) => (
                       <label
                         key={o.id}
                         className={`inline-flex min-h-[44px] max-w-full cursor-pointer items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-bold [overflow-wrap:anywhere] ${
                           (chosenSlotId ?? run.draft?.chosenSlotId) === o.id
-                            ? 'border-[#0f766e] bg-teal-50 text-[#0f766e]'
-                            : 'border-[#cbd5e1] bg-white text-[#0f172a]/80'
+                            ? 'border-[var(--burnt)] bg-[var(--tint)] text-[var(--burnt)]'
+                            : 'border-[var(--line)] bg-[var(--card)] text-[var(--muted)]'
                         }`}
                       >
                         <input
@@ -928,7 +928,7 @@ const AgenticWorkbench = () => {
                             setPreviousDraft(null);
                             setPolishNote(null);
                           }}
-                          className="accent-[#0f766e]"
+                          className="accent-[var(--burnt)]"
                         />
                         {o.label}
                       </label>
@@ -953,7 +953,7 @@ const AgenticWorkbench = () => {
                   data-testid="reject-button"
                   onClick={() => void decide('reject')}
                   disabled={!awaiting || busy}
-                  className="inline-flex min-h-[48px] max-w-full items-center gap-2 rounded-full border border-[#cbd5e1] bg-white px-5 py-3 text-sm font-bold text-[#0f172a] transition-colors hover:border-red-400 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex min-h-[48px] max-w-full items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--card)] px-5 py-3 text-sm font-bold text-[var(--ink)] transition-colors hover:border-[var(--danger)] hover:text-[var(--danger)] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <X size={16} aria-hidden="true" /> {c.reject}
                 </button>
@@ -965,27 +965,27 @@ const AgenticWorkbench = () => {
                   data-testid="race-button"
                   onClick={() => void takeSlot()}
                   disabled={busy}
-                  className="mt-4 inline-flex min-h-[44px] items-center text-sm font-semibold text-[#0f766e] underline underline-offset-2"
+                  className="mt-4 inline-flex min-h-[44px] items-center text-sm font-semibold text-[var(--burnt)] underline underline-offset-2"
                 >
                   {c.raceButton}
                 </button>
               )}
               {raceTaken && run.scenarioId === 'reservasi-salon' && chosenLabel && (
-                <p className="mt-3 break-words text-sm font-semibold text-amber-800">
+                <p className="mt-3 break-words text-sm font-semibold text-[var(--warn)]">
                   {c.raceNoteA}{chosenLabel}{c.raceNoteB}
                 </p>
               )}
             </>
           ) : (
-            <p className="mt-3 max-w-none text-sm leading-relaxed text-[#0f172a]/80">{c.draftEmpty}</p>
+            <p className="mt-3 max-w-none text-sm leading-relaxed text-[var(--muted)]">{c.draftEmpty}</p>
           )}
 
           {run?.state === 'done' && run.effects.length > 0 && (
-            <div className="mt-5 rounded-xl border border-teal-200 bg-teal-50 p-4" data-testid="effects-panel">
-              <h3 className="text-sm font-bold text-teal-950">{c.effectsTitle}</h3>
+            <div className="mt-5 rounded-xl border border-[var(--line)] bg-[var(--tint)] p-4" data-testid="effects-panel">
+              <h3 className="text-sm font-bold text-[var(--ink)]">{c.effectsTitle}</h3>
               <ul className="mt-2 space-y-1.5">
                 {run.effects.map((effect, i) => (
-                  <li key={i} className="flex items-start gap-2 text-sm text-teal-950">
+                  <li key={i} className="flex items-start gap-2 text-sm text-[var(--ink)]">
                     <Check size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
                     <span className="break-words">{effect}</span>
                   </li>
@@ -995,8 +995,8 @@ const AgenticWorkbench = () => {
           )}
 
           {run?.state === 'done' && (
-            <div className="mt-5 rounded-xl border border-teal-200 bg-white p-4" data-testid="download-panel">
-              <h3 className="text-sm font-bold text-teal-950">{c.downloadTitle}</h3>
+            <div className="mt-5 rounded-xl border border-[var(--line)] bg-[var(--card)] p-4" data-testid="download-panel">
+              <h3 className="text-sm font-bold text-[var(--ink)]">{c.downloadTitle}</h3>
               <div className="mt-2.5 flex flex-wrap gap-2.5">
                 <a
                   href={downloadUrl(run.id, 'csv')}
@@ -1008,7 +1008,7 @@ const AgenticWorkbench = () => {
                 <a
                   href={downloadUrl(run.id, 'md')}
                   data-testid="download-report"
-                  className="inline-flex min-h-[44px] max-w-full items-center gap-2 rounded-full border border-[#0f766e] bg-white px-4 py-2.5 text-sm font-bold text-[#0f766e] transition-colors hover:bg-teal-50"
+                  className="inline-flex min-h-[44px] max-w-full items-center gap-2 rounded-full border border-[var(--burnt)] bg-[var(--card)] px-4 py-2.5 text-sm font-bold text-[var(--burnt)] transition-colors hover:bg-[var(--tint)]"
                 >
                   <Download size={16} aria-hidden="true" /> {c.downloadReport}
                 </a>
@@ -1017,18 +1017,18 @@ const AgenticWorkbench = () => {
           )}
 
           {run?.state === 'escalated' && (
-            <div className="mt-5 rounded-xl border border-amber-300 bg-amber-50 p-4" data-testid="escalated-panel">
-              <h3 className="text-sm font-bold text-amber-950">{c.escalatedTitle}</h3>
-              <p className="mt-1 max-w-none text-sm text-amber-950">{c.escalatedBody}</p>
+            <div className="mt-5 rounded-xl border border-[var(--hot)] bg-[var(--warn-soft)] p-4" data-testid="escalated-panel">
+              <h3 className="text-sm font-bold text-[var(--warn)]">{c.escalatedTitle}</h3>
+              <p className="mt-1 max-w-none text-sm text-[var(--warn)]">{c.escalatedBody}</p>
             </div>
           )}
 
           {run?.state === 'failed' && (
-            <div className="mt-5 rounded-xl border border-red-300 bg-red-50 p-4" data-testid="failed-panel">
-              <h3 className="inline-flex items-center gap-2 text-sm font-bold text-red-900">
+            <div className="mt-5 rounded-xl border border-[var(--line)] bg-[var(--danger-soft)] p-4" data-testid="failed-panel">
+              <h3 className="inline-flex items-center gap-2 text-sm font-bold text-[var(--danger)]">
                 <AlertTriangle size={16} aria-hidden="true" /> {c.failedTitle}
               </h3>
-              <p className="mt-1 max-w-none break-words text-sm text-red-900">{run.error}</p>
+              <p className="mt-1 max-w-none break-words text-sm text-[var(--danger)]">{run.error}</p>
             </div>
           )}
         </section>
@@ -1040,20 +1040,20 @@ const AgenticWorkbench = () => {
           <>
             <dl className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3" data-testid="findings-metrics">
               {run.findings.metrics.map((m) => (
-                <div key={m.key} className="min-w-0 rounded-xl border border-[#e2e8f0] bg-white px-3 py-2.5">
-                  <dt className="text-sm font-bold uppercase tracking-wide text-[#0f172a]/80">{m.label[lang]}</dt>
-                  <dd className="mt-0.5 break-words text-sm font-bold text-[#0f172a]">{m.value}</dd>
+                <div key={m.key} className="min-w-0 rounded-xl border border-[var(--line)] bg-[var(--card)] px-3 py-2.5">
+                  <dt className="text-sm font-bold uppercase tracking-wide text-[var(--muted)]">{m.label[lang]}</dt>
+                  <dd className="mt-0.5 break-words text-sm font-bold text-[var(--ink)]">{m.value}</dd>
                 </div>
               ))}
             </dl>
-            <p className="mt-3 max-w-none text-sm text-[#0f172a]/80">{selectedRowIdx === undefined ? c.reportHint : c.findingsHint}</p>
+            <p className="mt-3 max-w-none text-sm text-[var(--muted)]">{selectedRowIdx === undefined ? c.reportHint : c.findingsHint}</p>
             {run.findings.rows.length > 0 ? (
-              <div className="mt-2 max-h-80 max-w-full overflow-auto rounded-xl border border-[#e2e8f0]" data-testid="findings-table-wrap">
+              <div className="mt-2 max-h-80 max-w-full overflow-auto rounded-xl border border-[var(--line)]" data-testid="findings-table-wrap">
                 <table className="min-w-full border-collapse text-left text-sm">
-                  <thead className="sticky top-0 bg-slate-50">
+                  <thead className="sticky top-0 bg-[var(--soft)]">
                     <tr>
                       {run.findings.columns.map((col) => (
-                        <th key={col} className="border-b border-[#e2e8f0] px-2.5 py-2 font-bold whitespace-nowrap">{col}</th>
+                        <th key={col} className="border-b border-[var(--line)] px-2.5 py-2 font-bold whitespace-nowrap">{col}</th>
                       ))}
                     </tr>
                   </thead>
@@ -1062,11 +1062,11 @@ const AgenticWorkbench = () => {
                       <tr
                         key={idx}
                         onClick={selectedRowIdx !== undefined && idx !== selectedRowIdx && !busy ? () => void resetRun(idx) : undefined}
-                        className={`${selectedRowIdx !== undefined && idx !== selectedRowIdx && !busy ? 'cursor-pointer hover:bg-teal-50/70' : ''} ${selectedRowIdx === idx ? 'bg-teal-50 font-semibold' : idx % 2 ? 'bg-slate-50/60' : 'bg-white'}`}
+                        className={`${selectedRowIdx !== undefined && idx !== selectedRowIdx && !busy ? 'cursor-pointer hover:bg-[var(--tint)]' : ''} ${selectedRowIdx === idx ? 'bg-[var(--tint)] font-semibold' : idx % 2 ? 'bg-[var(--soft)]' : 'bg-[var(--card)]'}`}
                         aria-selected={selectedRowIdx === undefined ? undefined : selectedRowIdx === idx}
                       >
                         {run.findings!.columns.map((col) => (
-                          <td key={col} className="max-w-[240px] truncate border-b border-[#eef2f7] px-2.5 py-1.5 text-[#0f172a]/85" title={row[col] ?? ''}>
+                          <td key={col} className="max-w-[240px] truncate border-b border-[var(--line)] px-2.5 py-1.5 text-[var(--muted)]" title={row[col] ?? ''}>
                             {row[col] ?? ''}
                           </td>
                         ))}
@@ -1076,26 +1076,26 @@ const AgenticWorkbench = () => {
                 </table>
               </div>
             ) : (
-              <p className="mt-2 max-w-none text-sm text-[#0f172a]/80">{c.noFindings}</p>
+              <p className="mt-2 max-w-none text-sm text-[var(--muted)]">{c.noFindings}</p>
             )}
 
             {run.state === 'done' && run.draft && (
-              <div className="mt-4 rounded-xl border border-teal-200 bg-teal-50 p-4" data-testid="send-links-panel">
-                <h3 className="text-sm font-bold text-teal-950">{c.sendTitle}</h3>
-                <p className="mt-1 max-w-none text-sm text-teal-950/80">{c.sendHint}</p>
+              <div className="mt-4 rounded-xl border border-[var(--line)] bg-[var(--tint)] p-4" data-testid="send-links-panel">
+                <h3 className="text-sm font-bold text-[var(--ink)]">{c.sendTitle}</h3>
+                <p className="mt-1 max-w-none text-sm text-[var(--muted)]">{c.sendHint}</p>
                 <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2 text-sm">
-                  <span className="min-w-0 flex-1 truncate font-semibold text-teal-950" title={subject}>{subject}</span>
+                  <span className="min-w-0 flex-1 truncate font-semibold text-[var(--ink)]" title={subject}>{subject}</span>
                   <a
                     href={`https://wa.me/?text=${encodeURIComponent(run.draft.text)}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-[#0f766e] bg-white px-3 py-1.5 text-sm font-bold text-[#0f766e]"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-[var(--burnt)] bg-[var(--card)] px-3 py-1.5 text-sm font-bold text-[var(--burnt)]"
                   >
                     <MessageCircle size={13} aria-hidden="true" /> {c.waLabel}
                   </a>
                   <a
                     href={`mailto:?subject=${encodeURIComponent(subject ?? '')}&body=${encodeURIComponent(run.draft.text)}`}
-                    className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-[#0f766e] bg-white px-3 py-1.5 text-sm font-bold text-[#0f766e]"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-[var(--burnt)] bg-[var(--card)] px-3 py-1.5 text-sm font-bold text-[var(--burnt)]"
                   >
                     <Mail size={13} aria-hidden="true" /> {c.mailLabel}
                   </a>
@@ -1104,24 +1104,24 @@ const AgenticWorkbench = () => {
             )}
           </>
         ) : (
-          <p className="mt-3 max-w-none text-sm leading-relaxed text-[#0f172a]/80">{c.noFindings}</p>
+          <p className="mt-3 max-w-none text-sm leading-relaxed text-[var(--muted)]">{c.noFindings}</p>
         )}
       </section>
 
       <section aria-labelledby="demo-audit-title" className="card-studio mt-5 min-w-0 !p-4 sm:!p-5 md:!p-6">
         <h2 id="demo-audit-title" className="font-display text-lg font-bold">{c.auditTitle}</h2>
         {!run || run.audit.length === 0 ? (
-          <p className="mt-3 max-w-none text-sm text-[#0f172a]/80">{c.auditEmpty}</p>
+          <p className="mt-3 max-w-none text-sm text-[var(--muted)]">{c.auditEmpty}</p>
         ) : (
-          <ul className="mt-3 divide-y divide-[#e2e8f0]" data-testid="audit-log">
+          <ul className="mt-3 divide-y divide-[var(--line)]" data-testid="audit-log">
             {run.audit.map((entry, i) => (
               <li key={i} className="min-w-0 py-2.5">
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="font-mono text-sm text-[#0f172a]/80">{fmtTime(entry.ts, lang)}</span>
+                  <span className="font-mono text-sm text-[var(--muted)]">{fmtTime(entry.ts, lang)}</span>
                   <ActorBadge actor={entry.actor} label={c.actors[entry.actor]} />
-                  <code className="min-w-0 break-all font-mono text-sm font-semibold text-[#0f172a]/80">{entry.action}</code>
+                  <code className="min-w-0 break-all font-mono text-sm font-semibold text-[var(--muted)]">{entry.action}</code>
                 </span>
-                <span className="mt-1 block break-words text-sm leading-relaxed text-[#0f172a]/85">{entry.summary}</span>
+                <span className="mt-1 block break-words text-sm leading-relaxed text-[var(--muted)]">{entry.summary}</span>
               </li>
             ))}
           </ul>

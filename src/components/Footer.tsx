@@ -26,12 +26,17 @@ const COPY = {
 const Footer = () => {
   const c = useCopy(COPY);
   const isHome = useLocation().pathname === '/';
-  const link = 'text-[#0f172a]/70 transition-colors hover:text-[#0f766e]';
+  const link = 'text-[var(--muted)] transition-colors hover:text-[var(--burnt)]';
   const anchor = (hash: string) => (isHome ? hash : `/${hash}`);
   return (
-    <footer className="border-t border-[#e2e8f0] bg-[#f8fafc]">
-      <div className="wrap flex flex-col items-center justify-between gap-3 py-6 text-sm sm:flex-row">
-        <p className="text-[#0f172a]/70">{c.base}</p>
+    <footer className="border-t border-[var(--line)] bg-[var(--paper)]">
+      <div className="wrap flex flex-col items-center justify-between gap-3 py-6 text-[0.92rem] tracking-[-0.022em] sm:flex-row">
+        <p className="text-[var(--muted)]">
+          <span className="font-display text-[1.05rem] font-bold leading-none tracking-[-0.048em] text-[var(--ink)]">
+            Kuon Studio
+          </span>{' '}
+          <span aria-hidden="true"> ·</span> {c.base.replace('Kuon Studio · ', '')}
+        </p>
         <nav className="flex flex-wrap justify-center gap-x-5 gap-y-1" aria-label="Footer">
           <a href={anchor('#layanan')} className={link}>{c.services}</a>
           <a href={anchor('#paket')} className={link}>{c.pricing}</a>

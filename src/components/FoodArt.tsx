@@ -11,7 +11,7 @@ type Variant = 'nasi' | 'snack' | 'prasmanan' | 'tumpeng' | 'salad' | 'bubur' | 
 const PALETTES: Record<Variant, { bg: [string, string]; plate: string; main: string; accent: string; green: string }> = {
   nasi: { bg: ['#fdf3e3', '#fbe3c2'], plate: '#ffffff', main: '#b45309', accent: '#dc2626', green: '#65a30d' },
   snack: { bg: ['#fdf2f8', '#fbcfe8'], plate: '#ffffff', main: '#be185d', accent: '#f59e0b', green: '#059669' },
-  prasmanan: { bg: ['#ecfdf5', '#a7f3d0'], plate: '#064e3b', main: '#0f766e', accent: '#f59e0b', green: '#16a34a' },
+  prasmanan: { bg: ['#ecfdf5', '#a7f3d0'], plate: '#064e3b', main: '#e25b17', accent: '#f59e0b', green: '#16a34a' },
   tumpeng: { bg: ['#fef9c3', '#fde68a'], plate: '#78350f', main: '#f59e0b', accent: '#dc2626', green: '#65a30d' },
   salad: { bg: ['#f0fdf4', '#bbf7d0'], plate: '#ffffff', main: '#ef4444', accent: '#f97316', green: '#16a34a' },
   bubur: { bg: ['#eff6ff', '#bfdbfe'], plate: '#ffffff', main: '#f59e0b', accent: '#64748b', green: '#059669' },
@@ -94,7 +94,7 @@ function RiceBox({ name, initials }: { name: string; initials: string }) {
         <circle cx="207" cy="169" r="24" fill="#de3924" stroke="#fff2be" strokeWidth="5" />
         <path d="M196 166l4-4m8 9 5-2m-6-13h4m-12 22h4" stroke="#ffb443" strokeWidth="4" strokeLinecap="round" />
       </g>
-      {initials && <g><circle cx="200" cy="120" r="36" fill="#115e59" stroke="#fff" strokeWidth="4" />
+      {initials && <g><circle cx="200" cy="120" r="36" fill="#171615" stroke="#fff" strokeWidth="4" />
         <text x="200" y="129" textAnchor="middle" fontWeight="800" fontSize="25" fill="#fff">{initials}</text></g>}
     </g>
   );
