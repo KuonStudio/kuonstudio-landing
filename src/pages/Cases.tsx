@@ -4,43 +4,50 @@ import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import { HOME_META, useLang, useCopy } from '@/lib/i18n';
 import { BUSINESS_CASES, SECTORS, sectorLabelFor, type SectorId } from '@/data/businessCases';
+import { agenticFlowCasePath, sandboxCaseForSlug } from '@/lib/caseLinks';
 
 const COPY = {
   id: {
-    eyebrow: 'Riset kasus',
-    title: '12 contoh penggunaan agen AI dalam bisnis',
-    lead: 'Pilih bidang usaha atau cari tugas yang menyita waktu tim Anda. Setiap contoh memuat simulasi, sumber data, dan keputusan yang perlu Anda ambil.',
+    eyebrow: 'Use case',
+    title: '12 use case agen AI untuk bisnis',
+    lead: 'Pilih bidang atau cari tugas yang menyita waktu tim. Setiap use case memuat demo singkat, data yang dicek, dan batas ACC staf.',
     searchLabel: 'Cari berdasarkan masalah atau kata kunci',
     searchPlaceholder: 'Cari masalah, kata kunci, atau sektor…',
     allLabel: 'Semua',
-    emptyTitle: 'Tidak ada riset yang cocok',
+    localAiBadge: 'AI Lokal · ACC',
+    openCase: 'Buka use case →',
+    simulate: 'Simulasi →',
+    emptyTitle: 'Tidak ada use case yang cocok',
     emptyBody: 'Coba kata kunci lain, atau tampilkan semua sektor.',
     clearFilters: 'Tampilkan semua',
     ctaTitle: 'Bahas kebutuhan tim Anda',
-    ctaBody: 'Coba satu tugas dengan data contoh di Kuon 1 atau ceritakan pekerjaan rutin tim Anda kepada kami.',
-    ctaChat: 'Coba Kuon 1 langsung →',
-    ctaContact: 'Hubungi kami',
-    pageTitle: 'Riset Kasus — Kuon Studio',
+    ctaBody: 'Coba satu alur dengan data contoh di showcase atau ceritakan pekerjaan rutin tim Anda kepada kami.',
+    ctaShowcase: 'Coba showcase Agentic Flow →',
+    ctaContact: 'Diskusikan kebutuhan tim',
+    pageTitle: 'Use Case — Kuon Studio',
     pageDescription:
-      'Pelajari 12 contoh penggunaan agen AI untuk layanan pelanggan, ritel, SDM, klinik, logistik, keuangan, dan pemeriksaan kontrak.',
+      'Pelajari 12 use case agen AI untuk layanan pelanggan, ritel, SDM, klinik, logistik, keuangan, dan pemeriksaan kontrak.',
   },
   en: {
-    eyebrow: 'Business cases',
-    title: '12 ways to use AI agents in business',
-    lead: 'Choose an industry or search for a task that takes up your team’s time. Each example includes a simulation, data sources and the decisions your team makes.',
+    eyebrow: 'Use cases',
+    title: '12 AI agent use cases for business',
+    lead: 'Choose an industry or search for a task that takes up your team’s time. Every use case includes a short demo, the data checked, and the staff approval limit.',
     searchLabel: 'Search by problem or keyword',
     searchPlaceholder: 'Search a problem, keyword, or sector…',
     allLabel: 'All',
-    emptyTitle: 'No matching cases',
+    localAiBadge: 'Local AI · ACC',
+    openCase: 'Open use case →',
+    simulate: 'Simulation →',
+    emptyTitle: 'No matching use cases',
     emptyBody: 'Try another keyword, or show every sector.',
     clearFilters: 'Show all',
     ctaTitle: 'Talk about your team’s needs',
-    ctaBody: 'Try a task with sample data in Kuon 1 or tell us about your daily work.',
-    ctaChat: 'Try Kuon 1 live →',
-    ctaContact: 'Discuss your case',
-    pageTitle: 'Business cases — Kuon Studio',
+    ctaBody: 'Try a workflow with sample data in the showcase or tell us about your team’s daily work.',
+    ctaShowcase: 'Try the Agentic Flow showcase →',
+    ctaContact: 'Discuss your needs',
+    pageTitle: 'Use Cases — Kuon Studio',
     pageDescription:
-      'Explore 12 ways to use AI agents in customer support, retail, HR, healthcare, logistics, accounting and contract review.',
+      'Explore 12 AI agent use cases for customer support, retail, HR, healthcare, logistics, accounting and contract review.',
   },
 };
 
@@ -90,7 +97,7 @@ const Cases = () => {
   return (
     <div className="relative min-h-screen bg-[var(--paper)] text-[var(--ink)]">
       <Navbar />
-      <main className="pt-40 pb-20 sm:pt-28 md:pt-36">
+      <main className="pb-20 pt-[7.5rem] sm:pt-28 md:pt-32">
         <div className="wrap">
           <p className="eyebrow">{c.eyebrow}</p>
           <h1 className="mt-3 max-w-3xl font-display text-[clamp(2rem,4.5vw,3.25rem)] font-bold leading-[1.12]">
@@ -98,7 +105,7 @@ const Cases = () => {
           </h1>
           <p className="mt-5 max-w-2xl text-lg leading-relaxed text-[var(--muted)]">{c.lead}</p>
 
-          <div className="mt-10 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+          <div className="mt-10 flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex flex-wrap gap-2" role="group" aria-label={c.eyebrow}>
               <button
                 type="button"
@@ -122,7 +129,7 @@ const Cases = () => {
               ))}
             </div>
 
-            <div className="relative w-full max-w-sm shrink-0">
+            <div className="relative w-full shrink-0 lg:max-w-sm">
               <label htmlFor="kasus-search" className="sr-only">
                 {c.searchLabel}
               </label>
@@ -132,14 +139,14 @@ const Cases = () => {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={c.searchPlaceholder}
-                className="w-full border-b border-[var(--line)] bg-transparent py-2.5 pr-8 text-[15px] text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--muted)] focus:border-[var(--burnt)]"
+                className="min-h-[42px] w-full rounded-full border border-[var(--line)] bg-[var(--card)] px-4 py-2 pr-9 text-[15px] text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--muted)] focus:border-[var(--burnt)]"
               />
               {query && (
                 <button
                   type="button"
                   aria-label={c.clearFilters}
                   onClick={() => setQuery('')}
-                  className="absolute right-0 top-1/2 -translate-y-1/2 font-display text-lg leading-none text-[var(--muted)] transition-colors hover:text-[var(--burnt)]"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 font-display text-lg leading-none text-[var(--muted)] transition-colors hover:text-[var(--burnt)]"
                 >
                   ×
                 </button>
@@ -148,43 +155,59 @@ const Cases = () => {
           </div>
 
           {filtered.length > 0 ? (
-            <ol className="mt-10">
+            <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {filtered.map((item) => {
                 const copy = item[lang];
+                const sandboxId = sandboxCaseForSlug(item.slug);
                 return (
-                  <li key={item.slug}>
-                    <Link
-                      to={`/kasus/${item.slug}`}
-                      className="group grid grid-cols-[2.75rem_1fr_auto] items-baseline gap-x-4 border-t border-[var(--line)] py-6 last:border-b sm:grid-cols-[3.5rem_1fr_auto] sm:gap-x-6"
-                    >
-                      <span className="font-display text-sm font-semibold text-[var(--burnt)]">{item.code}</span>
-                      <span>
-                        <span className="block font-display text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
-                          {copy.sectorLabel}
-                        </span>
-                        <span className="mt-1.5 block font-display text-xl font-semibold leading-snug text-[var(--ink)] transition-colors group-hover:text-[var(--burnt)] md:text-2xl">
-                          {copy.title}
-                        </span>
-                        <span className="mt-2 block max-w-2xl text-[15px] leading-relaxed text-[var(--muted)]">
-                          {copy.subtitle}
-                        </span>
-                        <span className="mt-3 inline-flex items-center rounded-full border border-[var(--line)] bg-[var(--card)] px-2.5 py-1 font-display text-[11px] font-semibold text-[var(--burnt)]">
-                          {copy.localAiTag}
-                        </span>
+                  <li
+                    key={item.slug}
+                    className="relative flex flex-col rounded-[1.32rem] border border-[var(--line)] bg-[var(--card)] p-5 shadow-signature transition-shadow hover:shadow-[0_1px_3px_rgba(33,22,9,0.07),0_18px_38px_-14px_rgba(33,22,9,0.2)]"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] font-semibold text-[var(--burnt)]">{item.code}</span>
+                      <span className="rounded-full border border-[var(--line)] bg-[var(--paper)] px-2.5 py-1 font-mono text-[10.5px] uppercase tracking-wide text-[var(--muted)]">
+                        {copy.sectorLabel}
                       </span>
-                      <span
-                        className="self-center font-display text-xl text-[var(--muted)] transition-colors group-hover:text-[var(--burnt)]"
-                        aria-hidden="true"
+                    </div>
+                    <h2 className="mt-3 font-display text-lg font-semibold leading-snug tracking-[-0.035em] text-[var(--ink)]">
+                      <Link
+                        to={`/kasus/${item.slug}`}
+                        className="transition-colors after:absolute after:inset-0 hover:text-[var(--burnt)] focus-visible:outline-none"
                       >
-                        →
+                        {copy.title}
+                      </Link>
+                    </h2>
+                    <p className="mt-2 text-[15px] leading-relaxed text-[var(--muted)]">{copy.subtitle}</p>
+                    <div className="mt-4 flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center rounded-full border border-[var(--line)] bg-[var(--paper)] px-2.5 py-1 font-display text-[11px] font-semibold text-[var(--burnt)]">
+                        {c.localAiBadge}
                       </span>
-                    </Link>
+                    </div>
+                    <div className="relative z-10 mt-auto pt-5">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[var(--line)] pt-4">
+                        <Link
+                          to={`/kasus/${item.slug}`}
+                          className="font-display text-sm font-semibold text-[var(--burnt)] transition-colors hover:text-[var(--ink)]"
+                        >
+                          {c.openCase}
+                        </Link>
+                        {sandboxId && (
+                          <Link
+                            to={agenticFlowCasePath(sandboxId)}
+                            className="font-display text-sm font-semibold text-[var(--ink)] transition-colors hover:text-[var(--burnt)]"
+                          >
+                            {c.simulate}
+                          </Link>
+                        )}
+                      </div>
+                    </div>
                   </li>
                 );
               })}
-            </ol>
+            </ul>
           ) : (
-            <div className="mt-10 border-y border-[var(--line)] py-14 text-center">
+            <div className="mt-8 border-y border-[var(--line)] py-14 text-center">
               <p className="font-display text-lg font-semibold text-[var(--ink)]">{c.emptyTitle}</p>
               <p className="mx-auto mt-2 max-w-md text-[15px] text-[var(--muted)]">{c.emptyBody}</p>
               <button
@@ -200,16 +223,18 @@ const Cases = () => {
             </div>
           )}
 
-          <div className="mt-16 flex flex-col gap-6 rounded-[1.32rem] border border-[var(--line)] bg-[var(--card)] p-8 md:flex-row md:items-center md:justify-between md:p-10">
+          <div className="mt-14 flex flex-col gap-6 rounded-[1.32rem] border border-[var(--line)] bg-[var(--card)] p-7 shadow-signature md:flex-row md:items-center md:justify-between md:p-9">
             <div className="max-w-xl">
-              <h2 className="font-display text-xl font-semibold text-[var(--ink)] md:text-2xl">{c.ctaTitle}</h2>
+              <h2 className="font-display text-xl font-semibold tracking-[-0.035em] text-[var(--ink)] md:text-2xl">
+                {c.ctaTitle}
+              </h2>
               <p className="mt-2 text-[15px] leading-relaxed text-[var(--muted)]">{c.ctaBody}</p>
             </div>
             <div className="flex shrink-0 flex-col gap-3 sm:flex-row md:flex-col lg:flex-row">
-              <Link to="/#produk" className="btn-primary whitespace-nowrap">
-                {c.ctaChat}
+              <Link to="/agentic-flow" className="btn-primary whitespace-nowrap !px-5 !py-2.5 !text-sm">
+                {c.ctaShowcase}
               </Link>
-              <Link to="/#contact" className="btn-secondary whitespace-nowrap">
+              <Link to="/#contact" className="btn-secondary whitespace-nowrap !px-5 !py-2.5 !text-sm">
                 {c.ctaContact}
               </Link>
             </div>

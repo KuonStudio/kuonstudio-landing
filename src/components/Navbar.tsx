@@ -4,10 +4,10 @@ import { useLang, useCopy } from '@/lib/i18n';
 const COPY = {
   id: {
     cta: 'Kontak',
-    cases: 'Riset kasus',
-    casesShort: 'Kasus',
-    demo: 'Agentic Flow',
-    demoShort: 'Agentic Flow',
+    cases: 'Use case',
+    casesShort: 'Use case',
+    demo: 'Showcase',
+    demoShort: 'Showcase',
     langLabel: 'Bahasa',
     links: [
       { label: 'Cara kerja', href: '#contoh' },
@@ -17,10 +17,10 @@ const COPY = {
   },
   en: {
     cta: 'Contact',
-    cases: 'Cases',
-    casesShort: 'Cases',
-    demo: 'Agentic Flow',
-    demoShort: 'Agentic Flow',
+    cases: 'Use cases',
+    casesShort: 'Use cases',
+    demo: 'Showcase',
+    demoShort: 'Showcase',
     langLabel: 'Language',
     links: [
       { label: 'How it works', href: '#contoh' },
@@ -65,7 +65,7 @@ const Navbar = () => {
 
   return (
     <header className="fixed top-0 left-0 right-0 z-50 border-b border-[var(--line)] bg-[var(--paper)]">
-      <div className="wrap flex h-[4.5rem] items-center justify-between gap-3">
+      <div className="wrap flex h-14 items-center justify-between gap-3 sm:h-[4.5rem]">
         {isHome ? (
           <a href="#top" className={brandCls}>
             Kuon Studio
@@ -106,23 +106,23 @@ const Navbar = () => {
       </div>
 
       <nav className="border-t border-[var(--line)] bg-[var(--paper)] sm:hidden" aria-label="Primary">
-        <div className="wrap flex flex-wrap items-center justify-center gap-x-5 gap-y-1 py-2">
+        <div className="wrap flex flex-nowrap items-center justify-center gap-x-3.5 gap-y-1 py-1.5">
           {c.links.map((link) => (
-            <a key={link.href} href={anchor(link.href)} className="font-display text-[13px] font-[510] tracking-[-0.022em] text-[var(--ink)]">
+            <a key={link.href} href={anchor(link.href)} className="whitespace-nowrap font-display text-[12.5px] font-[510] tracking-[-0.022em] text-[var(--ink)]">
               {link.label}
             </a>
           ))}
           <Link
             to="/kasus"
             aria-current={isCases ? 'page' : undefined}
-            className={`font-display text-[13px] font-[510] tracking-[-0.022em] ${isCases ? 'text-[var(--burnt)]' : 'text-[var(--ink)]'}`}
+            className={`whitespace-nowrap font-display text-[12.5px] font-[510] tracking-[-0.022em] ${isCases ? 'text-[var(--burnt)]' : 'text-[var(--ink)]'}`}
           >
             {c.casesShort}
           </Link>
           <Link
             to="/agentic-flow"
             aria-current={isDemo ? 'page' : undefined}
-            className={`font-display text-[13px] font-[510] tracking-[-0.022em] ${isDemo ? 'text-[var(--burnt)]' : 'text-[var(--ink)]'}`}
+            className={`whitespace-nowrap font-display text-[12.5px] font-[510] tracking-[-0.022em] ${isDemo ? 'text-[var(--burnt)]' : 'text-[var(--ink)]'}`}
           >
             {c.demoShort}
           </Link>

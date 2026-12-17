@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ArrowUpRight, Check, ChevronRight, CornerUpRight, FilePenLine, Inbox, RotateCcw, Search, UserRoundCheck } from 'lucide-react';
 import { AGENT_FLOWS } from '@/data/agentFlows';
+import { SHOWCASE_ITEMS } from '@/data/agenticShowcase';
 import { queueContactPrefill, scrollToContact } from '@/lib/contact';
 import { useCopy, useLang } from '@/lib/i18n';
 
@@ -16,6 +18,7 @@ const COPY = {
     reset: 'Coba lagi',
     discuss: 'Bahas alur ini dengan kami',
     source: 'Simulasi alur kerja',
+    showcaseLink: (count: number) => `Lihat semua ${count} alur di Showcase →`,
     message: (problem: string) => `Halo Kuon Studio, saya ingin membahas contoh “${problem}” untuk bisnis kami.`,
     note: 'Simulasi ini memakai data contoh. Agen tidak mengirim pesan atau mengubah data.',
   },
@@ -30,6 +33,7 @@ const COPY = {
     reset: 'Try again',
     discuss: 'Discuss this workflow',
     source: 'Workflow simulation',
+    showcaseLink: (count: number) => `See all ${count} workflows in the Showcase →`,
     message: (problem: string) => `Hi Kuon Studio, I’d like to discuss the “${problem}” example for our business.`,
     note: 'This simulation uses sample data. It doesn’t send messages or change any records.',
   },
@@ -160,6 +164,14 @@ const AgentFlowDemo = () => {
             <p className="max-w-none border-t border-[var(--line)] px-4 py-3 text-xs leading-relaxed text-[var(--muted)] sm:px-6">{c.note}</p>
           </div>
         </div>
+        <p className="mt-6">
+          <Link
+            to="/agentic-flow"
+            className="font-display text-sm font-semibold text-[var(--burnt)] transition-colors hover:text-[var(--ink)]"
+          >
+            {c.showcaseLink(SHOWCASE_ITEMS.length)}
+          </Link>
+        </p>
       </div>
     </section>
   );

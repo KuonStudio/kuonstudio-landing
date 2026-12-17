@@ -5,6 +5,7 @@ import {
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { useCopy } from '@/lib/i18n';
+import { SHOWCASE_ITEMS } from '@/data/agenticShowcase';
 
 const COPY = {
   id: {
@@ -15,7 +16,7 @@ const COPY = {
       'Kuon Studio merancang agen AI yang mencocokkan faktur, mengaudit data operasional, menyiapkan penawaran, dan menangani keluhan langsung di sistem tim Anda.',
     cta: 'Ceritakan kebutuhan tim',
     example: 'Coba simulasi',
-    agentic: 'Agentic Flow',
+    agentic: 'Showcase',
     diagram: 'Dari permintaan masuk hingga tindakan agen AI',
     form: 'ERP / Faktur',
     agent: 'Agen AI',
@@ -31,7 +32,7 @@ const COPY = {
       'Kuon Studio builds AI agents that reconcile invoices, audit operational data, prepare quotes and handle customer requests inside the systems your team already uses.',
     cta: 'Tell us your workflow',
     example: 'Try a simulation',
-    agentic: 'Agentic Flow',
+    agentic: 'Showcase',
     diagram: 'From incoming requests to approved actions',
     form: 'ERP / Invoices',
     agent: 'AI agent',
@@ -65,7 +66,7 @@ const HeroSection = () => {
   const c = useCopy(COPY);
   const inputs = [c.form, 'Email', 'WhatsApp'];
   return (
-    <section className="border-b border-[var(--line)] pb-16 pt-40 md:pb-20 md:pt-40">
+    <section className="border-b border-[var(--line)] pb-14 pt-[7.5rem] md:pb-20 md:pt-36">
       <div className="wrap grid items-center gap-10 lg:grid-cols-[0.82fr_1.18fr] lg:gap-[8%]">
         <div className="animate-rise">
           <p className="eyebrow">{c.eyebrow}</p>
@@ -80,7 +81,7 @@ const HeroSection = () => {
               {c.cta}
             </a>
             <Link to="/agentic-flow" className="btn-secondary gap-1.5 max-sm:px-4 max-sm:py-3 max-sm:text-sm">
-              {c.agentic} <ArrowRight size={16} aria-hidden="true" />
+              {c.agentic} · {SHOWCASE_ITEMS.length} <ArrowRight size={16} aria-hidden="true" />
             </Link>
             <a href="#contoh" className="inline-flex items-center gap-1.5 py-2 text-[0.92rem] font-[590] tracking-[-0.022em] text-[var(--burnt)] transition-colors hover:text-[var(--ink)]">
               {c.example} <ArrowDown size={16} aria-hidden="true" />

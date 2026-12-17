@@ -233,7 +233,19 @@ function formatIdNumber(value: string): string {
   return Number(digits).toLocaleString('id-ID');
 }
 
-const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => void }) => {
+interface AgenticChatWorkspaceProps {
+  onShowOtherCases: () => void;
+  focused?: boolean;
+  initialCaseId?: CaseId | null;
+  onCaseChange?: (caseId: CaseId) => void;
+}
+
+const AgenticChatWorkspace = ({
+  onShowOtherCases,
+  focused = false,
+  initialCaseId = null,
+  onCaseChange,
+}: AgenticChatWorkspaceProps) => {
   const { lang } = useLang();
   const c = useCopy(COPY);
   const [state, setState] = useState<ChatStateView | null>(null);
@@ -280,7 +292,8 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
     setLoading(true);
     setServerOff(false);
     try {
-      const requestedCase = urlRequestedCase();
+      const requestedCase =
+        (initialCaseId && ALL_VALID_CASES.includes(initialCaseId) ? initialCaseId : null) ?? urlRequestedCase();
       let sessionState: ChatStateView | null = null;
       const stored = !forceNew ? (() => { try { return sessionStorage.getItem(SESSION_KEY); } catch { return null; } })() : null;
       if (stored) {
@@ -535,6 +548,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
     if (!state || busy) return;
     const defaultCtx: CaseId = workspaceMode === 'back-office' ? 'purchase-request' : 'chat-katering';
     lastContextByModeRef.current[workspaceMode] = defaultCtx;
+    onCaseChange?.(defaultCtx);
     void runChat(async () => {
       const resetted = await resetChatSession(state.sessionId, lang);
       return setChatContext(resetted.sessionId, defaultCtx, lang);
@@ -559,7 +573,10 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
   const selectContext = (ctx: ChatContext) => {
     if (!state || busy || ctx === context) return;
     const nextMode = ctx === 'all' ? workspaceMode : modeForContext(ctx);
-    if (ctx !== 'all') lastContextByModeRef.current[nextMode] = ctx;
+    if (ctx !== 'all') {
+      lastContextByModeRef.current[nextMode] = ctx;
+      onCaseChange?.(ctx);
+    }
     setWorkspaceMode(nextMode);
     setCanvasTab('data');
     setMobileTab(nextMode === 'back-office' ? 'catalog' : 'chat');
@@ -575,6 +592,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
     setCanvasTab('data');
     setMobileTab(nextMode === 'back-office' ? 'catalog' : 'chat');
     if (nextCtx !== context) {
+      onCaseChange?.(nextCtx);
       void runChat(() => setChatContext(state.sessionId, nextCtx, lang));
     }
   };
@@ -1234,6 +1252,10 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
     { heading: { id: 'Operasional & Tim', en: 'Operations & Team' }, ids: ['ulasan-kedai-kopi', 'tanya-sdm'] },
   ];
   const isErp = workspaceMode === 'back-office';
+  const switchGroups: Array<{ heading: string; ids: CaseId[] }> = [
+    ...erpGroups.map((group) => ({ heading: group.heading[lang], ids: group.ids })),
+    { heading: lang === 'id' ? 'Chat pelanggan' : 'Customer chat', ids: ADMIN_CHAT_CASES },
+  ];
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-none border-x-0 border-t-0 border-b border-[var(--line)] bg-[var(--card)] shadow-none sm:rounded-[1.32rem] sm:border sm:shadow-[0_12px_36px_rgba(33, 22, 9,0.07)]" data-testid="chat-workspace">
@@ -1250,8 +1272,13 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
               <span className="hidden sm:inline">Nusa Rasa ERP</span>
             </span>
           )}
+          {!isErp && focused && (
+            <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-bold text-[var(--ink)]">
+              <Bot size={14} aria-hidden="true" /> {lang === 'id' ? 'Ruang kerja chat' : 'Chat workspace'}
+            </span>
+          )}
           <div
-            className={`inline-flex shrink-0 rounded-full p-0.5 ${isErp ? 'bg-white/10' : 'border border-[var(--line)] bg-[var(--soft)]'}`}
+            className={`${focused ? 'hidden' : 'inline-flex'} shrink-0 rounded-full p-0.5 ${isErp ? 'bg-white/10' : 'border border-[var(--line)] bg-[var(--soft)]'}`}
             role="tablist"
             aria-label={lang === 'id' ? 'Mode ruang kerja' : 'Workspace mode'}
           >
@@ -1284,7 +1311,7 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
               </span>
             </button>
           </div>
-          {isErp && (
+          {isErp && !focused && (
             <span className="hidden rounded-full bg-white/10 px-2.5 py-1 text-sm font-semibold text-[var(--hot)] xl:inline-flex">
               {lang === 'id' ? 'Manajer Operasional · data contoh' : 'Operations Manager · sample data'}
             </span>
@@ -1356,8 +1383,30 @@ const AgenticChatWorkspace = ({ onShowOtherCases }: { onShowOtherCases: () => vo
         </div>
       </div>
 
-      {/* Pemilih modul ringkas untuk tablet/mobile (<xl) atau 3 kasus Chat */}
-      {isErp ? (
+      {/* Pemilih modul ringkas: satu baris select di mode fokus, atau modul/chip seperti semula */}
+      {focused ? (
+        <div className="flex items-center gap-2 border-b border-[var(--line)] bg-[var(--soft)] px-3 py-1.5 sm:px-4">
+          <label htmlFor="focused-case-select" className="shrink-0 text-sm font-bold text-[var(--muted)]">
+            {lang === 'id' ? 'Ganti alur:' : 'Switch workflow:'}
+          </label>
+          <select
+            id="focused-case-select"
+            data-testid="focused-case-select"
+            value={context === 'all' ? 'purchase-request' : context}
+            disabled={busy}
+            onChange={(e) => selectContext(e.target.value as CaseId)}
+            className="min-h-[36px] min-w-0 flex-1 rounded-full border border-[var(--line)] bg-[var(--card)] px-3 py-1 text-sm font-bold text-[var(--ink)]"
+          >
+            {switchGroups.map((group) => (
+              <optgroup key={group.heading} label={group.heading}>
+                {group.ids.map((id) => (
+                  <option key={id} value={id}>{CASE_SHORT_LABELS[id]?.[lang] ?? id}</option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </div>
+      ) : isErp ? (
         <div className="flex items-center gap-2 border-b border-[var(--line)] bg-[var(--soft)] px-3 py-1.5 xl:hidden">
           <label htmlFor="erp-module-select" className="shrink-0 text-sm font-bold text-[var(--muted)]">
             {lang === 'id' ? 'Modul:' : 'Module:'}

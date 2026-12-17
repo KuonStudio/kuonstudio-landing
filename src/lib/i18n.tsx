@@ -8,12 +8,12 @@ export const HOME_META: Record<Lang, { title: string; description: string }> = {
   id: {
     title: 'Kuon Studio — Agentic AI Engineering & Integration Studio',
     description:
-      'Kuon Studio membangun agen AI untuk penjualan, layanan pelanggan, reservasi, dan SDM. Coba enam simulasi dan lihat kapan tim Anda mengambil keputusan.',
+      'Kuon Studio membangun agen AI untuk penjualan, layanan pelanggan, dan operasional. Coba 52 alur showcase — simulasi live, pakai file sendiri, dan blueprint alur — ACC tetap di tangan tim Anda.',
   },
   en: {
     title: 'Kuon Studio — Agentic AI Engineering & Integration Studio',
     description:
-      'Kuon Studio builds AI agents for sales, customer support, bookings and HR. Try six simulations and see when your team makes the call.',
+      'Kuon Studio builds AI agents for sales, customer support and operations. Try 52 showcase workflows — live simulations, your own file, and workflow blueprints — staff keep the final approval.',
   },
 };
 
@@ -34,14 +34,14 @@ export const START_META: Record<Lang, { title: string; description: string }> = 
 /** Per-route meta for /agentic-flow (same pattern as START_META). */
 export const DEMO_META: Record<Lang, { title: string; description: string }> = {
   id: {
-    title: 'Agentic Flow by Kuon AI — Kuon Studio',
+    title: 'Agentic Flow Showcase — Kuon Studio',
     description:
-      'Agentic Flow by Kuon AI: chat langsung dengan Kuon, asisten bisnis demo — enam pekerjaan (katering, toko online, salon, pengadaan, ulasan, dan SDM) dengan rekomendasi dari data contoh dan persetujuan sebelum ada aksi.',
+      'Agentic Flow Showcase by Kuon AI: 52 alur — 15 simulasi live, 6 pakai file sendiri, dan 31 blueprint alur untuk operasional, pengadaan, keuangan, layanan, SDM, klinik, ritel, logistik, manufaktur, dan legal/B2B — dengan persetujuan staf sebelum ada tindakan.',
   },
   en: {
-    title: 'Agentic Flow by Kuon AI — Kuon Studio',
+    title: 'Agentic Flow Showcase — Kuon Studio',
     description:
-      'Agentic Flow by Kuon AI: chat directly with Kuon, the demo business assistant — six jobs (catering, online store, salon, procurement, reviews, and HR) with recommendations from sample data and approval before any action.',
+      'Agentic Flow Showcase by Kuon AI: 52 workflows — 15 live simulations, 6 bring-your-own-file, and 31 workflow blueprints across operations, procurement, finance, service, HR, clinics, retail, logistics, manufacturing, and legal/B2B — with staff approval before any action.',
   },
 };
 

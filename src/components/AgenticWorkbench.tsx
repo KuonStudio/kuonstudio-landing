@@ -238,12 +238,22 @@ function ActorBadge({ actor, label }: { actor: Actor; label: string }) {
   );
 }
 
-const AgenticWorkbench = () => {
+interface AgenticWorkbenchProps {
+  focused?: boolean;
+  initialScenarioId?: string | null;
+  onScenarioChange?: (scenarioId: string) => void;
+}
+
+const AgenticWorkbench = ({ focused = false, initialScenarioId = null, onScenarioChange }: AgenticWorkbenchProps) => {
   const { lang } = useLang();
   const c = useCopy(COPY);
 
+  const validInitialScenario =
+    initialScenarioId && FALLBACK_SCENARIOS.some((s) => s.id === initialScenarioId)
+      ? initialScenarioId
+      : FALLBACK_SCENARIOS[0].id;
   const [scenarios, setScenarios] = useState<ScenarioMeta[]>(FALLBACK_SCENARIOS);
-  const [scenarioId, setScenarioId] = useState<string>(FALLBACK_SCENARIOS[0].id);
+  const [scenarioId, setScenarioId] = useState<string>(validInitialScenario);
   const [serverOnline, setServerOnline] = useState<boolean | null>(null);
   const [run, setRun] = useState<DemoRun | null>(null);
   const [running, setRunning] = useState(false);
@@ -383,6 +393,7 @@ const AgenticWorkbench = () => {
     if (busy || id === scenarioId) return;
     clearRunUi();
     setScenarioId(id);
+    onScenarioChange?.(id);
     setUploadFiles([]);
     setPastedText('');
     setPreview(null);
@@ -497,6 +508,7 @@ const AgenticWorkbench = () => {
   const selected = effectiveStepIdx >= 0 ? visibleSteps[effectiveStepIdx] : undefined;
   const chosenLabel = run?.draft?.slotOptions?.find((o) => o.id === (chosenSlotId ?? run.draft?.chosenSlotId))?.label;
   const activePack = packs.find((p) => p.scenarioId === scenarioId);
+  const activeScenario = scenarios.find((s) => s.id === scenarioId) ?? scenarios[0];
   const shownPreview: PreviewFile[] | null = preview ?? (dataSource === 'pack' ? (activePack?.files ?? null) : null);
   const runIsUpload = run?.source === 'upload';
 
@@ -573,6 +585,47 @@ const AgenticWorkbench = () => {
           </div>
         )}
 
+        {focused ? (
+          <>
+            <div
+              className="no-scrollbar mt-4 flex gap-1.5 overflow-x-auto pb-0.5"
+              role="group"
+              aria-label={c.pickTitle}
+              data-testid="scenario-picker"
+            >
+              {scenarios.map((s) => {
+                const active = s.id === scenarioId;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    data-testid="scenario-option"
+                    data-scenario-id={s.id}
+                    aria-pressed={active}
+                    onClick={() => pickScenario(s.id)}
+                    disabled={busy}
+                    className={`inline-flex min-h-[38px] shrink-0 items-center whitespace-nowrap rounded-full border px-3.5 py-1.5 text-sm font-bold transition-colors disabled:opacity-50 ${
+                      active
+                        ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--card)]'
+                        : 'border-[var(--line)] bg-[var(--card)] text-[var(--muted)] hover:border-[var(--burnt)] hover:text-[var(--burnt)]'
+                    }`}
+                  >
+                    {s.title[lang]}
+                  </button>
+                );
+              })}
+            </div>
+            {activeScenario && (
+              <div className="mt-3 min-w-0 rounded-xl border border-[var(--line)] bg-[var(--paper)] px-3.5 py-2.5">
+                <p className="text-sm font-bold text-[var(--burnt)]">{activeScenario.team[lang]}</p>
+                <p className="mt-1 text-sm leading-relaxed text-[var(--ink)]">{activeScenario.input[lang]}</p>
+                <p className="mt-1 font-mono text-[11px] text-[var(--muted)]">
+                  {activeScenario.source[lang]}
+                </p>
+              </div>
+            )}
+          </>
+        ) : (
         <div className="mt-4 grid gap-3 sm:grid-cols-2" role="group" aria-label={c.pickTitle} data-testid="scenario-picker">
           {scenarios.map((s) => {
             const active = s.id === scenarioId;
@@ -597,6 +650,7 @@ const AgenticWorkbench = () => {
             );
           })}
         </div>
+        )}
 
         <div className="mt-5 min-w-0 rounded-[1.32rem] border border-[var(--line)] bg-[var(--card)] p-3.5 sm:p-4" data-testid="data-panel">
           <div className="flex flex-wrap items-center justify-between gap-2">

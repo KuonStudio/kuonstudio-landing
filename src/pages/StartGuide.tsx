@@ -110,7 +110,7 @@ const COPY = {
       'Tidak perlu merekrut tim data scientist — 1 PIC operasional senior saja cukup selama uji 2 minggu.',
       'Tidak perlu mengirim data rahasia ke layanan AI publik luar negeri — semua diproses di server privatmu.',
     ],
-    casesLink: 'Lihat 12 riset kasus bisnis →',
+    casesLink: 'Lihat 12 use case →',
   },
   en: {
     eyebrow: 'Getting Started',
@@ -203,7 +203,7 @@ const COPY = {
       'No need to hire a data-scientist team — one senior operations PIC is enough for the 2-week pilot.',
       'No need to send confidential data to overseas public AI services — everything processes on your private server.',
     ],
-    casesLink: 'See the 12 business case dossiers →',
+    casesLink: 'See all 12 use cases →',
   },
 };
 
@@ -211,7 +211,7 @@ function SectionHeading({ number, children }: { number: string; children: ReactN
   return (
     <div className="flex items-baseline gap-3">
       <span className="font-display text-sm font-semibold text-[var(--burnt)]">{number}</span>
-      <h2 className="font-display text-2xl font-semibold text-[var(--ink)]">{children}</h2>
+      <h2 className="font-display text-xl font-semibold tracking-[-0.035em] text-[var(--ink)] md:text-2xl">{children}</h2>
     </div>
   );
 }
@@ -245,7 +245,7 @@ const StartGuide = () => {
   return (
     <div className="relative min-h-screen bg-[var(--paper)] text-[var(--ink)]">
       <Navbar />
-      <main className="pt-40 pb-20 sm:pt-28 md:pt-36">
+      <main className="pb-20 pt-[7.5rem] sm:pt-28 md:pt-32">
         <div className="wrap">
           <p className="eyebrow">{c.eyebrow}</p>
           <h1 className="mt-3 max-w-3xl font-display text-[clamp(2rem,4.5vw,3.25rem)] font-bold leading-[1.12]">
@@ -253,16 +253,16 @@ const StartGuide = () => {
           </h1>
           <p className="mt-5 max-w-2xl text-lg leading-relaxed text-[var(--muted)]">{c.lead}</p>
 
-          <div className="mt-16 space-y-16">
+          <div className="mt-12 space-y-12">
             <section aria-label={c.s1}>
               <SectionHeading number="01">
                 <span id="mulai-01">{c.s1}</span>
               </SectionHeading>
-              <ol className="mt-6">
+              <ol className="mt-2">
                 {c.steps.map((step, i) => (
                   <li
                     key={step.title}
-                    className="grid grid-cols-[2.75rem_1fr] items-baseline gap-x-4 border-t border-[var(--line)] py-5 last:border-b sm:grid-cols-[3.5rem_280px_1fr] sm:gap-x-6"
+                    className="grid grid-cols-[2.75rem_1fr] items-baseline gap-x-4 border-b border-[var(--line)] py-4 sm:grid-cols-[3.5rem_280px_1fr] sm:gap-x-6"
                   >
                     <span className="font-display text-sm font-semibold text-[var(--burnt)]">
                       {String(i + 1).padStart(2, '0')}

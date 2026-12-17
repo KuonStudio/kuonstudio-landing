@@ -25,9 +25,9 @@ export const PRERENDER_ROUTES: PrerenderRoute[] = [
   { path: "/", title: HOME_META.id.title, description: HOME_META.id.description },
   {
     path: "/kasus",
-    title: "Riset Kasus — Kuon Studio",
+    title: "Use Case — Kuon Studio",
     description:
-      "Pelajari 12 contoh penggunaan agen AI untuk layanan pelanggan, ritel, SDM, klinik, logistik, keuangan, dan pemeriksaan kontrak.",
+      "Pelajari 12 use case agen AI untuk layanan pelanggan, ritel, SDM, klinik, logistik, keuangan, dan pemeriksaan kontrak.",
   },
   { path: "/mulai", title: START_META.id.title, description: START_META.id.description },
   { path: "/agentic-flow", title: DEMO_META.id.title, description: DEMO_META.id.description },
