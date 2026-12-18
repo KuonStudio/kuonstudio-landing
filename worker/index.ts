@@ -39,7 +39,7 @@ const DEFAULT_SELISIK_INBOUND_URL = "https://selisik.kuonstudio.com/api/inbound/
 const LEAD_RATE_LIMIT_WINDOW_MS = 10 * 60_000;
 const LEAD_RATE_LIMIT_MAX_REQUESTS = 8;
 const LEAD_MAX_REQUEST_BYTES = 16_384;
-const LEAD_UPSTREAM_TIMEOUT_MS = 18_000;
+const LEAD_UPSTREAM_TIMEOUT_MS = 30_000;
 const leadRateLimitBuckets = new Map<string, number[]>();
 
 const MAX_MESSAGES = 12;
@@ -428,7 +428,7 @@ async function postLeadWithRetry(
   body: Record<string, string>
 ): Promise<{ ok: boolean; status: number }> {
   const payload = JSON.stringify(body);
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < 3; attempt++) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), LEAD_UPSTREAM_TIMEOUT_MS);
     try {
@@ -444,15 +444,15 @@ async function postLeadWithRetry(
       });
       clearTimeout(timer);
       if (res.ok) return { ok: true, status: res.status };
-      if ((res.status === 502 || res.status === 503 || res.status === 504) && attempt === 0) {
-        await new Promise((r) => setTimeout(r, 2000));
+      if ((res.status === 502 || res.status === 503 || res.status === 504) && attempt < 2) {
+        await new Promise((r) => setTimeout(r, attempt === 0 ? 2_000 : 5_000));
         continue;
       }
       return { ok: false, status: res.status };
     } catch {
       clearTimeout(timer);
-      if (attempt === 0) {
-        await new Promise((r) => setTimeout(r, 2000));
+      if (attempt < 2) {
+        await new Promise((r) => setTimeout(r, attempt === 0 ? 2_000 : 5_000));
         continue;
       }
       return { ok: false, status: 503 };
